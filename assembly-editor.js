@@ -1,3 +1,4 @@
+import { mountWorkspaceNavigation } from './workspace-navigation.mjs';
 import { mountTechTemplates } from './tech-data/assembly-adapter.mjs';
 import { mountDrawerCalculator } from './drawer-calculator-ui.js';
 import * as THREE from "three";
@@ -732,6 +733,23 @@ windowStyle.textContent = `
   }
   @media(max-width:520px){#parameter-fields{grid-template-columns:repeat(2,minmax(105px,1fr))}#document-title{display:none}#command-toolbar button{font-size:11px}#status-bar{font-size:10px}.lift-card{padding:16px}.lift-grid{grid-template-columns:1fr}.lift-result dl{grid-template-columns:1fr;gap:3px}.lift-result dd{margin-bottom:8px}}
 `;
+windowStyle.textContent += `
+  #workspace-navigation{grid-column:1/-1;grid-row:1;min-width:0;padding:7px 12px;background:#1c292e;border-bottom:1px solid #52605f;z-index:6}
+  .workspace-section-tabs{display:flex;flex-wrap:wrap;gap:5px}
+  #workspace-navigation button{font-size:12px;padding:7px 10px;border-radius:5px;white-space:normal}
+  #workspace-navigation [aria-selected="true"]{background:#31524b;border-color:#79d3c0;color:#fff}
+  .workspace-quick-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  #workspace-navigation #assembly-delete{border-color:#d58980;color:#ffcec7}
+  #design-panel{grid-template-rows:auto minmax(0,1fr)}
+  #design-panel>aside,#design-panel>.stage{grid-row:2}
+  .workspace-section[hidden],#assembly-panel[hidden]{display:none!important}
+  .workspace-section>details{margin:0!important}
+  .workspace-section>.input-source-panel{margin:0}
+  .workspace-sidebar{overflow-x:hidden}
+  .workspace-section #assembly-tree{max-height:none}
+  .workspace-section #assembly-editor{border-top:0;margin-top:0;padding-top:0}
+  @media(max-width:820px){#design-panel>aside{grid-row:2}#workspace-navigation{padding:5px 7px}#workspace-navigation button{padding:5px 7px;font-size:11px}}
+`;
 document.head.append(windowStyle);
 
 const main = document.querySelector("main");
@@ -1001,6 +1019,39 @@ function syncPanelBreakpoint() {
 }
 window.addEventListener("resize", syncPanelBreakpoint);
 syncPanelBreakpoint();
+
+// Each tool occupies its own panel; the horizontal navigation remains visible above 3D.
+const projectFiles = document.createElement("section");
+projectFiles.append(...[...sidebar.children].filter((node) => node !== panel));
+const workspaceNavigation = mountWorkspaceNavigation({
+  document, main, sidebar,
+  sections: [
+    { id: "project", label: "Изделия и детали", nodes: [byId("assembly-tree"), byId("assembly-actions"), byId("project-self-check-report")] },
+    { id: "library", label: "Библиотека", nodes: [byId("source-panel-library")] },
+    { id: "external", label: "Импорт CSV", nodes: [byId("source-panel-external")] },
+    { id: "voice", label: "Голосовой ввод", nodes: [byId("voice-input")] },
+    { id: "set", label: "Мебельный комплект", nodes: [byId("furniture-set")] },
+    { id: "properties", label: "Свойства и эскиз", nodes: [byId("assembly-editor")] },
+    { id: "resources", label: "Материалы и раскрой", nodes: [byId("resource-settings")] },
+    { id: "collision", label: "Проверка движения", nodes: [byId("collision-settings")] },
+    { id: "assembly", label: "Порядок сборки", nodes: [byId("assembly-plan")] },
+    { id: "export", label: "Экспорт ВИЯР", nodes: [byId("viyar-export-panel")] },
+    { id: "files", label: "Файл проекта", nodes: [projectFiles] },
+  ],
+  actions: [byId("assembly-add"), byId("assembly-duplicate"), byId("assembly-delete")],
+  onSelect: () => {
+    sidebar.classList.remove("is-hidden");
+    document.body.classList.remove("left-hidden");
+    if (compactPanels) {
+      document.body.classList.add("show-left", "right-hidden");
+      document.body.classList.remove("show-right");
+      rightSidebar.classList.add("is-hidden");
+    }
+  },
+});
+byId("source-panel-external").hidden = false;
+for (const id of ["resource-settings", "collision-settings", "assembly-plan"]) byId(id).open = true;
+panel.hidden = true;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color("#132033");
@@ -2282,8 +2333,8 @@ function validateMotionAndZones() {
         const endpoints = [0, 1].map((progress) =>
           item.motion.parts.map((entry) => motionPose(item.motion, entry, progress, settings)));
         return item.motion.parts.flatMap((entry, index) => [
-          { label: `${item.product.name} · ${entry.part.name} (закрыто)`, box: endpoints[0][index] },
-          { label: `${item.product.name} · ${entry.part.name} (открыто)`, box: endpoints[1][index] },
+          { productId: item.product.id, label: `${item.product.name} · ${entry.part.name} (закрыто)`, box: endpoints[0][index] },
+          { productId: item.product.id, label: `${item.product.name} · ${entry.part.name} (открыто)`, box: endpoints[1][index] },
         ]);
       });
     for (const progress of samples) {
@@ -2308,7 +2359,9 @@ function validateMotionAndZones() {
           }
         }
         for (const other of otherMovingParts) {
-          if (!orientedBoxesIntersect(movingBox, other.box, settings.clearance)) continue;
+          // Internal facade gaps are designed into the cabinet; retain clearance between cabinets.
+          const pairClearance = other.productId === current.product.id ? 0 : settings.clearance;
+          if (!orientedBoxesIntersect(movingBox, other.box, pairClearance)) continue;
           const key = `${current.motion.id}:${other.label}`;
           if (!motionHits.has(key)) {
             motionHits.add(key);
@@ -2446,14 +2499,25 @@ function displayGeometryIssues(issues) {
   }
 }
 
-function disposeModel() {
-  while (modelGroup.children.length) {
-    const object = modelGroup.children.pop();
-    modelGroup.remove(object);
-    object.geometry?.dispose();
-    if (Array.isArray(object.material)) object.material.forEach((material) => material.dispose());
-    else object.material?.dispose();
+function disposeGroup(group) {
+  const geometries = new Set();
+  const materials = new Set();
+  while (group.children.length) {
+    const object = group.children[0];
+    group.remove(object);
+    object.traverse((child) => {
+      if (child.geometry) geometries.add(child.geometry);
+      for (const material of Array.isArray(child.material) ? child.material : [child.material]) {
+        if (material) materials.add(material);
+      }
+    });
   }
+  geometries.forEach((geometry) => geometry.dispose());
+  materials.forEach((material) => material.dispose());
+}
+
+function disposeModel() {
+  disposeGroup(modelGroup);
 }
 
 function addBox(box, color, selection, key) {
@@ -2664,6 +2728,7 @@ function addFastener(entry, length, productId, connectionId, index, isSelected) 
 function updateProjectSpecification() {
   const product = selectedProduct();
   if (!product || product.type !== "cabinet") return;
+  byId("specification-product").textContent = product.name;
   const items = [...generatedParts(product), ...product.customParts];
   const groups = new Map();
   for (const part of items) {
@@ -6143,11 +6208,7 @@ function addCabinet(parameters = readForm(), sourceInfo = undefined) {
 }
 
 function setInputSourceTab(tabName) {
-  const librarySelected = tabName === "library";
-  byId("source-tab-library").setAttribute("aria-selected", String(librarySelected));
-  byId("source-tab-external").setAttribute("aria-selected", String(!librarySelected));
-  byId("source-panel-library").hidden = !librarySelected;
-  byId("source-panel-external").hidden = librarySelected;
+  workspaceNavigation.select(tabName === "library" ? "library" : "external");
 }
 
 function modulePreset(kind) {
@@ -9320,11 +9381,7 @@ const sketchPreviewStyles = {
   selectedPanel: { color: 0xffcc66, opacity: 0.7 },
 };
 function showSketchPreview(product, boxes) {
-  while (sketchGroup.children.length) {
-    const mesh = sketchGroup.children.pop();
-    mesh.geometry.dispose();
-    mesh.material.dispose();
-  }
+  disposeGroup(sketchGroup);
   if (!product) return;
   const p = product.parameters;
   for (const box of boxes) {

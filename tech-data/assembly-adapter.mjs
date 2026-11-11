@@ -31,11 +31,11 @@ export async function mountTechTemplates(host,{validate,add,fetcher=fetch}) {
   const {templates,skipped}=await loadAssemblyTemplates(validate,fetcher);
   host.replaceChildren();
   const note=document.createElement('p');note.className='note';
-  note.textContent=templates.length+' шаблона Tech Library. Корпуса рассчитываются текущим редактором; ящики схематические. Размещение верхних шкафов по высоте задайте после добавления.'+(skipped.length?' Пропущено: '+skipped.length+'.':'');host.append(note);
+  note.textContent=templates.length+' шаблона Tech Library. Выбор добавляет отдельный корпус к проекту. Корпуса рассчитываются текущим редактором; ящики схематические. Размещение верхних шкафов по высоте задайте после добавления.'+(skipped.length?' Пропущено: '+skipped.length+'.':'');host.append(note);
   const search=document.createElement('input');search.type='search';search.placeholder='Поиск шаблона';search.setAttribute('aria-label','Поиск шаблонов Tech Library');host.append(search);
   const list=document.createElement('div');list.className='source-actions';host.append(list);
   function render(){list.replaceChildren();const query=search.value.trim().toLowerCase();
-   for(const template of templates.filter(t=>t.name.toLowerCase().includes(query))){const button=document.createElement('button');button.type='button';button.textContent=template.name+' · '+template.parameters.width+'×'+template.parameters.height+'×'+template.parameters.depth;
+   for(const template of templates.filter(t=>t.name.toLowerCase().includes(query))){const button=document.createElement('button');button.type='button';button.textContent='Добавить: '+template.name+' · '+template.parameters.width+'×'+template.parameters.height+'×'+template.parameters.depth;
     button.addEventListener('click',()=>add(structuredClone(template.parameters),{kind:'builtin-library',name:'Tech Library: '+template.name}));list.append(button);}
    if(!list.childElementCount)list.textContent='Шаблоны не найдены';
   }search.addEventListener('input',render);render();
