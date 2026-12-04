@@ -206,19 +206,20 @@ test('procurement distinguishes manufacturers and order variants while retaining
   assert.equal(hardwareBomCsv(bom), 'line_no;article;quantity\r\n1;71B3550;8\r\n2;71B3550;4\r\n3;71B3550;4');
 });
 
-test('Blum drilling rejects changed dimensions, material and swapped side IDs', async () => {
+test('Blum drilling refuses a facade it cannot serve and keeps the other facade', async () => {
   const { editor, downloads, assign } = cabinet();
   assign();
   const { run, context } = editor;
-  run('products[0].parameters.height=1601');
+  run(`var pilot=products[0].parameters.constructionOptions.hinges.installation;
+    products[0].overrides={[pilot.pairs[0].doorId]:{material:'стекло'},[pilot.pairs[1].doorId]:{material:'стекло'}};`);
+  assert.match(run('getHingeInstallation(products[0]).reason'), /матеріал/);
   await context.drillButton.onclick();
   assert.equal(downloads.length, 0);
-  assert.match(run('byId("errors").textContent'), /еталона Blum/);
-  run(`products[0].parameters.height=1600;
-    var pilot=products[0].parameters.constructionOptions.hinges.installation;
-    products[0].overrides[pilot.pairs[0].doorId]={material:'стекло'};`);
-  assert.match(run('getHingeInstallation(products[0]).reason'), /матеріал/);
+  assert.match(run('byId("errors").textContent'), /матеріал фасаду/);
   run(`products[0].overrides={};pilot.pairs[0].sideId=pilot.pairs[1].sideId;`);
-  assert.match(run('getHingeInstallation(products[0]).reason'), /Розташування панелей/);
-  assert.equal(run('getHingeInstallation(products[0]).operations.length'), 0);
+  const result = json(editor, 'getHingeInstallation(products[0])');
+  assert.deepEqual(result.pairs.map(pair => pair.status), ['blocked', 'complete']);
+  assert.match(result.pairs[0].reason, /не відповідає накладній петлі/);
+  assert.equal(result.status, 'incomplete');
+  assert.equal(result.operations.length, 15);
 });

@@ -22,7 +22,8 @@ import { mountDrawerSystems } from './drawer-systems-ui.mjs';
 import { cabinetCorner, cabinetCornerSigns, projectedResizeDelta, resizeFromCorner } from './cabinet-resize.mjs';
 import { facadeHardwarePreview } from './facade-hardware-preview.mjs';
 import { blum110, detailedHinge, freeSpaceD, isFreeSpaceD } from './facade-hardware-profiles.mjs';
-import { assignReferenceHinges, calculateHingeInstallation, hingeFrontGap, withHingeArmCover } from './hinge-installation.mjs';
+import { assignReferenceHinges, calculateHingeInstallation, hingeFrontGap, hingeProblems, withHingeArmCover } from './hinge-installation.mjs';
+import { createHingePanel } from './hinge-ui.mjs';
 import { verification } from './hardware-machining.mjs';
 import { partLabel } from './part-labels.mjs';
 import { describeGroove, drawerBottomGrooves } from './drawer-grooves.mjs';
@@ -80,6 +81,10 @@ let wizardSession = null;
 let availableConstructionChanges = [];
 let constructionChangeNotice = "";
 let refreshTechTemplates = null;
+let refreshHingeUi = null;
+// The drilling operation picked in the drilling list; it is marked in 3D while its panel stays selected.
+let focusedDrilling = null;
+let enableXray = null;
 const libraryStorageKey = "furnix.personal-module-library.v1";
 // Catalog codes: the legacy oak/white/graphite/hdf plus any user code of Latin letters, digits, "-" and "_".
 // Back panels always use "hdf"; thickness 0 means "not set", color is the 3D display color.
@@ -741,6 +746,17 @@ windowStyle.textContent = `
   #hinge-mounting-label[hidden]{display:none}
   #construction-catalog-status{display:block;color:#a8c8bc}
   .construction-options-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 12px}.form-menu .note{margin:5px 0}
+  #hinge-section[hidden]{display:none}#hinge-section h3{margin:10px 0 4px}#hinge-section fieldset{margin:8px 0;padding:6px 10px;border:1px solid #46575d}
+  #hinge-section :is(input,select){margin-left:6px;padding:5px;border-radius:4px;background:#121d21;border:1px solid #52605f;color:inherit;width:auto}
+  .menu-items #hinge-section button,.menu-items #blum-installation-controls button{display:inline-block;width:auto;margin:3px 6px 3px 0;border:1px solid #52707a;background:#29404a}
+  .menu-items #hinge-section button:disabled{opacity:.5}
+  .hinge-position{display:flex;align-items:center;gap:8px}#hinge-status,#hinge-messages{margin:6px 0;padding-left:18px;font-size:11px}#hinge-messages,#hinge-result,#hinge-drilling-problems{color:#ffcf8f}
+  #hinge-drilling-panel{position:fixed;top:206px;right:8px;bottom:40px;width:min(430px,calc(100vw - 16px));z-index:30;overflow:auto;padding:10px 12px;background:#1b272d;border:1px solid #53646a;box-shadow:0 8px 24px #000a;font-size:11px}
+  #hinge-drilling-panel[hidden]{display:none}.hinge-drilling-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  #hinge-drilling-panel button[data-operation]{display:block;width:100%;text-align:left;margin:2px 0;padding:5px 7px;font-size:11px;background:#23343b;border:1px solid #46575d}
+  #hinge-drilling-panel button[data-operation][aria-pressed="true"]{background:#7a2b1c;border-color:#ff7a5c}
+  #hinge-operation-details{display:grid;grid-template-columns:max-content 1fr;gap:2px 8px;margin:6px 0;padding:8px;border:1px solid #ff7a5c}
+  #hinge-operation-details dd{margin:0}
   #parameter-fields .btns{grid-column:1/-1;margin:7px 0 0}
   #status-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;overflow:hidden;padding:0 12px;background:#172126;border-top:1px solid #35434a;font-size:11px}
   #status-bar #status-errors,#status-bar #status-geometry{min-width:0;overflow:hidden}
@@ -986,8 +1002,8 @@ byId("construction-options").innerHTML = `
     </div>
     <div id="blum-installation-controls" hidden>
       <p class="note">Призначення за еталоном Blum установлює зазор між фасадом і передньою площиною корпуса 1,5 мм.</p>
-      <button type="button" id="blum-installation-apply">Підтвердити ЛДСП і призначити по 3 петлі з планками 173H7100</button>
-      <button type="button" id="blum-installation-clear">Зняти призначення присадки</button>
+      <button type="button" id="blum-installation-apply">Обидва фасади двостулкової шафи: по 3 петлі з планками 173H7100</button>
+      <button type="button" id="blum-installation-clear">Зняти всі петлі корпуса</button>
       <fieldset id="blum-arm-covers" hidden>
         <legend>Заглушки на плече 70.1503.BP</legend>
         <label><input id="blum-arm-cover-left" type="checkbox">Лівий фасад</label>
@@ -1004,6 +1020,7 @@ function constructionHardwareChoice(options, kind) {
 }
 
 function syncConstructionOptionsUi() {
+  if (typeof refreshHingeUi === "function") refreshHingeUi();
   const p = selectedProduct();
   const options = p?.parameters?.constructionOptions || {};
   const back = options.backPanel || {};
@@ -1067,6 +1084,43 @@ function syncConstructionOptionsUi() {
 }
 byId("construction-hardware-kind").addEventListener("change", syncConstructionOptionsUi);
 byId("construction-hardware-catalog").addEventListener("change", syncConstructionOptionsUi);
+const hingePanel = createHingePanel(document, {
+  getSelected: selectedProduct,
+  getSelectedPartId: () => selected.partId,
+  getParts: getProductParts,
+  getInstallation: (product) => getHingeInstallation(product),
+  partsFor: (product) => (parameters) => generatedParts({ ...product, parameters }),
+  getCenter: (product) => (panel) => partLocalBox(panel, product).center,
+  partName: (product, partId) => partLabel(findPartById(getProductParts(product), partId)?.name || partId),
+  apply: (product, hinges) => {
+    const options = { ...product.parameters.constructionOptions, hinges };
+    if (!hinges) delete options.hinges;
+    applyPanelParameters(product, { ...product.parameters, constructionOptions: options });
+  },
+  selectDoor: (productId, doorId) => selectItem(productId, doorId),
+  motionIssues: (product, door) => latestCollisionIssues
+    .filter((issue) => !issue.startsWith("Інформація:") && issue.includes(`${product.name} · ${partLabel(door.name)}`)),
+  showDrilling: () => {
+    closeMenus();
+    enableXray?.();
+  },
+  showOperation: (productId, op) => {
+    focusedDrilling = { productId, partId: op.partId, id: op.id };
+    selectItem(productId, op.partId);
+  },
+  focusedOperation: () => focusedDrilling && selected.productId === focusedDrilling.productId &&
+    selected.partId === focusedDrilling.partId ? focusedDrilling.id : null,
+  clearOperation: () => {
+    focusedDrilling = null;
+    renderModel();
+  },
+});
+byId("construction-options").prepend(hingePanel.section);
+document.body.append(hingePanel.drilling);
+refreshHingeUi = () => {
+  hingePanel.section.hidden = byId("construction-hardware-kind").value !== "hinges";
+  hingePanel.refresh();
+};
 byId("blum-installation-apply").onclick = () => {
   const product = selectedProduct();
   if (product?.type !== "cabinet") return;
@@ -1081,8 +1135,8 @@ byId("blum-installation-clear").onclick = () => {
   const product = selectedProduct();
   const options = product?.parameters.constructionOptions;
   if (!options?.hinges?.installation) return;
-  const { installation, ...hinges } = options.hinges;
-  applyPanelParameters(product, { ...product.parameters, constructionOptions: { ...options, hinges } });
+  const { hinges, ...rest } = options;
+  applyPanelParameters(product, { ...product.parameters, constructionOptions: rest });
 };
 for (const side of ["left", "right"]) {
   const input = byId(`blum-arm-cover-${side}`);
@@ -1178,7 +1232,7 @@ menuBar.addEventListener("click", (event) => {
     }
   }
   // Keep the installation form open so its outcome stays visible.
-  if (event.target.closest(".menu-items :is(button,a)") && !event.target.closest("#blum-installation-controls")) closeMenus();
+  if (event.target.closest(".menu-items :is(button,a)") && !event.target.closest("#blum-installation-controls, #hinge-section")) closeMenus();
 });
 
 // Menus are <details>, which the browser opens independently of each other. The bar takes over:
@@ -1530,6 +1584,9 @@ if (xrayControls) {
     xrayToolbarButton.setAttribute("aria-pressed", String(xrayState.enabled));
     xrayToolbarButton.textContent = xrayState.enabled ? "X-Ray: увімк." : "X-Ray: вимк.";
     if (typeof applyXrayState === "function" && typeof xrayState !== "undefined") applyXrayState(modelGroup, xrayState);
+  };
+  enableXray = () => {
+    if (!xrayState.enabled) syncXrayControls(true);
   };
   xrayToolbarButton.addEventListener("click", () => {
     syncXrayControls(!xrayState.enabled);
@@ -2418,9 +2475,11 @@ function getMotionAssemblies(product, settings = projectResources.collisionSetti
   const doors = parts.filter((part) => part.orientation === "front" && /^Фасад \d+$/.test(part.name));
   const motions = doors.map((part, index) => {
     const number = Number(part.name.match(/\d+$/)?.[0]) || index + 1;
-    const hingeSide = doors.length === 1
+    const assigned = product.parameters?.constructionOptions?.hinges?.installation?.pairs
+      ?.find((pair) => pair.doorId === part.id)?.side;
+    const hingeSide = assigned ?? (doors.length === 1
       ? settings.singleDoorHinge
-      : number === 1 ? "left" : "right";
+      : number === 1 ? "left" : "right");
     return {
       id: `${product.id}:door:${number}`,
       name: `${product.name} · ${partLabel(part.name)}`,
@@ -3172,11 +3231,31 @@ function getHingeInstallation(product, parts = generatedParts(product)) {
 }
 
 function referenceHingeParameters(product) {
-  const hinges = assignReferenceHinges(product, generatedParts(product));
+  const hinges = assignReferenceHinges(product, (parameters) => generatedParts({ ...product, parameters }),
+    (panel) => partLocalBox(panel, product).center);
   const parameters = { ...product.parameters, constructionOptions: { ...product.parameters.constructionOptions, hinges } };
   const result = getHingeInstallation({ ...product, parameters });
   if (result.reason) throw new Error(result.reason);
   return parameters;
+}
+
+// Drawn over everything else, so that a hole behind a closed door or inside the carcass stays visible.
+function addDrillingFocus(box) {
+  const geometry = new THREE.CylinderGeometry(box.size[0] / 2000, box.size[0] / 2000, box.size[2] / 1000, 32).rotateX(Math.PI / 2);
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: 0xff4d2e, transparent: true, opacity: 0.9, depthTest: false }));
+  mesh.position.set(...box.center.map((value) => value / 1000));
+  mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(...box.axes.map((axis) => new THREE.Vector3(...axis))));
+  mesh.renderOrder = 10;
+  mesh.userData = { selection: {}, key: "drilling-focus", xrayRole: "drillingFocus" };
+  modelGroup.add(mesh);
+  // A pilot hole is a few pixels at most: a mark of constant screen size shows where it is.
+  const mark = new THREE.Points(new THREE.BufferGeometry().setFromPoints([mesh.position.clone()]),
+    // Opacity below 1 keeps it in the transparent pass, so X-Ray walls are not blended over it.
+    new THREE.PointsMaterial({ color: 0xff4d2e, size: 14, sizeAttenuation: false, depthTest: false, transparent: true, opacity: 0.97 }));
+  mark.renderOrder = 11;
+  mark.raycast = () => {};
+  mark.userData = { selection: {}, key: "drilling-focus-mark", xrayRole: "drillingFocus" };
+  modelGroup.add(mark);
 }
 
 function addFacadeHardwarePreview(product, parts) {
@@ -3190,7 +3269,8 @@ function addFacadeHardwarePreview(product, parts) {
   }));
   const installation = getHingeInstallation(product, parts);
   const previews = facadeHardwarePreview(targets, {
-    hinges: installation.instances.length ? undefined : options.hinges, lifts: options.hardware?.lifts,
+    // Assigned hinges are drawn from the calculation only: a refused facade gets no stand-in hinges.
+    hinges: options.hinges?.installation ? undefined : options.hinges, lifts: options.hardware?.lifts,
   }, product.parameters);
   for (const instance of installation.instances) {
     const door = parts.find(part => part.id === instance.doorId);
@@ -3215,6 +3295,15 @@ function addFacadeHardwarePreview(product, parts) {
     addBox(transformCabinetBox(box, product), 0x4fe6b5,
       { productId: product.id, partId: op.partId, xrayRole: "holes" },
       `${product.id}:hinge-drilling:${index}`, false, "cup");
+  }
+  if (typeof focusedDrilling !== "undefined" && focusedDrilling?.productId === product.id &&
+      selected.productId === product.id && selected.partId === focusedDrilling.partId) {
+    const op = installation.operations.find(item => item.id === focusedDrilling.id);
+    if (op) addDrillingFocus(transformCabinetBox({
+      center: op.point.map((value, axis) => value + op.direction[axis] * op.depth / 2),
+      size: [Math.max(op.diameter, 14), Math.max(op.diameter, 14), op.depth + 2],
+      axes: [[op.direction[2], 0, -op.direction[0]], [0, 1, 0], op.direction],
+    }, product));
   }
 }
 
@@ -3493,6 +3582,10 @@ dot.userData.xrayRole = "hardware";
   }
 }
 
+function hasHingeAssignment(product) {
+  return Boolean(product.parameters.constructionOptions?.hinges?.installation);
+}
+
 function updateProjectSpecification() {
   const product = selectedProduct();
   if (!product || product.type !== "cabinet") {
@@ -3521,6 +3614,14 @@ function updateProjectSpecification() {
     };
     row.quantity++;
     groups.set(key, row);
+  }
+  if (hasHingeAssignment(product)) {
+    const names = { "71B3550": "Петля Blum 71B3550", "173H7100": "Планка Blum 173H7100", "70.1503.BP": "Заглушка Blum 70.1503.BP" };
+    for (const component of getHingeInstallation(product).components) {
+      const row = groups.get(component.article) || { name: names[component.article] || component.article, size: "—", quantity: 0 };
+      row.quantity += component.quantity;
+      groups.set(component.article, row);
+    }
   }
   byId("parts").innerHTML = [...groups.values()]
     .map((row) => `<tr><td>${escapeHtmlText(partLabel(row.name))}</td><td>${row.size}</td><td>${row.quantity}</td></tr>`)
@@ -10454,11 +10555,13 @@ drillOperationsCsv.onclick = async () => {
     if (product.type === "cabinet" && product.parameters?.constructionOptions?.hinges?.article) {
       const installation = getHingeInstallation(product);
       if (installation.reason) skipped.push(`${product.name}: ${installation.reason}`);
+      else skipped.push(...hingeProblems(installation, (id) => `${product.name} · ${partLabel(findPartById(getProductParts(product), id)?.name || id)}`));
       installation.operations.forEach((op, index) => {
         rows.push([product.name, op.partId, op.instance, index + 1, "drilling", op.face, op.anchor,
           op.x, op.y, op.diameter, op.depth,
           op.conflict ? `${op.kind} · глибина: ${op.conflict.evidence.map(item =>
-            `${item.document} ${item.locator} — ${item.value} мм`).join(" / ")}` : op.kind,
+            `${item.document} ${item.locator} — ${item.value} мм`).join(" / ")}` : op.discrepancy
+            ? `${op.kind} · у ${op.discrepancy.document}, ${op.discrepancy.locator}: ${op.discrepancy.depth} мм` : op.kind,
           `${op.source.document} · ${op.source.version} · ${op.source.locator}`, op.status]);
       });
     }
