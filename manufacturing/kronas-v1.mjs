@@ -18,21 +18,26 @@ const mappedIndex = (array, indexes, key, create) => {
   return indexes.get(key);
 };
 
+const actions = {
+  holes: 'Передайте цю присадку окремим завданням або виберіть пакет без свердління.',
+  geometry: 'Узгодьте обробку з KRONAS; поки вона є в деталі, пакет у цьому форматі не формується.',
+};
+
 function frontHoles(part, issue) {
   if (!populated(part.holes)) return [];
   if (part.operationFrame !== 'panel-front-lower-left-mm' || !Array.isArray(part.holes) ||
       part.holes.some(hole => hole?.side !== 'front' || hole.vector != null || hole.z != null ||
         ![hole.x, hole.y].every(Number.isFinite))) {
-    issue('присадка потребує підтвердженої локальної системи координат KRONAS');
+    issue('присадка потребує підтвердженої локальної системи координат KRONAS', actions.holes);
     return [];
   }
   const {turns = 0, mirror = false} = part.operationOrientation ?? {};
   if (![0, 1, 2, 3].includes(turns) || typeof mirror !== 'boolean') {
-    issue('невідома орієнтація присадки');
+    issue('невідома орієнтація присадки', actions.holes);
     return [];
   }
   if (part.holes.some(hole => !hasDrillingApproval(hole))) {
-    issue('присадка потребує підтверджених параметрів і технічного джерела');
+    issue('присадка потребує підтверджених параметрів і технічного джерела', actions.holes);
     return [];
   }
   const [length, height] = turns % 2 ? [part.width, part.length] : [part.length, part.width];
@@ -43,7 +48,12 @@ function frontHoles(part, issue) {
 }
 
 function build(model, options = {}) {
-  const issues = [];
+  // `issues` are the report lines; `findings` say the same with the object and the way to fix it.
+  const issues = [], findings = [];
+  const report = (product, target, reason, action, field = null) => {
+    issues.push(target ? `${product} / ${target}: ${reason}.` : `${product}: ${reason}.`);
+    findings.push({product, target, reason, action, field});
+  };
   const {project} = model;
   const glue = options.glue;
   const data = {
@@ -58,22 +68,35 @@ function build(model, options = {}) {
     products: [], furnitures: [], details: [],
   };
   if (options.department != null && options.department !== '') data.project.department = options.department;
-  const materialIndexes = new Map(), edgeIndexes = new Map();
+  const materialIndexes = new Map(), edgeIndexes = new Map(), hardwareRows = new Map();
   for (const product of model.products) {
     data.products.push({id: product.id, name: product.name});
-    for (const issue of product.issues || []) issues.push(`${product.name}: ${issue}`);
+    for (const issue of product.issues || []) {
+      issues.push(`${product.name}: ${issue}`);
+      findings.push({product: product.name, target: '', reason: issue, action: 'Усуньте причину у виробі та перевірте пакет повторно.', field: null});
+    }
     for (const part of product.parts) {
-      const issue = message => issues.push(`${product.name} / ${part.name}: ${message}.`);
+      const issue = (message, action = actions.geometry, field = null) => report(product.name, part.name, message, action, field);
       const key = materialKey(part.materialCode, part.thickness);
       const material = mappedIndex(data.materials, materialIndexes, key, () => {
         const catalog = model.materials.find(row => row.code === part.materialCode);
         const mapping = lookup(options.materials, key);
-        if (!catalog) issue('матеріалу немає в каталозі FURNIX');
-        if (catalog?.thickness != null && catalog.thickness !== part.thickness) issue('товщина каталогу суперечить деталі');
-        if (!confirmed(mapping)) issue('потрібне підтверджене зіставлення матеріалу з джерелом');
-        if (catalog?.grain === 'directional' && !['along', 'across'].includes(mapping?.texture_direction)) issue('потрібен напрям текстури');
+        const field = ['materials', key];
+        if (!catalog) issue('матеріалу немає в каталозі FURNIX', 'Додайте матеріал у «Матеріали та розкрій».');
+        if (catalog?.thickness != null && catalog.thickness !== part.thickness) {
+          issue('товщина каталогу суперечить деталі', 'Виправте товщину матеріалу в каталозі або деталі.');
+        }
+        if (!confirmed(mapping)) {
+          issue('потрібне підтверджене зіставлення матеріалу з джерелом',
+            'У «Зіставленні» вкажіть артикул і джерело матеріалу та позначте підтвердження.', field);
+        }
+        if (catalog?.grain === 'directional' && !['along', 'across'].includes(mapping?.texture_direction)) {
+          issue('потрібен напрям текстури', 'У «Зіставленні» виберіть напрям текстури матеріалу.', field);
+        }
         const m = {...catalog, ...mapping};
-        if (populated(m.parts) || m.client_id != null || m.double_rounding != null) issue('клієнтський матеріал або постформінг потребує підтвердження');
+        if (populated(m.parts) || m.client_id != null || m.double_rounding != null) {
+          issue('клієнтський матеріал або постформінг потребує підтвердження', 'Узгодьте такий матеріал із KRONAS.', field);
+        }
         return {
           id: key, article: mapping?.article ?? null, name: m.name ?? part.materialCode, type: m.type ?? null,
           width: m.sheetWidth ?? null, height: m.sheetLength ?? null, thickness: m.thickness ?? part.thickness,
@@ -82,25 +105,30 @@ function build(model, options = {}) {
         };
       });
       if (part.edges != null && (!Array.isArray(part.edges) || part.edges.length !== 4 ||
-          part.edges.some(value => typeof value !== 'boolean'))) issue('невідомий формат сторін крайки');
+          part.edges.some(value => typeof value !== 'boolean'))) issue('невідомий формат сторін крайки', 'Задайте крайки деталі заново.');
       if (part.edgeBands != null && (!Array.isArray(part.edgeBands) || part.edgeBands.some(Boolean))) {
         issue('геометрія сегментованої крайки потребує підтвердження');
       }
       const detailId = JSON.stringify([product.id, part.id]);
-      if (!identifier(part.id)) issue('відсутній ID деталі');
+      if (!identifier(part.id)) issue('відсутній ID деталі', 'Створіть деталь заново.');
       const edges = Object.fromEntries(panelSides.map((side, index) => {
         const specified = lookup(part.edgeKeys, side) ?? lookup(lookup(options.partEdges, detailId), side);
         if (specified == null && !part.edges?.[index]) return [side, null];
         const edgeKey = specified ?? 'default';
         const edge = lookup(options.edges, edgeKey);
-        if (!confirmed(edge)) issue(`потрібне підтверджене зіставлення крайки ${side} з джерелом`);
+        if (!confirmed(edge)) {
+          issue(`потрібне підтверджене зіставлення крайки ${side} з джерелом`,
+            'У «Зіставленні» вкажіть артикул і джерело крайки та позначте підтвердження.', ['edges', edgeKey]);
+        }
         const edgeIndex = mappedIndex(data.edges, edgeIndexes, edgeKey, () => ({
           id: edge?.id ?? edgeKey, article: edge?.article ?? null, name: edge?.name ?? '',
           type: edge?.type ?? null, laser: edge?.laser ?? null, width: edge?.width ?? null, thickness: edge?.thickness ?? null,
         }));
         return [side, edgeIndex];
       }));
-      if (part.verification && part.verification !== 'VERIFIED') issue('деталь має неперевірені виробничі дані');
+      if (part.verification && part.verification !== 'VERIFIED') {
+        issue('деталь має неперевірені виробничі дані', 'Звірте розміри деталі з технічним джерелом.');
+      }
       if (['profile', 'shape', 'contour2d', 'sketch'].some(key => populated(part[key]))) issue('геометрія деталі потребує окремої перевірки');
       if (part.dimensions?.cutting || part.dimensions?.blank) issue('пильні розміри та припуски потребують підтвердження');
       if (part.preCutting != null && (typeof part.preCutting !== 'object' ||
@@ -121,13 +149,25 @@ function build(model, options = {}) {
   }
   for (const item of model.hardware) {
     const mapping = lookup(options.hardware, item.key);
-    if (!confirmed(mapping)) issues.push(`${item.name}: потрібне підтверджене зіставлення фурнітури з джерелом.`);
-    data.furnitures.push({
+    // The same article on several facades or cabinets is one line of the order.
+    const row = identifier(item.key) ? hardwareRows.get(item.key) : undefined;
+    if (row) {
+      row.count = Number.isFinite(row.count) && Number.isFinite(item.count) ? row.count + item.count : null;
+      continue;
+    }
+    if (!confirmed(mapping)) {
+      issues.push(`${item.name}: потрібне підтверджене зіставлення фурнітури з джерелом.`);
+      findings.push({product: 'Фурнітура', target: item.name, reason: 'потрібне підтверджене зіставлення фурнітури з джерелом',
+        action: 'У «Зіставленні» вкажіть артикул постачальника та джерело й позначте підтвердження.', field: ['hardware', item.key]});
+    }
+    const added = {
       article: mapping?.article ?? null, name: item.name, measure: mapping?.measure ?? item.measure ?? null,
       count: item.count ?? null, service_type: mapping?.service_type ?? null,
-    });
+    };
+    hardwareRows.set(item.key, added);
+    data.furnitures.push(added);
   }
-  return {data, issues};
+  return {data, issues, findings};
 }
 
 export function validateKronasV1(data) {

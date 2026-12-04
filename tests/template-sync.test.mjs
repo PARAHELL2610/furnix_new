@@ -40,9 +40,9 @@ test('adding a template keeps the tall cabinet in the data and the scene and sel
   assert.notEqual(added, tallId);
   assert.equal(editor.run('selected.productId'), added);
   assert.deepEqual(owners(editor), [tallId, added].sort());
-  assert.deepEqual(spec(editor), [`Корпус: ${base.name}`, 9]);
+  assert.deepEqual(spec(editor), [`Корпус: ${base.name} · ID ${added}`, 9]);
   editor.run(`selectItem(products[0].id)`);
-  assert.equal(spec(editor)[0], 'Корпус: Високий шкаф');
+  assert.equal(spec(editor)[0], `Корпус: Високий шкаф · ID ${tallId}`);
 });
 
 test('replacing removes only the target from data, scene and checks, and takes its place', () => {
@@ -105,7 +105,7 @@ test('a 3D pick selects the same detail; hidden layers, drafts and unknown produ
     var hits=[{object:{visible:false,userData:{selection:{productId:products[0].id}}}},{object:{visible:true,userData:{}}},{object:{visible:true,userData:{selection:wanted}}}];`);
   assert.equal(editor.run('selectFromScene(pickSceneSelection(hits))'), true);
   assert.deepEqual(json(editor, '[selected.productId,selected.partId]'), json(editor, '[wanted.productId,side]'));
-  assert.equal(spec(editor)[0], `Корпус: ${base.name}`);
+  assert.equal(spec(editor)[0], `Корпус: ${base.name} · ID ${editor.run('products[1].id')}`);
   assert.deepEqual(json(editor, 'openedTabs'), [['project', false]]);
   assert.equal(editor.run('selectFromScene({productId:"product-draft"})'), false);
   assert.equal(editor.run('var wizardSession={};selectFromScene({productId:products[0].id})'), false);

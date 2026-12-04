@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  applyHardwareTemplate, createHardwareTemplate, importPriceCsv, previewHardwareTemplate,
+  previewPriceCsv, compareSupplierCosts,
+} from '../stage4-supplier-comparison.mjs';
+
+test('Stage 4 hardware template previews articles and refuses incompatibility', () => {
+  const product = {parameters:{constructionOptions:{hinges:{article:'71B3550',plate:'173H7100',mounting:'overlay'},
+    hardware:{back:{article:'70.1503.BP'}}}}};
+  const template = createHardwareTemplate(product, 'Blum комплект');
+  assert.deepEqual(template.articles.sort(), ['173H7100', '70.1503.BP', '71B3550']);
+  assert.equal(previewHardwareTemplate(template, {}).compatible, true);
+  assert.throws(() => applyHardwareTemplate(template, product, {}, () => 'Товщина фасаду поза межами'), /Товщина фасаду/);
+});
+
+test('Stage 4 price preview reports bad rows and rejected import keeps no replacement', () => {
+  const csv = 'Артикул;Назва;Ціна;Одиниця\nTEST-1;Плата;120;шт\nBAD;Без ціни;;шт';
+  const preview = previewPriceCsv(csv);
+  assert.equal(preview.accepted, false);
+  assert.equal(preview.errors[0].line, 3);
+  assert.throws(() => importPriceCsv(csv, {}, 'Тестовий'), /Імпорт відхилено/);
+});
+
+test('Stage 4 successful signed test prices produce complete and partial comparisons', () => {
+  const specification = [
+    {article:'PANEL-18',name:'Плитна деталь',category:'Плити',quantity:4},
+    {article:'EDGE-22',name:'Кромка',category:'Кромка',quantity:10},
+  ];
+  const suppliers = [{id:'a',name:'Постачальник А'}, {id:'b',name:'Постачальник Б'}];
+  const prices = {
+    a:{currency:'UAH',items:[{article:'PANEL-18',price:500,unit:'лист'}, {article:'EDGE-22',price:5,unit:'м'}]},
+    b:{currency:'UAH',items:[{article:'PANEL-18',price:480,unit:'лист'}]},
+  };
+  const result = compareSupplierCosts({specification,suppliers,prices});
+  assert.equal(result[0].status, 'complete');
+  assert.equal(result[0].knownAmount, 2050);
+  assert.equal(result[1].status, 'partial');
+  assert.equal(result[1].total, null);
+  assert.equal(result[1].missing[0].article, 'EDGE-22');
+});

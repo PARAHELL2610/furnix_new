@@ -16,13 +16,18 @@ import { createInterfaceBomPanel } from './interface-bom.mjs';
 import { createHardwareBomPanel } from './hardware-bom-ui.mjs';
 import { createUniversalExportPanel } from './universal-export-ui.mjs';
 import { createManufacturingPanel } from './manufacturing/ui.mjs';
+import {
+  HARDWARE_TEMPLATE_STORAGE_KEY, SUPPLIERS_STORAGE_KEY, PRICES_STORAGE_KEY,
+  applyHardwareTemplate, createHardwareTemplate, compareSupplierCosts,
+  previewHardwareTemplate, previewPriceCsv, importPriceCsv, validStage4Supplier,
+} from './stage4-supplier-comparison.mjs';
 import { hardwareKinds, hardwareCatalogItems, hardwareCatalogSources, hardwareItemKey } from './hardware-catalog.mjs';
 import { mountTechTemplates } from './tech-data/assembly-adapter.mjs';
 import { mountDrawerSystems } from './drawer-systems-ui.mjs';
 import { cabinetCorner, cabinetCornerSigns, projectedResizeDelta, resizeFromCorner } from './cabinet-resize.mjs';
 import { facadeHardwarePreview } from './facade-hardware-preview.mjs';
 import { blum110, detailedHinge, freeSpaceD, isFreeSpaceD } from './facade-hardware-profiles.mjs';
-import { assignReferenceHinges, calculateHingeInstallation, hingeFrontGap, hingeProblems, withHingeArmCover } from './hinge-installation.mjs';
+import { assignFacadeHinges, assignReferenceHinges, calculateHingeInstallation, hingeFrontGap, hingeProblems, isDoorPanel, withHingeArmCover } from './hinge-installation.mjs';
 import { createHingePanel } from './hinge-ui.mjs';
 import { verification } from './hardware-machining.mjs';
 import { partLabel } from './part-labels.mjs';
@@ -85,6 +90,7 @@ let refreshHingeUi = null;
 // The drilling operation picked in the drilling list; it is marked in 3D while its panel stays selected.
 let focusedDrilling = null;
 let enableXray = null;
+let refreshManufacturingUi = null;
 const libraryStorageKey = "furnix.personal-module-library.v1";
 // Catalog codes: the legacy oak/white/graphite/hdf plus any user code of Latin letters, digits, "-" and "_".
 // Back panels always use "hdf"; thickness 0 means "not set", color is the 3D display color.
@@ -145,6 +151,9 @@ let projectResources = {
   liftSpecificationItems: [],
   remnants: [],
   materials: defaultMaterialCatalog(),
+  supplierProfiles: [],
+  importedPrices: {},
+  hardwareTemplates: [],
 };
 
 const styles = document.createElement("style");
@@ -336,6 +345,15 @@ panel.innerHTML = `
       </label>
       <button type="submit">Зберегти в мою бібліотеку</button>
     </form>
+    <h3>Шаблони фурнітури</h3>
+    <form id="hardware-template-form">
+      <label>Назва шаблону<input name="name" type="text" maxlength="80" placeholder="Наприклад, Blum для накладного фасаду" required></label>
+      <button type="button" id="hardware-template-save">Зберегти як шаблон</button>
+    </form>
+    <label>Шаблон<select id="hardware-template-select"></select></label>
+    <button type="button" id="hardware-template-preview">Переглянути комплект</button>
+    <button type="button" id="hardware-template-apply">Застосувати до фасаду</button>
+    <p id="hardware-template-status" class="note" role="status"></p>
     <p id="library-status" class="note" role="status">Шаблони зберігаються локально в цьому браузері.</p>
   </section>
   <section class="input-source-panel" id="source-panel-external" role="tabpanel" aria-labelledby="source-tab-external" hidden>
@@ -547,6 +565,26 @@ panel.innerHTML = `
         </div>
         <div id="price-list-results"></div>
         <p id="price-list-status" class="note" role="status" aria-live="polite"></p>
+        <h3>Імпорт власного прайса</h3>
+        <label>Файл CSV<input id="price-import-file" type="file" accept=".csv,text/csv"></label>
+        <label>Постачальник<input id="price-import-supplier" type="text" maxlength="120" placeholder="Наприклад, Тестовий постачальник А"></label>
+        <label>Валюта<input id="price-import-currency" type="text" maxlength="12" value="UAH"></label>
+        <label>Дата прайса<input id="price-import-date" type="date"></label>
+        <details>
+          <summary>Сопоставлення колонок</summary>
+          <label>Артикул<input id="price-import-article-column" type="text" placeholder="Автовизначення"></label>
+          <label>Назва<input id="price-import-name-column" type="text" placeholder="Автовизначення"></label>
+          <label>Ціна<input id="price-import-price-column" type="text" placeholder="Автовизначення"></label>
+          <label>Одиниця<input id="price-import-unit-column" type="text" placeholder="Автовизначення"></label>
+          <label>Категорія<input id="price-import-category-column" type="text" placeholder="Автовизначення"></label>
+        </details>
+        <button type="button" id="price-import-preview">Попередній перегляд імпорту</button>
+        <button type="button" id="price-import-accept" disabled>Прийняти прайс</button>
+        <div id="price-import-preview-result" aria-live="polite"></div>
+        <p id="price-import-status" class="note" role="status"></p>
+        <h3>Порівняння постачальників</h3>
+        <div id="supplier-comparison"></div>
+        <button type="button" id="compare-suppliers">Порівняти постачальників</button>
       </section>
       <label>Історія редакцій проєкту<select name="revision"></select></label>
       <button type="button" id="resource-save">Зберегти ресурси та налаштування</button>
@@ -806,6 +844,15 @@ windowStyle.textContent += `
   .workspace-section>details{margin:0!important}
   #manufacturing-panel textarea{width:100%;padding:7px;background:#121d21;color:inherit;border:1px solid #52605f}
   #manufacturing-panel pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto}
+  #manufacturing-panel h4{margin:14px 0 6px;border-top:1px solid #35434a;padding-top:8px}#manufacturing-panel h5{margin:8px 0 4px}
+  #manufacturing-panel label{display:block;margin:5px 0}#manufacturing-panel :is(select,input:not([type=checkbox]):not([type=file])){display:block;width:100%;padding:5px;border-radius:4px;background:#121d21;color:inherit;border:1px solid #52605f}
+  #manufacturing-panel .manufacturing-product{display:grid;grid-template-columns:auto 1fr;gap:2px 6px;align-items:center}.manufacturing-product small{grid-column:2;color:#a8c8bc}
+  #manufacturing-panel .manufacturing-confirm{display:flex;gap:6px;align-items:center}#manufacturing-panel input[type=checkbox]{width:auto;margin:0;flex:none}
+  #manufacturing-panel fieldset{margin:8px 0;padding:6px 8px;border:1px solid #46575d}#manufacturing-panel ul{padding-left:18px}#manufacturing-panel li{margin:5px 0}
+  #manufacturing-panel .manufacturing-not-transferred{font-size:11px}#manufacturing-panel .manufacturing-not-transferred li{margin:2px 0}
+  .manufacturing-error strong{color:#ffb4a2}.manufacturing-warning strong{color:#ffcf8f}
+  #manufacturing-preview table{width:100%;border-collapse:collapse;font-size:10px}#manufacturing-preview :is(td,th){border:1px solid #46575d;padding:3px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+  #manufacturing-download-reason{display:block;color:#ffcf8f;font-size:11px}#manufacturing-panel button:disabled{opacity:.5}
   .workspace-section>.input-source-panel{margin:0}
   .workspace-sidebar{overflow-x:hidden}
   .workspace-sidebar.wizard-open>:not(#change-wizard){display:none!important}
@@ -1347,91 +1394,8 @@ const universalExportPanel = createUniversalExportPanel(document, () => ({
     })),
   ],
 }), downloadFile);
-const manufacturingPanel = createManufacturingPanel(document, () => {
-  const hardware = [];
-  function addHardware(productId, item, name) {
-    hardware.push({
-      productId, key: JSON.stringify([productId, item.id ?? name]),
-      name, measure: item.unit, count: item.quantity,
-    });
-  }
-  const cabinets = products.map(product => {
-    const issues = [];
-    if (product.type !== "cabinet") issues.push("Тип виробу ще не підтримується.");
-    if (product.connections?.length) issues.push("Для з’єднань потрібні перевірені карти присадки.");
-    if (product.parameters?.doors) issues.push("Для фасадів потрібні підтверджені петлі та правила присадки.");
-    if (product.parameters?.constructionOptions?.backPanel?.fixing && product.parameters.back) {
-      issues.push("Для кріплення задньої стінки потрібне перевірене правило присадки.");
-    }
-    const construction = product.parameters?.constructionOptions;
-    if ([construction?.hinges, ...Object.values(construction?.hardware || {})].some(choice => choice?.article || choice?.model)) {
-      issues.push("Вибрана фурнітура потребує підтвердження монтажу та виробничого зіставлення.");
-    }
-    if (product.parameters?.construction?.id) issues.push("Для спеціального профілю потрібна перевірка повноти виробничих операцій.");
-    if (product.sliding_system || product.slidingSystem || product.parameters?.slidingSystem) issues.push("Експорт розсувних систем відкладено.");
-    for (const item of product.hardwareComponents || []) addHardware(product.id, item, item.name || item.model || item.type);
-    if (product.type === "cabinet") {
-      const drawerBom = calculateHardwareBom(product);
-      if (drawerBom.status !== "PASS") issues.push(...drawerBom.issues);
-      for (const item of drawerBom.components) addHardware(product.id, item, item.name || item.article);
-      issues.push(...drawerLayoutIssues(product));
-      if (drawerBottomGrooves(getProductParts(product)).length) {
-        issues.push("Пази під дно шухляд не передаються у формат постачальника: потрібне окреме завдання на пазування.");
-      }
-    }
-    return {
-      id: product.id, name: product.name, issues,
-      parts: getProductParts(product).map(part => ({
-        ...part, panelFrame: panelFrameForPart(part, product),
-        facade: part.facade ?? (part.orientation === "front" ? true : null),
-        materialCode: projectMaterialCode(product, part),
-      })),
-    };
-  });
-  for (const item of projectResources.liftSpecificationItems || []) {
-    addHardware(item.productId || null, item, `${item.systemName} / ${item.modelName}`);
-  }
-  const liveIds = new Set(products.map(product => product.id));
-  const issues = (projectResources.assemblyPlan?.operations || [])
-    .filter(operation => !operation.productId || !liveIds.has(operation.productId))
-    .map(operation => `Операція ${operation.name || operation.id}: потрібна прив’язка до виробу.`);
-  for (const error of computeDependencies().errors) {
-    if (error.code === "CYCLE" || error.code === "RULE_FAILED") {
-      issues.push(`${error.code}: ${error.nodeId}${error.reason ? ` · ${error.reason}` : ""}`);
-    }
-  }
-  for (const product of products) {
-    for (const connection of product.connections || []) {
-      const error = connectionPositions(product, connection).error;
-      if (error) issues.push(`BROKEN_JOINT: ${product.name}, ${connection.name || connection.id}: ${error}`);
-    }
-  }
-  for (const item of projectResources.diagnostics || []) {
-    const operation = projectResources.assemblyPlan?.operations.find(entry => entry.id === item.operationId);
-    if (operation?.dependsOn.includes(item.reference)) {
-      issues.push(`EXTERNAL_DEPENDENCY: операція ${operation.name || operation.id} залежить від ${item.reference} поза копією.`);
-    }
-  }
-  for (const operation of projectResources.assemblyPlan?.operations || []) {
-    const product = products.find(item => item.id === operation.productId);
-    if (product && (/^(p1:|detail-)/.test(operation.targetPartId) || product.parameters.panelIdentity) &&
-        !getProductParts(product).some(part => part.id === operation.targetPartId)) {
-      issues.push(`ORPHANED_REFERENCE: ${product.name}, операція ${operation.name || operation.id}, втрачена ціль ${operation.targetPartId}.`);
-    }
-  }
-  for (const operation of projectResources.assemblyPlan?.operations || []) {
-    cabinets.find(product => product.id === operation.productId)?.issues.push(
-      `Операція ${operation.name || operation.id}: потрібне підтверджене зіставлення.`,
-    );
-  }
-  return {
-    project: {id: projectResources.id, name: selectedProduct()?.name || "FURNIX"},
-    products: cabinets, materials: projectResources.materials, hardware, issues,
-    operations: products.filter(product => product.type === "cabinet" &&
-      product.parameters.constructionOptions?.hinges?.installation)
-      .flatMap(product => getHingeInstallation(product).operations),
-  };
-}, downloadFile, parseCsvRows);
+const manufacturingPanel = createManufacturingPanel(document, () => manufacturingSource(), downloadFile, parseCsvRows);
+refreshManufacturingUi = () => manufacturingPanel.refreshIfShown();
 const precisionPanel = createPrecisionPanel(document, {
   getSelected: selectedProduct,
   getParts: getProductParts,
@@ -3462,6 +3426,7 @@ function renderModel({ checks = true } = {}) {
   if (typeof precisionPanel !== "undefined") precisionPanel.refreshPrecision();
   if (typeof hardwareBomPanel !== "undefined") hardwareBomPanel.refreshHardware();
   if (typeof refreshTechTemplates === "function") refreshTechTemplates();
+  if (typeof refreshManufacturingUi === "function") refreshManufacturingUi();
 }
 
 // Keeps the selection on objects the project still has. A missing cabinet hands the selection to the
@@ -3595,7 +3560,8 @@ function updateProjectSpecification() {
     return;
   }
   const preview = typeof wizardSession !== "undefined" && wizardSession ? " · попередній перегляд, зміну ще не застосовано" : "";
-  byId("specification-product").textContent = `Корпус: ${product.name}${preview}`;
+  byId("specification-product").textContent =
+    `Корпус: ${product.name} · ID ${product.id}${preview}`;
   const items = [...generatedParts(product), ...product.customParts];
   const groups = new Map();
   for (const part of items) {
@@ -3643,6 +3609,137 @@ function escapeHtmlText(value) {
   return String(value).replace(/[&<>"']/g, (character) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
   })[character]);
+}
+
+// What a supplier package is made from. `notes` with the scope "drilling" and `extras` do not stop a
+// cutting-only package; it reports them instead.
+function manufacturingSource() {
+  const cabinets = products.filter((product) => product.type === "cabinet");
+  // The same calculation as the hardware BOM and the specification; copies keep the project untouched.
+  const bom = projectHardwareBom(cabinets.map((product) => ({ ...product })), undefined, getHingeInstallation);
+  const hardware = [];
+  const addHardware = (productId, item, name, key) => {
+    const row = hardware.find((entry) => entry.productId === productId && entry.key === key);
+    if (row) row.count += item.quantity;
+    else hardware.push({ productId, key, name, article: item.article ?? null, measure: item.unit ?? null, count: item.quantity });
+  };
+  const hardwareNames = { "71B3550": "Петля Blum 71B3550", "173H7100": "Планка Blum 173H7100", "70.1503.BP": "Заглушка Blum 70.1503.BP" };
+  for (const installation of bom.installations) {
+    for (const item of installation.components) {
+      addHardware(installation.productId, item, item.name || hardwareNames[item.article] || `${item.manufacturer || "Фурнітура"} ${item.article}`,
+        JSON.stringify([item.manufacturer || "", item.article, item.variant || "", item.hand || "none"]));
+    }
+  }
+  const drillingGaps = [], extras = [], operations = [];
+  const sources = products.map((product) => {
+    const notes = [];
+    const note = (reason, action, scope = "all", target = "") => notes.push({ reason, action, scope, target });
+    const parts = getProductParts(product);
+    // A hinge selection the BOM cannot count would silently leave the hardware list.
+    for (const issue of bom.issues) {
+      if (issue.productId === product.id && issue.message.startsWith("Для експорту петель")) note(issue.message, "Доповніть вибір петель у «Фурнітура».", "all", "Петлі");
+    }
+    if (product.type !== "cabinet") note("тип виробу ще не підтримується", "Виключіть виріб із пакета.");
+    const construction = product.parameters?.constructionOptions;
+    const installed = Boolean(construction?.hinges?.installation);
+    const installation = installed ? getHingeInstallation(product) : null;
+    if (installation) {
+      operations.push(...installation.operations);
+      const nameOf = (id) => partLabel(findPartById(parts, id)?.name || id);
+      if (!installation.pairs.length) note(installation.reason, "Призначте петлі заново у «Фурнітура → Петлі».", "drilling", "Петлі");
+      for (const pair of installation.pairs) {
+        const gap = (partId, operation, reason, op = {}) => drillingGaps.push({ productId: product.id, partId, operation, reason,
+          x: op.x, y: op.y, diameter: op.diameter, depth: op.depth, status: "UNVERIFIED",
+          action: "Виправте параметри у «Фурнітура → Петлі» або виконайте цю присадку окремим завданням." });
+        if (pair.reason) gap(pair.doorId, "присадка петель не розрахована", pair.reason);
+        for (const text of pair.missing) gap(pair.doorId, "відсутні операції", text);
+        for (const op of pair.rejected) gap(op.partId, `${op.kind}: операцію відхилено`, op.reason, op);
+      }
+    }
+    for (const part of parts.filter(isDoorPanel)) {
+      if (installation?.pairs.some((pair) => pair.doorId === part.id)) continue;
+      note("фасад без призначених петель: присадка для нього не розрахована", "Призначте петлі у «Фурнітура → Петлі».", "drilling", partLabel(part.name));
+    }
+    if (construction?.backPanel?.fixing && product.parameters.back) {
+      note("для кріплення задньої стінки немає перевіреного правила присадки", "Передайте кріплення задньої стінки окремим завданням.", "drilling", "Задня стінка");
+    }
+    if (construction?.hinges?.article && !installed) {
+      note("петлі вибрані з каталогу, але не призначені на фасади", "Призначте петлі у «Фурнітура → Петлі».", "drilling", "Петлі");
+    }
+    if (Object.values(construction?.hardware || {}).some((choice) => choice?.article || choice?.model)) {
+      note("для вибраної фурнітури монтажні операції не розраховуються", "Узгодьте монтаж із виробництвом.", "drilling", "Фурнітура");
+    }
+    for (const connection of product.connections || []) {
+      extras.push({ productId: product.id, target: "З’єднання", operation: connection.name || "з’єднувальний вузол",
+        reason: "присадка з’єднання не має перевіреної карти свердління", action: "Передайте присадку з’єднання окремим завданням." });
+    }
+    for (const operation of projectResources.assemblyPlan?.operations || []) {
+      if (operation.productId !== product.id) continue;
+      extras.push({ productId: product.id, target: "План складання", operation: `операція ${operation.name || operation.id}`,
+        reason: "операція не має підтвердженого зіставлення з форматом постачальника", action: "Виконайте операцію окремим завданням або приберіть її з плану." });
+    }
+    if (product.parameters?.construction?.id) note("спеціальний профіль: повнота виробничих операцій не перевірена", "Звірте операції з технічним джерелом.", "drilling", "Профіль");
+    if (product.sliding_system || product.slidingSystem || product.parameters?.slidingSystem) note("експорт розсувних систем не підтримується", "Виключіть виріб із пакета.");
+    for (const item of product.hardwareComponents || []) {
+      addHardware(product.id, item, item.name || item.model || item.type, JSON.stringify([product.id, item.id ?? item.name]));
+    }
+    if (product.type === "cabinet") {
+      const drawers = bom.results.find((result) => result.productId === product.id);
+      if (drawers && drawers.status !== "PASS") {
+        for (const issue of drawers.issues) note(`фурнітура шухляд не визначена: ${issue}`, "Виберіть систему шухляд у «Специфікація фурнітури».", "all", "Шухляди");
+      }
+      for (const issue of drawerLayoutIssues(product)) {
+        note(issue.replace(`${product.name}: `, ""), "Перевірте компонування шухляд.", "all", "Шухляди");
+      }
+      for (const groove of drawerBottomGrooves(parts)) {
+        extras.push({ productId: product.id, partId: groove.partId, operation: "паз під дно шухляди", depth: groove.depth,
+          reason: `паз не передається у формат постачальника: ${describeGroove(groove)}`, action: "Передайте паз окремим завданням на пазування." });
+      }
+    }
+    return {
+      id: product.id, name: product.name, notes,
+      parts: parts.map((part) => ({
+        ...part, panelFrame: panelFrameForPart(part, product),
+        facade: part.facade ?? (part.orientation === "front" ? true : null),
+        materialCode: projectMaterialCode(product, part),
+      })),
+    };
+  });
+  for (const item of projectResources.liftSpecificationItems || []) {
+    addHardware(item.productId || null, item, `${item.systemName} / ${item.modelName}`, JSON.stringify(["lift", item.id ?? item.article]));
+  }
+  const liveIds = new Set(products.map((product) => product.id));
+  const issues = (projectResources.assemblyPlan?.operations || [])
+    .filter((operation) => !operation.productId || !liveIds.has(operation.productId))
+    .map((operation) => `Операція ${operation.name || operation.id}: потрібна прив’язка до виробу.`);
+  for (const error of computeDependencies().errors) {
+    if (error.code === "CYCLE" || error.code === "RULE_FAILED") {
+      issues.push(`${error.code}: ${error.nodeId}${error.reason ? ` · ${error.reason}` : ""}`);
+    }
+  }
+  for (const product of products) {
+    for (const connection of product.connections || []) {
+      const error = connectionPositions(product, connection).error;
+      if (error) issues.push(`BROKEN_JOINT: ${product.name}, ${connection.name || connection.id}: ${error}`);
+    }
+  }
+  for (const item of projectResources.diagnostics || []) {
+    const operation = projectResources.assemblyPlan?.operations.find((entry) => entry.id === item.operationId);
+    if (operation?.dependsOn.includes(item.reference)) {
+      issues.push(`EXTERNAL_DEPENDENCY: операція ${operation.name || operation.id} залежить від ${item.reference} поза копією.`);
+    }
+  }
+  for (const operation of projectResources.assemblyPlan?.operations || []) {
+    const product = products.find((item) => item.id === operation.productId);
+    if (product && (/^(p1:|detail-)/.test(operation.targetPartId) || product.parameters.panelIdentity) &&
+        !getProductParts(product).some((part) => part.id === operation.targetPartId)) {
+      issues.push(`ORPHANED_REFERENCE: ${product.name}, операція ${operation.name || operation.id}, втрачена ціль ${operation.targetPartId}.`);
+    }
+  }
+  return {
+    project: { id: projectResources.id }, products: sources, materials: projectResources.materials,
+    edgeThickness: Number(byId("edgeThickness").value), hardware, issues, operations, drillingGaps, extras,
+  };
 }
 
 function getProductParts(product) {
@@ -3925,6 +4022,7 @@ function newCatalogMaterial(values, existingCodes) {
 
 let priceListIndex = null;
 const priceListCache = new Map();
+let pendingImportedPrice = null;
 let priceListSearchTimer = null;
 
 function validPriceListIndex(index) {
@@ -4051,7 +4149,7 @@ async function renderPriceListResults() {
     const found = searchPriceItems(list.items, query);
     if (!query.trim()) {
       results.replaceChildren();
-      status.textContent = `Прайс «${list.category}»: ${list.items.length} позицій. Введіть артикул або слова з назви.`;
+      status.textContent = `Постачальник: ${list.supplier}. Дата прайса: ${list.fileDate}. Валюта: ${list.currency}. Категорія: ${list.category}. Позицій: ${list.items.length}. Введіть артикул або слова з назви.`;
       return;
     }
     const materialOptions = projectResources.materials
@@ -4068,12 +4166,128 @@ async function renderPriceListResults() {
           : "—"}</td>
       </tr>`).join("")}</tbody></table>`
       : "<p>Нічого не знайдено.</p>";
-    status.textContent = `Знайдено: ${found.total}${found.total > found.items.length ? `, показані перші ${found.items.length}` : ""}. Призначити матеріалу можна плиту з ціною за лист і форматом у назві.`;
+    status.textContent = `Постачальник: ${list.supplier}. Дата прайса: ${list.fileDate}. Валюта: ${list.currency}. Позицій без ціни: ${list.items.filter(item => item.price === null).length}. Знайдено: ${found.total}${found.total > found.items.length ? `, показані перші ${found.items.length}` : ""}.`;
   } catch (error) {
     results.replaceChildren();
     status.textContent = `Помилка прайс-листа: ${error.message}.`;
   }
 }
+
+byId("price-import-file").addEventListener("change", () => {
+  pendingImportedPrice = null;
+  byId("price-import-accept").disabled = true;
+  byId("price-import-preview-result").replaceChildren();
+  byId("price-import-status").textContent = "Файл вибрано. Натисніть «Попередній перегляд імпорту».";
+});
+byId("price-import-preview").addEventListener("click", async () => {
+  try {
+    const file = byId("price-import-file").files?.[0];
+    if (!file) throw new Error("Виберіть CSV-файл прайса.");
+    const mapping = Object.fromEntries([
+      ["article", byId("price-import-article-column").value.trim()],
+      ["name", byId("price-import-name-column").value.trim()],
+      ["price", byId("price-import-price-column").value.trim()],
+      ["unit", byId("price-import-unit-column").value.trim()],
+      ["category", byId("price-import-category-column").value.trim()],
+    ].filter(([, value]) => value));
+    const result = previewPriceCsv(await file.text(), mapping);
+    const host = byId("price-import-preview-result");
+    host.replaceChildren();
+    for (const row of result.preview.slice(0, 100)) {
+      const line = document.createElement("p");
+      line.textContent = `Рядок ${row.line}: ${row.errors.length ? `Помилки — ${row.errors.join("; ")}` : `${row.item.article} · ${row.item.name} · ${row.item.price} · ${row.item.unit}`}`;
+      line.className = row.errors.length ? "error" : "note";
+      host.append(line);
+    }
+    pendingImportedPrice = result.accepted ? {
+      text: await file.text(),
+      mapping,
+      supplier: byId("price-import-supplier").value.trim() || "Не вказаний постачальник",
+      currency: byId("price-import-currency").value.trim() || "UAH",
+      date: byId("price-import-date").value || new Date().toISOString().slice(0, 10),
+    } : null;
+    byId("price-import-accept").disabled = !pendingImportedPrice;
+    byId("price-import-status").textContent = result.accepted
+      ? `Перегляд пройдено: прийме ${result.preview.length} рядків. Попередній прайс змінюється лише після натискання «Прийняти прайс».`
+      : `Імпорт відхилено. Кількість проблемних рядків: ${result.errors.length}. Діючий прайс не змінено.`;
+  } catch (error) {
+    pendingImportedPrice = null;
+    byId("price-import-accept").disabled = true;
+    byId("price-import-status").textContent = `Не вдалося підготувати прайс: ${error.message}`;
+  }
+});
+byId("price-import-accept").addEventListener("click", () => {
+  try {
+    if (!pendingImportedPrice) throw new Error("Спочатку підтвердьте валідний попередній перегляд.");
+    const price = importPriceCsv(pendingImportedPrice.text, pendingImportedPrice.mapping,
+      pendingImportedPrice.supplier, pendingImportedPrice.currency, pendingImportedPrice.date);
+    projectResources.importedPrices = {
+      ...(projectResources.importedPrices || {}),
+      [price.supplier]: price,
+    };
+    editResources(resources => { resources.importedPrices = structuredClone(projectResources.importedPrices); });
+    localStorage.setItem(PRICES_STORAGE_KEY, JSON.stringify(projectResources.importedPrices));
+    pendingImportedPrice = null;
+    byId("price-import-accept").disabled = true;
+    byId("price-import-status").textContent =
+      `Прайс постачальника «${price.supplier}» прийнято: ${price.items.length} позицій, ${price.currency}, дата ${price.fileDate}.`;
+  } catch (error) {
+    byId("price-import-status").textContent = `Прайс не прийнято: ${error.message}. Діючий прайс збережено.`;
+  }
+});
+
+function loadImportedStage4State() {
+  try {
+    const suppliers = JSON.parse(localStorage.getItem(SUPPLIERS_STORAGE_KEY) || "[]");
+    if (Array.isArray(suppliers)) projectResources.supplierProfiles = [
+      ...(projectResources.supplierProfiles || []).filter(item => !suppliers.some(saved => saved.id === item.id)),
+      ...suppliers,
+    ];
+  } catch (_) {}
+  try {
+    const prices = JSON.parse(localStorage.getItem(PRICES_STORAGE_KEY) || "{}");
+    if (prices && typeof prices === "object") projectResources.importedPrices = {
+      ...(projectResources.importedPrices || {}),
+      ...prices,
+    };
+  } catch (_) {}
+  try {
+    const templates = JSON.parse(localStorage.getItem(HARDWARE_TEMPLATE_STORAGE_KEY) || "[]");
+    if (Array.isArray(templates)) projectResources.hardwareTemplates = [
+      ...(projectResources.hardwareTemplates || []).filter(item => !templates.some(saved => saved.id === item.id)),
+      ...templates,
+    ];
+  } catch (_) {}
+  renderHardwareTemplates();
+}
+loadImportedStage4State();
+
+byId("compare-suppliers").addEventListener("click", () => {
+  const specification = getProductParts(selectedProduct()).map(part => ({
+    article: part.article || part.id,
+    name: part.name,
+    category: "Плити",
+    quantity: part.count || 1,
+  }));
+  const suppliers = [
+    { id: "Тестовий постачальник А", name: "Тестовий постачальник А" },
+    { id: "Тестовий постачальник Б", name: "Тестовий постачальник Б" },
+  ];
+  const comparison = compareSupplierCosts({
+    specification,
+    suppliers,
+    prices: projectResources.importedPrices || {},
+  });
+  byId("supplier-comparison").innerHTML = comparison.map(row => `
+    ${projectResources.importedPrices?.[row.supplierId]
+      ? `<p class="note">Тестові дані постачальника: прайс «${escapeHtmlText(row.supplierId)}», дата ${escapeHtmlText(projectResources.importedPrices[row.supplierId].fileDate)}, валюта ${escapeHtmlText(projectResources.importedPrices[row.supplierId].currency)}.</p>`
+      : ""}
+    <p><strong>${escapeHtmlText(row.supplierName)}</strong>: ${row.status === "complete" ? "повна сума" : "часткова сума"}
+    ${row.status === "partial" ? `Відомо ${row.knownAmount} ${row.currency}; пропусків: ${row.missing.length}.`
+      : `${row.total} ${row.currency}.`}</p>
+    ${row.missing.map(item => `<p class="error">Пропуск: ${escapeHtmlText(item.article)} · ${escapeHtmlText(item.name)} · ${escapeHtmlText(item.reason)}</p>`).join("")}
+  `).join("");
+});
 
 async function assignPriceItemToMaterial(article, materialCode) {
   const list = await selectedPriceList();
@@ -4482,6 +4696,9 @@ function projectSnapshot() {
       supplierProfile: projectResources.supplierProfile,
       liftCalculations: projectResources.liftCalculations,
       liftSpecificationItems: projectResources.liftSpecificationItems,
+      supplierProfiles: projectResources.supplierProfiles,
+      importedPrices: projectResources.importedPrices,
+      hardwareTemplates: projectResources.hardwareTemplates,
     }),
     settings: {
       sheet: byId("sheet").value,
@@ -9596,6 +9813,74 @@ byId("library-template-form").addEventListener("submit", (event) => {
     setPersonalLibraryStatus(error.message || "Не вдалося зберегти шаблон у браузері.", true);
   }
 });
+
+function renderHardwareTemplates() {
+  const select = byId("hardware-template-select");
+  const templates = Array.isArray(projectResources.hardwareTemplates) ? projectResources.hardwareTemplates : [];
+  select.replaceChildren(...[
+    new Option("Оберіть шаблон фурнітури", ""),
+    ...templates.map(template => new Option(template.name, template.id)),
+  ]);
+  if (!templates.length) byId("hardware-template-status").textContent = "Шаблонів фурнітури ще немає.";
+}
+renderHardwareTemplates();
+byId("hardware-template-save").addEventListener("click", () => {
+  try {
+    const product = selectedProduct();
+    const name = byId("hardware-template-form").elements.namedItem("name").value.trim();
+    if (!name) throw new Error("Уведіть назву шаблону.");
+    const template = createHardwareTemplate(product, name);
+    projectResources.hardwareTemplates = [...(projectResources.hardwareTemplates || []).filter(item => item.name !== name), template];
+    editResources(resources => { resources.hardwareTemplates = structuredClone(projectResources.hardwareTemplates); });
+    localStorage.setItem(HARDWARE_TEMPLATE_STORAGE_KEY, JSON.stringify(projectResources.hardwareTemplates));
+    renderHardwareTemplates();
+    byId("hardware-template-select").value = template.id;
+    byId("hardware-template-status").textContent =
+      `Шаблон «${name}» збережено. Артикули: ${template.articles.join(", ") || "не вказані"}.`;
+  } catch (error) {
+    byId("hardware-template-status").textContent = error.message;
+    byId("hardware-template-status").className = "error";
+  }
+});
+byId("hardware-template-preview").addEventListener("click", () => {
+  const template = (projectResources.hardwareTemplates || []).find(item => item.id === byId("hardware-template-select").value);
+  if (!template) {
+    byId("hardware-template-status").textContent = "Оберіть збережений шаблон фурнітури.";
+    return;
+  }
+  const preview = previewHardwareTemplate(template);
+  byId("hardware-template-status").textContent =
+    `Комплект «${template.name}»: ${template.articles.join(", ") || "артикулів немає"}. Перед застосуванням будуть оновлені призначені фасади й присадка.`;
+});
+byId("hardware-template-apply").addEventListener("click", () => {
+  try {
+    const template = (projectResources.hardwareTemplates || []).find(item => item.id === byId("hardware-template-select").value);
+    if (!template) throw new Error("Оберіть шаблон фурнітури.");
+    const product = selectedProduct();
+    if (!product || product.type !== "cabinet") throw new Error("Виберіть корпус із фасадом.");
+    const door = getProductParts(product).find(isDoorPanel);
+    if (!door) throw new Error("На вибраному корпусі немає сумісного фасаду-дверей.");
+    const preview = previewHardwareTemplate(template);
+    const changes = assignFacadeHinges(product, parameters => generatedParts({ ...product, parameters }),
+      part => partLocalBox(part, product).center, door.id,
+      template.hinges?.mounting === "overlay" ? { side: "left", cupEdgeDistance: template.hinges.cupEdgeDistance ?? 4 } : undefined);
+    applyHardwareTemplate(template, product, door, null, () => {
+      product.parameters = { ...product.parameters, constructionOptions: {
+        ...product.parameters.constructionOptions,
+        ...changes,
+        hinges: changes,
+        hardware: { ...(product.parameters.constructionOptions?.hardware || {}), ...template.hardware },
+      }};
+    });
+    applyParameterForm({ preview: false });
+    renderModel();
+    byId("hardware-template-status").textContent =
+      `Шаблон «${template.name}» застосовано до ${partLabel(door.name)}. Артикули: ${preview.articles.join(", ")}. Присадку перераховано.`;
+  } catch (error) {
+    byId("hardware-template-status").textContent = `Застосування відхилено. Попереднє призначення збережено. Причина: ${error.message}`;
+    byId("hardware-template-status").className = "error";
+  }
+});
 byId("external-csv-file").addEventListener("change", async (event) => {
   pendingExternalCsv = null;
   byId("external-csv-import").disabled = true;
@@ -10011,6 +10296,9 @@ function projectDocument(snapshot = projectSnapshot()) {
       liftCalculations: projectResources.liftCalculations,
       liftSpecificationItems: projectResources.liftSpecificationItems,
       estimates: projectResources.estimates,
+      supplierProfiles: projectResources.supplierProfiles,
+      importedPrices: projectResources.importedPrices,
+      hardwareTemplates: projectResources.hardwareTemplates,
       ...extra(projectResources.resourceExtensions),
     },
     activeProductId: selected.productId,
@@ -10300,6 +10588,9 @@ byId("file").onchange = async (event) => {
         estimates: structuredClone(data.resources.estimates || []),
         liftCalculations: structuredClone(data.resources.liftCalculations || []),
         liftSpecificationItems: structuredClone(data.resources.liftSpecificationItems || []),
+        supplierProfiles: structuredClone(data.resources.supplierProfiles || []),
+        importedPrices: structuredClone(data.resources.importedPrices || {}),
+        hardwareTemplates: structuredClone(data.resources.hardwareTemplates || []),
       };
       projectResources.assemblyPlan = { operations: projectResources.assemblyPlan.operations };
       projectResources.assemblyPlan.operations = projectResources.assemblyPlan.operations.map((operation) => ({
@@ -10322,6 +10613,9 @@ byId("file").onchange = async (event) => {
         liftSpecificationItems: [],
         remnants: [],
         materials: defaultMaterialCatalog(),
+        supplierProfiles: [],
+        importedPrices: {},
+        hardwareTemplates: [],
       };
     }
     Object.assign(projectResources, preserved, {
