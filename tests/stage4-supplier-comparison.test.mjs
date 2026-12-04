@@ -5,6 +5,10 @@ import {
   previewPriceCsv, compareSupplierCosts,
   findPrice,
 } from '../stage4-supplier-comparison.mjs';
+import {createEditor} from './support/editor-harness.mjs';
+import {DEMO} from './support/stage2-cases.mjs';
+import {assignFacadeHinges} from '../hinge-installation.mjs';
+import {calculateHardwareBom} from '../hardware-bom-engine.mjs';
 
 test('Stage 4 hardware template previews articles and refuses incompatibility', () => {
   const product = {parameters:{constructionOptions:{hinges:{article:'71B3550',plate:'173H7100',mounting:'overlay'},
@@ -41,10 +45,33 @@ test('Stage 4 successful signed test prices produce complete and partial compari
   assert.equal(result[1].missing[0].article, 'EDGE-22');
 });
 
-test('Stage 4 comparison finds a test price by article or named fallback', () => {
+test('Stage 4 comparison finds a test price by article or by one full name only', () => {
   const prices = {items:[
     {article:'PANEL-18',name:'Плитна деталь ЛДСП',price:500,unit:'лист',category:'Плити'},
+    {article:'TWIN-1',name:'Полиця',price:10,unit:'шт',category:'Плити'},
+    {article:'TWIN-2',name:'Полиця',price:20,unit:'шт',category:'Плити'},
   ]};
   assert.equal(findPrice(prices, 'PANEL-18', 'Плити')?.price, 500);
-  assert.equal(findPrice(prices, 'Плитна деталь', 'Плити')?.article, 'PANEL-18');
+  assert.equal(findPrice(prices, ' плитна деталь лдсп ', 'Плити')?.article, 'PANEL-18');
+  assert.equal(findPrice(prices, 'Плитна деталь', 'Плити'), null);
+  assert.equal(findPrice(prices, 'Полиця', 'Плити'), null);
+  assert.equal(findPrice(prices, 'PANEL-18', 'Крайка'), null);
+});
+
+test('Stage 4 comparison prices as many drilling holes as the product really has', () => {
+  const editor = createEditor();
+  editor.context.input = {...DEMO, height: 1600};
+  editor.run('products.push(newCabinet(input));selectItem(products[0].id)');
+  editor.prepare();
+  Object.assign(editor.context, {assignFacadeHinges, calculateHardwareBom});
+  const drilling = () => JSON.parse(editor.run('JSON.stringify(comparisonSpecification(products[0]).filter(line => line.category === "Свердління"))'));
+  assert.deepEqual(drilling(), []);
+  editor.run(`(() => {
+    const product = products[0];
+    const door = generatedParts(product).find(part => part.name === "Фасад 1");
+    const hinges = assignFacadeHinges(product, parameters => generatedParts({...product, parameters}),
+      part => partLocalBox(part, product).center, door.id, {});
+    product.parameters = {...product.parameters, constructionOptions: {...product.parameters.constructionOptions, hinges}};
+  })()`);
+  assert.deepEqual(drilling().map(line => line.quantity), [15]);
 });

@@ -448,7 +448,7 @@ export function mountLiftCalculator(host, liftStorage = {}) {
   }
   host.querySelector("#hafele-select-d").addEventListener("click", () => {
     const options = [...candidateSelect.options];
-    const index = options.findIndex(option => option.textContent.includes("D") || option.textContent.includes("372.27.502"));
+    const index = options.findIndex(option => option.textContent.includes("372.27.502"));
     if (index >= 0) {
       candidateSelect.value = String(index);
       storageStatus.textContent = "Обрано модель D 372.27.502. Повна монтажна присадка не підтверджена.";

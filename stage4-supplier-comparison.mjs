@@ -138,18 +138,17 @@ export function validStage4Supplier(supplier) {
     Array.isArray(supplier.supportedOperations) && supplier.supportedOperations.length;
 }
 
+// A line without an article is looked up by its full name. A partial or ambiguous name finds
+// nothing, so the comparison reports a gap instead of taking another position's price.
 export function findPrice(prices, article, category) {
-  const normalizedArticle = String(article || '').toLocaleLowerCase();
-  const exact = (prices?.items || []).find(item =>
-    String(item.article).toLocaleLowerCase() === normalizedArticle &&
-    (!category || !item.category || item.category === category));
+  const wanted = String(article || '').trim().toLocaleLowerCase();
+  if (!wanted) return null;
+  const items = (prices?.items || []).filter(item => !category || !item.category || item.category === category);
+  const same = value => String(value || '').trim().toLocaleLowerCase() === wanted;
+  const exact = items.find(item => same(item.article));
   if (exact) return exact;
-  return (prices?.items || []).find(item => {
-    if (category && item.category && item.category !== category) return false;
-    const name = String(article || '').toLocaleLowerCase();
-    const itemName = String(item.name || '').toLocaleLowerCase();
-    return name.length >= 3 && itemName.includes(name);
-  }) || null;
+  const named = items.filter(item => same(item.name));
+  return named.length === 1 ? named[0] : null;
 }
 
 export function compareSupplierCosts({ specification = [], suppliers = [], prices = {}, exchange = {} }) {

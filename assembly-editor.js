@@ -156,7 +156,6 @@ let projectResources = {
   supplierProfiles: [],
   importedPrices: {},
   hardwareTemplates: [],
-  drawerSelections: [],
 };
 
 const styles = document.createElement("style");
@@ -4342,30 +4341,35 @@ function loadImportedStage4State() {
 }
 loadImportedStage4State();
 
-byId("compare-suppliers").addEventListener("click", () => {
-  const product = selectedProduct();
-  const parts = product ? getProductParts(product) : [];
-  const bom = product ? calculateHardwareBom(product) : {components: [], status: "UNVERIFIED"};
-  const specification = [
-    ...parts.map(part => ({
+// Priced lines of one product. The drilling quantity is the number of calculated hinge holes.
+function comparisonSpecification(product) {
+  if (!product) return [];
+  const installed = product.parameters?.constructionOptions?.hinges?.installation;
+  const holes = installed ? getHingeInstallation(product).operations.length : 0;
+  return [
+    ...getProductParts(product).map(part => ({
       article: part.article || part.name,
       name: part.name,
       category: "Плити",
       quantity: part.count || 1,
     })),
-    ...bom.components.map(item => ({
+    ...calculateHardwareBom(product).components.map(item => ({
       article: item.article || item.model || item.name,
       name: item.name || item.article || item.model,
       category: "Фурнітура",
       quantity: item.quantity || 1,
     })),
-    {
+    ...(holes ? [{
       article: "Послуга свердління",
-      name: "Сверління для фасадів і планок",
+      name: "Свердління отворів під петлі та планки",
       category: "Свердління",
-      quantity: 30,
-    },
+      quantity: holes,
+    }] : []),
   ];
+}
+
+byId("compare-suppliers").addEventListener("click", () => {
+  const specification = comparisonSpecification(selectedProduct());
   const suppliers = Object.keys(projectResources.importedPrices || {}).map(id => ({
     id,
     name: id,
