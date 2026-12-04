@@ -1,5 +1,7 @@
+import { hardwareCatalogItems, hardwareCatalogSources, hardwareItemKey } from "./hardware-catalog.mjs";
 import { HAFELE_SERIES, HAFELE_COLORS, calculateHafele, estimateHafeleMass, getHafeleDimensionX } from "./hafele-free-space.js";
 import { mountFreeFlap315 } from "./hafele-free-flap.js";
+import { compareRestored, matchingCandidate, planRestore, restorableSystems, restoreReport } from "./lift-restore.mjs";
 import { mountFreeFlap17 } from "./hafele-free-flap-17.js";
 
 export const LIFT_MATERIALS = Object.freeze({
@@ -80,7 +82,13 @@ export function mountLiftCalculator(host, liftStorage = {}) {
   host.innerHTML = `
     <section class="lift-card" aria-labelledby="lift-heading">
       <h1 id="lift-heading">Подъёмники</h1>
-      <label class="lift-system-label">Система подъёмников<select id="lift-system"><option value="giff">GIFF Alto</option><option value="hafele">Häfele Free Space</option><option value="hafele-free-flap">Häfele Free Flap</option></select></label>
+      <label class="lift-system-label">Система подъёмников<select id="lift-system"><option value="giff">GIFF Alto</option><option value="hafele">Häfele Free Space</option><option value="hafele-free-flap">Häfele Free Flap</option><option value="blum">BLUM AVENTOS</option></select></label>
+      <section id="lift-blum-panel" hidden>
+        <h2>BLUM AVENTOS</h2>
+        <label>Модель / артикул<select id="lift-blum-model" disabled></select></label>
+        <p id="lift-blum-status" role="status"></p>
+        <p class="note">Справочник BLUM ProDS 3.6.5. Для автоматического подбора по размерам и массе фасада нужна проверенная конфигурация ProDS.</p>
+      </section>
       <div id="lift-giff-panel">
       <h2>GIFF Alto</h2>
       <p class="lift-intro">Подбор по массе фасада и таблице усилий из предоставленного XLSX.</p>
@@ -167,11 +175,47 @@ export function mountLiftCalculator(host, liftStorage = {}) {
   const renderStorage = () => {
     const calculations = savedCalculations();
     const items = specificationItems();
-    host.querySelector("#lift-calculation-list").innerHTML = `<h3>Сохранённые расчёты (${calculations.length})</h3>${calculations.length ? calculations.map((item) => `<div class="lift-saved-item"><span><strong>${esc(item.systemName)}</strong> · ${esc(item.title)} · ${esc(item.summary)} · ${esc(item.createdAt)}</span><button type="button" data-lift-add-saved="${esc(item.id)}" ${item.eligible === false || !Number.isInteger(item.candidate?.quantity) ? "disabled" : ""}>В спецификацию</button><button type="button" data-lift-remove-saved="${esc(item.id)}" aria-label="Удалить расчёт">Удалить</button></div>`).join("") : "<p>Пока нет сохранённых расчётов.</p>"}`;
+    host.querySelector("#lift-calculation-list").innerHTML = `<h3>Сохранённые расчёты (${calculations.length})</h3>${calculations.length ? calculations.map((item) => `<div class="lift-saved-item"><span><strong>${esc(item.systemName)}</strong> · ${esc(item.title)} · ${esc(item.summary)} · ${esc(item.createdAt)}</span><button type="button" data-lift-restore="${esc(item.id)}" ${restorableSystems.includes(item.system) ? "" : "disabled"}>В форму</button><button type="button" data-lift-add-saved="${esc(item.id)}" ${item.eligible === false || !Number.isInteger(item.candidate?.quantity) ? "disabled" : ""}>В спецификацию</button><button type="button" data-lift-remove-saved="${esc(item.id)}" aria-label="Удалить расчёт">Удалить</button></div>`).join("") : "<p>Пока нет сохранённых расчётов.</p>"}`;
     host.querySelector("#lift-specification-list").innerHTML = `<h3>Подъёмники в спецификации (${items.length})</h3>${items.length ? `<div class="lift-table-wrap"><table><thead><tr><th>Система</th><th>Модель / артикул</th><th>Параметры</th><th>Кол-во позиций</th><th></th></tr></thead><tbody>${items.map((item) => `<tr><td>${esc(item.systemName)}</td><td>${esc(item.modelName)} · ${esc(item.article || "артикул не указан")}</td><td>${esc(item.summary)}</td><td>${item.quantity} ${esc(item.unit || "позиция")}</td><td><button type="button" data-lift-remove-spec="${esc(item.id)}">Убрать</button></td></tr>`).join("")}</tbody></table></div>` : "<p>Позиции ещё не добавлены.</p>"}`;
+    host.querySelectorAll("[data-lift-restore]").forEach((button) => button.addEventListener("click", () => restoreCalculation(button.dataset.liftRestore)));
     host.querySelectorAll("[data-lift-add-saved]").forEach((button) => button.addEventListener("click", () => { liftStorage.addToSpecification?.(button.dataset.liftAddSaved); renderStorage(); }));
     host.querySelectorAll("[data-lift-remove-saved]").forEach((button) => button.addEventListener("click", () => { liftStorage.removeCalculation?.(button.dataset.liftRemoveSaved); renderStorage(); }));
     host.querySelectorAll("[data-lift-remove-spec]").forEach((button) => button.addEventListener("click", () => { liftStorage.removeSpecificationItem?.(button.dataset.liftRemoveSpec); renderStorage(); }));
+  };
+  // Puts a saved calculation back into its form and compares the new result with the saved one.
+  const restoreCalculation = (id) => {
+    const record = savedCalculations().find((item) => item.id === id);
+    const plan = planRestore(record);
+    if (!plan.supported) {
+      storageStatus.textContent = plan.reason;
+      return;
+    }
+    const field = (name) => host.querySelector(`#${name}`);
+    const unusable = [];
+    for (const { name, id: elementId, value } of plan.values) {
+      const element = field(elementId);
+      if (element.tagName === "SELECT") {
+        const options = [...element.options];
+        const fallback = options.find((option) => option.defaultSelected)?.value ?? options[0].value;
+        if (value !== undefined && !options.some((option) => option.value === value)) unusable.push(name);
+        element.value = value !== undefined && options.some((option) => option.value === value) ? value : fallback;
+      } else {
+        element.value = value ?? element.defaultValue;
+        if (value !== undefined && element.value === "" && value !== "") unusable.push(name);
+      }
+      delete element.dataset.origin;
+    }
+    if (plan.origin) field(plan.origin.id).dataset.origin = plan.origin.value;
+    if (plan.series) field("lift-free-flap-series").value = plan.series;
+    const system = field("lift-system");
+    system.value = plan.system;
+    system.dispatchEvent(new Event("change"));
+    if (plan.refresh) field(plan.refresh).dispatchEvent(new Event("change"));
+    const index = matchingCandidate(record, currentCalculation);
+    if (index >= 0) candidateSelect.value = String(index);
+    const differences = compareRestored(record, describeCurrent());
+    if (unusable.length) differences.push(`Форма не приняла значения: ${unusable.join(", ")}.`);
+    storageStatus.textContent = restoreReport(plan, differences);
   };
   const describeCurrent = () => {
     if (!currentCalculation) return null;
@@ -335,15 +379,54 @@ export function mountLiftCalculator(host, liftStorage = {}) {
     hafeleDimensions.className = `lift-result ${x.status === "available" ? "calculated" : ""}`;
     hafeleDimensions.textContent = x.status === "available" ? `По схеме открытого фасада: X = ${x.xMm} мм (инструкция, стр. 2; брошюра, стр. 12). Не универсальная координата сверления.` : x.errorText;
   };
+  const blumPanel = host.querySelector("#lift-blum-panel");
+  const blumModel = host.querySelector("#lift-blum-model");
+  const blumStatus = host.querySelector("#lift-blum-status");
+  let blumItems;
+  let blumLoading = false;
+  const showBlumSelection = () => {
+    const item = blumItems?.find(candidate => hardwareItemKey(candidate) === blumModel.value);
+    blumStatus.textContent = item?.article ? `Артикул BLUM: ${item.article}`
+      : item ? `ID конфигурации ProDS: ${item.configurationId}. Заказной артикул зависит от комплектации.`
+        : `Позиций в справочнике: ${blumItems?.length ?? 0}.`;
+  };
+  const loadBlum = async () => {
+    if (blumItems || blumLoading) return;
+    blumLoading = true;
+    blumStatus.textContent = "Загрузка каталога BLUM…";
+    try {
+      const response = await fetch(hardwareCatalogSources.BLUM.path);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const catalog = await response.json();
+      if (catalog.supplier !== "BLUM" || !Array.isArray(catalog.items)) throw new Error("неизвестный формат");
+      blumItems = hardwareCatalogItems(catalog.items, "lifts", "");
+      blumModel.append(new Option("Выберите модель или артикул", ""));
+      for (const item of blumItems) {
+        const key = hardwareItemKey(item);
+        blumModel.append(new Option(`${item.name} · ${key}`, key));
+      }
+      blumModel.disabled = !blumItems.length;
+      showBlumSelection();
+    } catch (error) {
+      blumStatus.textContent = `Каталог BLUM не загружен (${error.message}).`;
+    } finally {
+      blumLoading = false;
+    }
+  };
+  blumModel.addEventListener("change", showBlumSelection);
   const renderSystem = () => {
     const isGiff = system.value === "giff";
     const isFreeSpace = system.value === "hafele";
     giffPanel.hidden = !isGiff;
     hafelePanel.hidden = !isFreeSpace;
+    blumPanel.hidden = system.value !== "blum";
     freeFlapPanel.hidden = system.value !== "hafele-free-flap";
     if (isGiff) render();
     else if (isFreeSpace) renderHafele();
-    else renderFlapSeries();
+    else if (!blumPanel.hidden) {
+      setCurrentCalculation(null);
+      loadBlum();
+    } else renderFlapSeries();
   };
   const renderFlapSeries = () => {
     const is17 = freeFlapSeries.value === "1.7";

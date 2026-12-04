@@ -34,7 +34,7 @@ test('empty catalogs cannot claim production readiness',()=>{
  assert.equal(productionReadiness({materials:{items:[]},edging:{items:[]},hardware:{items:[]},production:{items:[]}}).ready,false);
 });
 test('main page retains calculators and exposes technical library',async()=>{
- assert.ok(editor.includes('mountDrawerCalculator'));assert.ok(editor.includes('mountLiftCalculator'));assert.ok(editor.includes('mountTechTemplates(byId("tech-template-list")'));
+ assert.ok(editor.includes('mountDrawerSystems'));assert.ok(editor.includes('mountLiftCalculator'));assert.ok(editor.includes('mountTechTemplates(byId("tech-template-list")'));
  assert.ok(editor.includes("techLibraryLink.href = './tech.html'"));
  const html=await fs.readFile(new URL('tech.html',root),'utf8');assert.ok(html.includes('href="./index.html"'));
 });

@@ -1,0 +1,4 @@
+name,width,height,depth,thickness,shelves,divider,back,color,doors,drawers
+Нижний корпус,600,720,560,18,1,нет,да,white,0,2
+Верхний корпус,600,720,320,18,2,нет,да,white,2,0
+Узкий корпус,400,720,320,18,1,нет,да,white,1,0

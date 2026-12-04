@@ -1,0 +1,174 @@
+{
+  "format": "furnix.project",
+  "version": 3,
+  "settings": {
+    "sheet": "2750x1830",
+    "kerf": 3,
+    "edgeThickness": 0.4
+  },
+  "activeProductId": "legacy-a",
+  "products": [
+    {
+      "id": "legacy-a",
+      "type": "cabinet",
+      "name": "Корпус А",
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "rotationY": 0,
+      "parameters": {
+        "name": "Корпус А",
+        "width": 600,
+        "height": 720,
+        "depth": 560,
+        "thickness": 18,
+        "shelves": 1,
+        "divider": false,
+        "back": true,
+        "color": "white",
+        "doors": 0,
+        "drawers": 0,
+        "x": 0,
+        "z": 0
+      },
+      "overrides": {},
+      "customParts": [
+        {
+          "id": "detail-7",
+          "name": "Царга",
+          "length": 564,
+          "width": 100,
+          "thickness": 18,
+          "x": 0,
+          "y": 650,
+          "z": 0,
+          "material": "white"
+        },
+        {
+          "id": "detail-8",
+          "name": "Дно",
+          "length": 564,
+          "width": 100,
+          "thickness": 18,
+          "x": 0,
+          "y": 500,
+          "z": 0,
+          "material": "white"
+        }
+      ],
+      "connections": [
+        {
+          "id": "connection-3",
+          "type": "confirmat-joint",
+          "partA": "part-%D0%91%D0%BE%D0%BA%D0%BE%D0%B2%D0%B8%D0%BD%D0%B0%20%D0%BB%D0%B5%D0%B2%D0%B0%D1%8F",
+          "partB": "part-%D0%94%D0%BD%D0%BE",
+          "edgeInset": 50,
+          "componentIds": [
+            "hardware-1",
+            "hardware-2"
+          ]
+        }
+      ],
+      "hardwareComponents": [
+        {
+          "id": "hardware-1",
+          "category": "case-joint",
+          "type": "confirmat",
+          "model": "6.4x50",
+          "dimensions": {
+            "diameter": 6.4,
+            "length": 50
+          },
+          "installationPoint": {
+            "kind": "joint-edge",
+            "partAId": "part-%D0%91%D0%BE%D0%BA%D0%BE%D0%B2%D0%B8%D0%BD%D0%B0%20%D0%BB%D0%B5%D0%B2%D0%B0%D1%8F",
+            "partBId": "part-%D0%94%D0%BD%D0%BE",
+            "edgeInset": 50,
+            "distribution": {
+              "strategy": "evenly-spaced",
+              "index": 0,
+              "count": 2
+            }
+          }
+        },
+        {
+          "id": "hardware-2",
+          "category": "case-joint",
+          "type": "confirmat",
+          "model": "6.4x50",
+          "dimensions": {
+            "diameter": 6.4,
+            "length": 50
+          },
+          "installationPoint": {
+            "kind": "joint-edge",
+            "partAId": "part-%D0%91%D0%BE%D0%BA%D0%BE%D0%B2%D0%B8%D0%BD%D0%B0%20%D0%BB%D0%B5%D0%B2%D0%B0%D1%8F",
+            "partBId": "part-%D0%94%D0%BD%D0%BE",
+            "edgeInset": 50,
+            "distribution": {
+              "strategy": "evenly-spaced",
+              "index": 1,
+              "count": 2
+            }
+          }
+        },
+        {
+          "id": "hardware-3",
+          "category": "case-joint",
+          "type": "confirmat",
+          "model": "ref-hardware-3",
+          "dimensions": {
+            "length": 50
+          },
+          "installationPoint": {
+            "kind": "part-reference",
+            "partId": "detail-8",
+            "reference": "торец"
+          }
+        },
+        {
+          "id": "hardware-4",
+          "category": "case-joint",
+          "type": "confirmat",
+          "model": "ref-hardware-4",
+          "dimensions": {
+            "length": 50
+          },
+          "installationPoint": {
+            "kind": "part-reference",
+            "partId": "part-%D0%94%D0%BD%D0%BE",
+            "reference": "торец"
+          }
+        }
+      ]
+    },
+    {
+      "id": "legacy-b",
+      "type": "cabinet",
+      "name": "Корпус Б",
+      "x": 1200,
+      "y": 0,
+      "z": 0,
+      "rotationY": 90,
+      "parameters": {
+        "name": "Корпус Б",
+        "width": 600,
+        "height": 720,
+        "depth": 560,
+        "thickness": 18,
+        "shelves": 1,
+        "divider": false,
+        "back": true,
+        "color": "white",
+        "doors": 0,
+        "drawers": 0,
+        "x": 1200,
+        "z": 0
+      },
+      "overrides": {},
+      "customParts": [],
+      "connections": [],
+      "hardwareComponents": []
+    }
+  ]
+}

@@ -1,0 +1,2121 @@
+{
+  "format": "furnix.reference.extracted",
+  "version": 1,
+  "id": "3860.1X-module-2",
+  "name": "Корпус острова 2.СБ, дві шухляди MOVENTO",
+  "status": "REFERENCE_FOR_SOFTWARE_TESTING_NOT_PRODUCTION_APPROVAL",
+  "quantity_basis": "ONE module 2.CB; quantities in VIYARPRO cover two islands and are NOT copied directly",
+  "dimensions": {
+    "finished_assembly_mm": null,
+    "nominal_width_from_714_plus_2x18_mm": 750,
+    "side_panel_blank_mm": [
+      638,
+      489,
+      18
+    ],
+    "note": "750 is a derived nominal width, not a dimensioned finished assembly. Edge allowances, facade, feet, GOLA and placement are not resolved."
+  },
+  "parts": [
+    {
+      "id": "2.1",
+      "name": "Задня стінка",
+      "length": 620,
+      "width": 714,
+      "thickness": 18,
+      "quantity": 1,
+      "material": "Egger U899 ST9",
+      "article": "33940",
+      "edge_mm": [
+        null,
+        null,
+        0.4,
+        null
+      ],
+      "drilling_records_per_piece": 10,
+      "drilling_records_total": 10,
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_pages": [
+        9
+      ],
+      "source_detail_number": 6,
+      "edge_order": [
+        "top",
+        "bottom",
+        "left",
+        "right"
+      ],
+      "edge_bands": [
+        null,
+        null,
+        {
+          "decor": "U899 ST9",
+          "width": 23,
+          "thickness": 0.4,
+          "manufacturer": "EGGER",
+          "article": null,
+          "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+          "source_pages": [
+            9
+          ]
+        },
+        null
+      ]
+    },
+    {
+      "id": "2.2",
+      "name": "Боковина, позиція 2.2",
+      "length": 638,
+      "width": 489,
+      "thickness": 18,
+      "quantity": 1,
+      "material": "Egger U899 ST9",
+      "article": "33940",
+      "edge_mm": [
+        0.4,
+        0.8,
+        0.8,
+        0.4
+      ],
+      "drilling_records_per_piece": 28,
+      "drilling_records_total": 28,
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_pages": [
+        10,
+        11
+      ],
+      "source_detail_number": 7,
+      "edge_order": [
+        "top",
+        "bottom",
+        "left",
+        "right"
+      ],
+      "edge_bands": [
+        {
+          "decor": "U899 ST9",
+          "width": 23,
+          "thickness": 0.4,
+          "manufacturer": "EGGER",
+          "article": null,
+          "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+          "source_pages": [
+            10,
+            11
+          ]
+        },
+        {
+          "decor": "U899 ST9",
+          "width": 23,
+          "thickness": 0.8,
+          "manufacturer": "EGGER",
+          "article": null,
+          "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+          "source_pages": [
+            10,
+            11
+          ]
+        },
+        {
+          "decor": "U899 ST9",
+          "width": 23,
+          "thickness": 0.8,
+          "manufacturer": "EGGER",
+          "article": null,
+          "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+          "source_pages": [
+            10,
+            11
+          ]
+        },
+        {
+          "decor": "U899 ST9",
+          "width": 23,
+          "thickness": 0.4,
+          "manufacturer": "EGGER",
+          "article": null,
+          "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+          "source_pages": [
+            10,
+            11
+          ]
+        }
+      ]
+    },
+    {
+      "id": "2.3",
+      "name": "Боковина, позиція 2.3",
+      "length": 638,
+      "width": 489,
+      "thickness": 18,
+      "quantity": 1,
+      "material": "Egger U899 ST9",
+      "article": "33940",
+      "edge_mm": [
+        0.8,
+        0.4,
+        0.8,
+        0.4
+      ],
+      "drilling_records_per_piece": 28,
+      "drilling_records_total": 28,
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_pages": [
+        12,
+        13
+      ],
+      "source_detail_number": 8,
+      "edge_order": [
+        "top",
+        "bottom",
+        "left",
+        "right"
+      ],
+      "edge_bands": [
+        {
+          "decor": "U899 ST9",
+          "width": 23,
+          "thickness": 0.8,
+          "manufacturer": "EGGER",
+          "article": null,
+          "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+          "source_pages": [
+            12,
+            13
+          ]
+        },
+        {
+          "decor": "U899 ST9",
+          "width": 23,
+          "thickness": 0.4,
+          "manufacturer": "EGGER",
+          "article": null,
+          "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+          "source_pages": [
+            12,
+            13
+          ]
+        },
+        {
+          "decor": "U899 ST9",
+          "width": 23,
+          "thickness": 0.8,
+          "manufacturer": "EGGER",
+          "article": null,
+          "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+          "source_pages": [
+            12,
+            13
+          ]
+        },
+        {
+          "decor": "U899 ST9",
+          "width": 23,
+          "thickness": 0.4,
+          "manufacturer": "EGGER",
+          "article": null,
+          "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+          "source_pages": [
+            12,
+            13
+          ]
+        }
+      ]
+    },
+    {
+      "id": "2.4",
+      "name": "Дно корпуса",
+      "length": 714,
+      "width": 488,
+      "thickness": 18,
+      "quantity": 1,
+      "material": "Egger U899 ST9",
+      "article": "33940",
+      "edge_mm": [
+        0.4,
+        0.8,
+        null,
+        null
+      ],
+      "drilling_records_per_piece": 22,
+      "drilling_records_total": 22,
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_pages": [
+        14,
+        15
+      ],
+      "source_detail_number": 9,
+      "edge_order": [
+        "top",
+        "bottom",
+        "left",
+        "right"
+      ],
+      "edge_bands": [
+        {
+          "decor": "U899 ST9",
+          "width": 23,
+          "thickness": 0.4,
+          "manufacturer": "EGGER",
+          "article": null,
+          "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+          "source_pages": [
+            14,
+            15
+          ]
+        },
+        {
+          "decor": "U899 ST9",
+          "width": 23,
+          "thickness": 0.8,
+          "manufacturer": "EGGER",
+          "article": null,
+          "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+          "source_pages": [
+            14,
+            15
+          ]
+        },
+        null,
+        null
+      ]
+    },
+    {
+      "id": "2.5",
+      "name": "Стяжка корпуса",
+      "length": 714,
+      "width": 96,
+      "thickness": 18,
+      "quantity": 1,
+      "material": "Egger U899 ST9",
+      "article": "33940",
+      "edge_mm": [
+        0.4,
+        0.8,
+        null,
+        null
+      ],
+      "drilling_records_per_piece": 6,
+      "drilling_records_total": 6,
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_pages": [
+        16
+      ],
+      "source_detail_number": 10,
+      "edge_order": [
+        "top",
+        "bottom",
+        "left",
+        "right"
+      ],
+      "edge_bands": [
+        {
+          "decor": "U899 ST9",
+          "width": 23,
+          "thickness": 0.4,
+          "manufacturer": "EGGER",
+          "article": null,
+          "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+          "source_pages": [
+            16
+          ]
+        },
+        {
+          "decor": "U899 ST9",
+          "width": 23,
+          "thickness": 0.8,
+          "manufacturer": "EGGER",
+          "article": null,
+          "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+          "source_pages": [
+            16
+          ]
+        },
+        null,
+        null
+      ]
+    },
+    {
+      "id": "2.6",
+      "name": "Фасад ящика",
+      "length": 289,
+      "width": 745.5,
+      "thickness": 18,
+      "quantity": 2,
+      "material": "Egger U702 ST9",
+      "article": "14508",
+      "edge_mm": [
+        0.8,
+        0.8,
+        0.8,
+        0.8
+      ],
+      "drilling_records_per_piece": 4,
+      "drilling_records_total": 8,
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 702 ST9 Кашемир серый 2800х2070х18 мм_viyar.pdf",
+      "source_pages": [
+        3
+      ],
+      "source_detail_number": 3,
+      "edge_order": [
+        "top",
+        "bottom",
+        "left",
+        "right"
+      ],
+      "edge_bands": [
+        {
+          "decor": "U702 ST9",
+          "width": 23,
+          "thickness": 0.8,
+          "manufacturer": "EGGER",
+          "article": null,
+          "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 702 ST9 Кашемир серый 2800х2070х18 мм_viyar.pdf",
+          "source_pages": [
+            3
+          ]
+        },
+        {
+          "decor": "U702 ST9",
+          "width": 23,
+          "thickness": 0.8,
+          "manufacturer": "EGGER",
+          "article": null,
+          "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 702 ST9 Кашемир серый 2800х2070х18 мм_viyar.pdf",
+          "source_pages": [
+            3
+          ]
+        },
+        {
+          "decor": "U702 ST9",
+          "width": 23,
+          "thickness": 0.8,
+          "manufacturer": "EGGER",
+          "article": null,
+          "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 702 ST9 Кашемир серый 2800х2070х18 мм_viyar.pdf",
+          "source_pages": [
+            3
+          ]
+        },
+        {
+          "decor": "U702 ST9",
+          "width": 23,
+          "thickness": 0.8,
+          "manufacturer": "EGGER",
+          "article": null,
+          "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 702 ST9 Кашемир серый 2800х2070х18 мм_viyar.pdf",
+          "source_pages": [
+            3
+          ]
+        }
+      ]
+    }
+  ],
+  "hardware_parent_bom": [
+    {
+      "article": "044948",
+      "name": "Кліпса цоколя до опори d=28 мм",
+      "quantity": 2,
+      "unit_status": "not explicitly specified in source table",
+      "scope": "module 2.CB parent BOM only; drawer subassemblies separate",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/3860.1Х_MASTER CLOSET (Остров)_Чертежи (цех).pdf",
+      "source_page": 10
+    },
+    {
+      "article": "131776",
+      "name": "Демпфер врізний Ø5 мм BI-MATERIALE",
+      "quantity": 8,
+      "unit_status": "not explicitly specified in source table",
+      "scope": "module 2.CB parent BOM only; drawer subassemblies separate",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/3860.1Х_MASTER CLOSET (Остров)_Чертежи (цех).pdf",
+      "source_page": 10
+    },
+    {
+      "article": "55789",
+      "name": "Шуруп EURO 6,3×13 мм",
+      "quantity": 20,
+      "unit_status": "not explicitly specified in source table",
+      "scope": "module 2.CB parent BOM only; drawer subassemblies separate",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/3860.1Х_MASTER CLOSET (Остров)_Чертежи (цех).pdf",
+      "source_page": 10
+    },
+    {
+      "article": "00011",
+      "name": "Свердління отворів VIYARPRO — послуга, не число отворів",
+      "quantity": 8,
+      "unit_status": "not explicitly specified in source table",
+      "scope": "module 2.CB parent BOM only; drawer subassemblies separate",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/3860.1Х_MASTER CLOSET (Остров)_Чертежи (цех).pdf",
+      "source_page": 10
+    },
+    {
+      "article": "122319",
+      "name": "Комплект кріплень Ferro Fiori для профілів GOLA LED",
+      "quantity": 4,
+      "unit_status": "not explicitly specified in source table",
+      "scope": "module 2.CB parent BOM only; drawer subassemblies separate",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/3860.1Х_MASTER CLOSET (Остров)_Чертежи (цех).pdf",
+      "source_page": 10
+    },
+    {
+      "article": "091701",
+      "name": "Заглушка опори 308",
+      "quantity": 4,
+      "unit_status": "not explicitly specified in source table",
+      "scope": "module 2.CB parent BOM only; drawer subassemblies separate",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/3860.1Х_MASTER CLOSET (Остров)_Чертежи (цех).pdf",
+      "source_page": 10
+    },
+    {
+      "article": "60837",
+      "name": "Конфірмат 6,4×50 мм",
+      "quantity": 14,
+      "unit_status": "not explicitly specified in source table",
+      "scope": "module 2.CB parent BOM only; drawer subassemblies separate",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/3860.1Х_MASTER CLOSET (Остров)_Чертежи (цех).pdf",
+      "source_page": 10
+    },
+    {
+      "article": "38878",
+      "name": "Шкант бук 8×35 мм",
+      "quantity": 4,
+      "unit_status": "not explicitly specified in source table",
+      "scope": "module 2.CB parent BOM only; drawer subassemblies separate",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/3860.1Х_MASTER CLOSET (Остров)_Чертежи (цех).pdf",
+      "source_page": 10
+    },
+    {
+      "article": "11361",
+      "name": "Саморіз 4×16 мм",
+      "quantity": 18,
+      "unit_status": "not explicitly specified in source table",
+      "scope": "module 2.CB parent BOM only; drawer subassemblies separate",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/3860.1Х_MASTER CLOSET (Остров)_Чертежи (цех).pdf",
+      "source_page": 10
+    },
+    {
+      "article": "040068",
+      "name": "Болт опори 308, 35 мм",
+      "quantity": 4,
+      "unit_status": "not explicitly specified in source table",
+      "scope": "module 2.CB parent BOM only; drawer subassemblies separate",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/3860.1Х_MASTER CLOSET (Остров)_Чертежи (цех).pdf",
+      "source_page": 10
+    },
+    {
+      "article": "87919",
+      "name": "Муфта №43 D5, Hettich",
+      "quantity": 10,
+      "unit_status": "not explicitly specified in source table",
+      "scope": "module 2.CB parent BOM only; drawer subassemblies separate",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/3860.1Х_MASTER CLOSET (Остров)_Чертежи (цех).pdf",
+      "source_page": 10
+    },
+    {
+      "article": "044944",
+      "name": "Опора h60, d38, міжосьова відстань 32 мм",
+      "quantity": 4,
+      "unit_status": "not explicitly specified in source table",
+      "scope": "module 2.CB parent BOM only; drawer subassemblies separate",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/3860.1Х_MASTER CLOSET (Остров)_Чертежи (цех).pdf",
+      "source_page": 10
+    },
+    {
+      "article": "760H4500S",
+      "name": "MOVENTO BLUMOTION S, 40 кг, NL450, ліва/права — одиницю комплектності уточнити",
+      "quantity": 2,
+      "unit_status": "not explicitly specified in source table",
+      "scope": "module 2.CB parent BOM only; drawer subassemblies separate",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/3860.1Х_MASTER CLOSET (Остров)_Чертежи (цех).pdf",
+      "source_page": 10
+    },
+    {
+      "article": "T51.7601",
+      "name": "Замок MOVENTO лівий — артикул з джерела",
+      "quantity": 2,
+      "unit_status": "not explicitly specified in source table",
+      "scope": "module 2.CB parent BOM only; drawer subassemblies separate",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/3860.1Х_MASTER CLOSET (Остров)_Чертежи (цех).pdf",
+      "source_page": 10
+    },
+    {
+      "article": "T51.7601",
+      "name": "Замок MOVENTO правий — артикул з джерела",
+      "quantity": 2,
+      "unit_status": "not explicitly specified in source table",
+      "scope": "module 2.CB parent BOM only; drawer subassemblies separate",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/3860.1Х_MASTER CLOSET (Остров)_Чертежи (цех).pdf",
+      "source_page": 10
+    },
+    {
+      "article": "ZS7M600MU",
+      "name": "Боковий стабілізатор MOVENTO під розкрій",
+      "quantity": 2,
+      "unit_status": "not explicitly specified in source table",
+      "scope": "module 2.CB parent BOM only; drawer subassemblies separate",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/3860.1Х_MASTER CLOSET (Остров)_Чертежи (цех).pdf",
+      "source_page": 10
+    }
+  ],
+  "drilling_records": [
+    {
+      "part_id": "2.1",
+      "number": 1,
+      "face_source": "Лицьова",
+      "anchor_source": "Л.Н.",
+      "x_mm": 570.0,
+      "y_mm": 50.0,
+      "depth_source_mm": 30.0,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 9,
+      "instance": 1
+    },
+    {
+      "part_id": "2.1",
+      "number": 2,
+      "face_source": "Лицьова",
+      "anchor_source": "Л.Н.",
+      "x_mm": 50.0,
+      "y_mm": 50.0,
+      "depth_source_mm": 30.0,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 9,
+      "instance": 1
+    },
+    {
+      "part_id": "2.1",
+      "number": 3,
+      "face_source": "Лицьова",
+      "anchor_source": "Л.Н.",
+      "x_mm": 570.0,
+      "y_mm": 664.0,
+      "depth_source_mm": 30.0,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 9,
+      "instance": 1
+    },
+    {
+      "part_id": "2.1",
+      "number": 4,
+      "face_source": "Лицьова",
+      "anchor_source": "Л.Н.",
+      "x_mm": 50.0,
+      "y_mm": 664.0,
+      "depth_source_mm": 30.0,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 9,
+      "instance": 1
+    },
+    {
+      "part_id": "2.1",
+      "number": 5,
+      "face_source": "Верхня",
+      "anchor_source": "Л.В.",
+      "x_mm": 523.5,
+      "y_mm": 9.0,
+      "depth_source_mm": 31.0,
+      "diameter_mm": 4.5,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 9,
+      "instance": 1
+    },
+    {
+      "part_id": "2.1",
+      "number": 6,
+      "face_source": "Верхня",
+      "anchor_source": "Л.В.",
+      "x_mm": 96.0,
+      "y_mm": 9.0,
+      "depth_source_mm": 31.0,
+      "diameter_mm": 4.5,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 9,
+      "instance": 1
+    },
+    {
+      "part_id": "2.1",
+      "number": 7,
+      "face_source": "Права",
+      "anchor_source": "П.Н.",
+      "x_mm": 9.0,
+      "y_mm": 96.0,
+      "depth_source_mm": 31.0,
+      "diameter_mm": 4.5,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 9,
+      "instance": 1
+    },
+    {
+      "part_id": "2.1",
+      "number": 8,
+      "face_source": "Права",
+      "anchor_source": "П.Н.",
+      "x_mm": 9.0,
+      "y_mm": 618.0,
+      "depth_source_mm": 31.0,
+      "diameter_mm": 4.5,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 9,
+      "instance": 1
+    },
+    {
+      "part_id": "2.1",
+      "number": 9,
+      "face_source": "Нижня",
+      "anchor_source": "Л.Н.",
+      "x_mm": 523.5,
+      "y_mm": 9.0,
+      "depth_source_mm": 31.0,
+      "diameter_mm": 4.5,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 9,
+      "instance": 1
+    },
+    {
+      "part_id": "2.1",
+      "number": 10,
+      "face_source": "Нижня",
+      "anchor_source": "Л.Н.",
+      "x_mm": 96.0,
+      "y_mm": 9.0,
+      "depth_source_mm": 31.0,
+      "diameter_mm": 4.5,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 9,
+      "instance": 1
+    },
+    {
+      "part_id": "2.2",
+      "number": 1,
+      "face_source": "Лицьова",
+      "anchor_source": "Л.Н.",
+      "x_mm": 114.5,
+      "y_mm": 479.0,
+      "depth_source_mm": 23.0,
+      "diameter_mm": 7.0,
+      "note_source": "(зенкер)",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 11,
+      "instance": 1
+    },
+    {
+      "part_id": "2.2",
+      "number": 2,
+      "face_source": "Лицьова",
+      "anchor_source": "Л.Н.",
+      "x_mm": 542.0,
+      "y_mm": 479.0,
+      "depth_source_mm": 23.0,
+      "diameter_mm": 7.0,
+      "note_source": "(зенкер)",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 11,
+      "instance": 1
+    },
+    {
+      "part_id": "2.2",
+      "number": 3,
+      "face_source": "Лицьова",
+      "anchor_source": "Л.Н.",
+      "x_mm": 9.0,
+      "y_mm": 395.0,
+      "depth_source_mm": 23.0,
+      "diameter_mm": 7.0,
+      "note_source": "(зенкер)",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 11,
+      "instance": 1
+    },
+    {
+      "part_id": "2.2",
+      "number": 4,
+      "face_source": "Лицьова",
+      "anchor_source": "Л.Н.",
+      "x_mm": 628.5,
+      "y_mm": 89.0,
+      "depth_source_mm": 23.0,
+      "diameter_mm": 7.0,
+      "note_source": "(зенкер)",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 11,
+      "instance": 1
+    },
+    {
+      "part_id": "2.2",
+      "number": 5,
+      "face_source": "Лицьова",
+      "anchor_source": "Л.Н.",
+      "x_mm": 628.5,
+      "y_mm": 57.0,
+      "depth_source_mm": 23.0,
+      "diameter_mm": 7.0,
+      "note_source": "(зенкер)",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 11,
+      "instance": 1
+    },
+    {
+      "part_id": "2.2",
+      "number": 6,
+      "face_source": "Лицьова",
+      "anchor_source": "Л.Н.",
+      "x_mm": 9.0,
+      "y_mm": 40.5,
+      "depth_source_mm": 23.0,
+      "diameter_mm": 7.0,
+      "note_source": "(зенкер)",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 11,
+      "instance": 1
+    },
+    {
+      "part_id": "2.2",
+      "number": 7,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 9.0,
+      "y_mm": 427.0,
+      "depth_source_mm": 10.0,
+      "diameter_mm": 8.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 11,
+      "instance": 1
+    },
+    {
+      "part_id": "2.2",
+      "number": 8,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 88.0,
+      "y_mm": 420.0,
+      "depth_source_mm": 30.0,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 11,
+      "instance": 1
+    },
+    {
+      "part_id": "2.2",
+      "number": 9,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 338.0,
+      "y_mm": 420.0,
+      "depth_source_mm": 30.0,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 11,
+      "instance": 1
+    },
+    {
+      "part_id": "2.2",
+      "number": 10,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 588.0,
+      "y_mm": 420.0,
+      "depth_source_mm": 30.0,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 11,
+      "instance": 1
+    },
+    {
+      "part_id": "2.2",
+      "number": 11,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 61.5,
+      "y_mm": 291.0,
+      "depth_source_mm": 11.5,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 11,
+      "instance": 1
+    },
+    {
+      "part_id": "2.2",
+      "number": 12,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 385.5,
+      "y_mm": 291.0,
+      "depth_source_mm": 11.5,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 11,
+      "instance": 1
+    },
+    {
+      "part_id": "2.2",
+      "number": 13,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 61.5,
+      "y_mm": 259.0,
+      "depth_source_mm": 11.5,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 11,
+      "instance": 1
+    },
+    {
+      "part_id": "2.2",
+      "number": 14,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 385.5,
+      "y_mm": 259.0,
+      "depth_source_mm": 11.5,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 11,
+      "instance": 1
+    },
+    {
+      "part_id": "2.2",
+      "number": 15,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 9.0,
+      "y_mm": 104.5,
+      "depth_source_mm": 10.0,
+      "diameter_mm": 8.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 11,
+      "instance": 1
+    },
+    {
+      "part_id": "2.2",
+      "number": 16,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 61.5,
+      "y_mm": 67.0,
+      "depth_source_mm": 11.5,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 11,
+      "instance": 1
+    },
+    {
+      "part_id": "2.2",
+      "number": 17,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 385.5,
+      "y_mm": 67.0,
+      "depth_source_mm": 11.5,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 11,
+      "instance": 1
+    },
+    {
+      "part_id": "2.2",
+      "number": 18,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 304.0,
+      "y_mm": 60.0,
+      "depth_source_mm": 3.0,
+      "diameter_mm": null,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 11,
+      "instance": 1
+    },
+    {
+      "part_id": "2.2",
+      "number": 19,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 608.0,
+      "y_mm": 60.0,
+      "depth_source_mm": 3.0,
+      "diameter_mm": null,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 11,
+      "instance": 1
+    },
+    {
+      "part_id": "2.2",
+      "number": 20,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 88.0,
+      "y_mm": 40.5,
+      "depth_source_mm": 30.0,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 11,
+      "instance": 1
+    },
+    {
+      "part_id": "2.2",
+      "number": 21,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 338.0,
+      "y_mm": 40.5,
+      "depth_source_mm": 30.0,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 11,
+      "instance": 1
+    },
+    {
+      "part_id": "2.2",
+      "number": 22,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 588.0,
+      "y_mm": 40.5,
+      "depth_source_mm": 30.0,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 11,
+      "instance": 1
+    },
+    {
+      "part_id": "2.2",
+      "number": 23,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 61.5,
+      "y_mm": 35.0,
+      "depth_source_mm": 11.5,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 11,
+      "instance": 1
+    },
+    {
+      "part_id": "2.2",
+      "number": 24,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 385.5,
+      "y_mm": 35.0,
+      "depth_source_mm": 11.5,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 11,
+      "instance": 1
+    },
+    {
+      "part_id": "2.2",
+      "number": 25,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 304.0,
+      "y_mm": 33.7,
+      "depth_source_mm": 3.0,
+      "diameter_mm": null,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 11,
+      "instance": 1
+    },
+    {
+      "part_id": "2.2",
+      "number": 26,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 608.0,
+      "y_mm": 33.7,
+      "depth_source_mm": 3.0,
+      "diameter_mm": null,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 11,
+      "instance": 1
+    },
+    {
+      "part_id": "2.2",
+      "number": 27,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 61.5,
+      "y_mm": 17.0,
+      "depth_source_mm": 11.5,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 11,
+      "instance": 1
+    },
+    {
+      "part_id": "2.2",
+      "number": 28,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 385.5,
+      "y_mm": 17.0,
+      "depth_source_mm": 11.5,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 11,
+      "instance": 1
+    },
+    {
+      "part_id": "2.3",
+      "number": 1,
+      "face_source": "Лицьова",
+      "anchor_source": "Л.Н.",
+      "x_mm": 542.0,
+      "y_mm": 10.0,
+      "depth_source_mm": 23.0,
+      "diameter_mm": 7.0,
+      "note_source": "(зенкер)",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 13,
+      "instance": 1
+    },
+    {
+      "part_id": "2.3",
+      "number": 2,
+      "face_source": "Лицьова",
+      "anchor_source": "Л.Н.",
+      "x_mm": 114.5,
+      "y_mm": 10.0,
+      "depth_source_mm": 23.0,
+      "diameter_mm": 7.0,
+      "note_source": "(зенкер)",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 13,
+      "instance": 1
+    },
+    {
+      "part_id": "2.3",
+      "number": 3,
+      "face_source": "Лицьова",
+      "anchor_source": "Л.Н.",
+      "x_mm": 9.0,
+      "y_mm": 94.0,
+      "depth_source_mm": 23.0,
+      "diameter_mm": 7.0,
+      "note_source": "(зенкер)",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 13,
+      "instance": 1
+    },
+    {
+      "part_id": "2.3",
+      "number": 4,
+      "face_source": "Лицьова",
+      "anchor_source": "Л.Н.",
+      "x_mm": 628.5,
+      "y_mm": 400.0,
+      "depth_source_mm": 23.0,
+      "diameter_mm": 7.0,
+      "note_source": "(зенкер)",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 13,
+      "instance": 1
+    },
+    {
+      "part_id": "2.3",
+      "number": 5,
+      "face_source": "Лицьова",
+      "anchor_source": "Л.Н.",
+      "x_mm": 628.5,
+      "y_mm": 432.0,
+      "depth_source_mm": 23.0,
+      "diameter_mm": 7.0,
+      "note_source": "(зенкер)",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 13,
+      "instance": 1
+    },
+    {
+      "part_id": "2.3",
+      "number": 6,
+      "face_source": "Лицьова",
+      "anchor_source": "Л.Н.",
+      "x_mm": 9.0,
+      "y_mm": 448.5,
+      "depth_source_mm": 23.0,
+      "diameter_mm": 7.0,
+      "note_source": "(зенкер)",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 13,
+      "instance": 1
+    },
+    {
+      "part_id": "2.3",
+      "number": 7,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 9.0,
+      "y_mm": 62.0,
+      "depth_source_mm": 10.0,
+      "diameter_mm": 8.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 13,
+      "instance": 1
+    },
+    {
+      "part_id": "2.3",
+      "number": 8,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 588.0,
+      "y_mm": 69.0,
+      "depth_source_mm": 30.0,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 13,
+      "instance": 1
+    },
+    {
+      "part_id": "2.3",
+      "number": 9,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 338.0,
+      "y_mm": 69.0,
+      "depth_source_mm": 30.0,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 13,
+      "instance": 1
+    },
+    {
+      "part_id": "2.3",
+      "number": 10,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 88.0,
+      "y_mm": 69.0,
+      "depth_source_mm": 30.0,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 13,
+      "instance": 1
+    },
+    {
+      "part_id": "2.3",
+      "number": 11,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 385.5,
+      "y_mm": 198.0,
+      "depth_source_mm": 11.5,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 13,
+      "instance": 1
+    },
+    {
+      "part_id": "2.3",
+      "number": 12,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 61.5,
+      "y_mm": 198.0,
+      "depth_source_mm": 11.5,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 13,
+      "instance": 1
+    },
+    {
+      "part_id": "2.3",
+      "number": 13,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 385.5,
+      "y_mm": 230.0,
+      "depth_source_mm": 11.5,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 13,
+      "instance": 1
+    },
+    {
+      "part_id": "2.3",
+      "number": 14,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 61.5,
+      "y_mm": 230.0,
+      "depth_source_mm": 11.5,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 13,
+      "instance": 1
+    },
+    {
+      "part_id": "2.3",
+      "number": 15,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 9.0,
+      "y_mm": 384.5,
+      "depth_source_mm": 10.0,
+      "diameter_mm": 8.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 13,
+      "instance": 1
+    },
+    {
+      "part_id": "2.3",
+      "number": 16,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 385.5,
+      "y_mm": 422.0,
+      "depth_source_mm": 11.5,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 13,
+      "instance": 1
+    },
+    {
+      "part_id": "2.3",
+      "number": 17,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 61.5,
+      "y_mm": 422.0,
+      "depth_source_mm": 11.5,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 13,
+      "instance": 1
+    },
+    {
+      "part_id": "2.3",
+      "number": 18,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 608.0,
+      "y_mm": 429.1,
+      "depth_source_mm": 3.0,
+      "diameter_mm": null,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 13,
+      "instance": 1
+    },
+    {
+      "part_id": "2.3",
+      "number": 19,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 304.0,
+      "y_mm": 429.1,
+      "depth_source_mm": 3.0,
+      "diameter_mm": null,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 13,
+      "instance": 1
+    },
+    {
+      "part_id": "2.3",
+      "number": 20,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 588.0,
+      "y_mm": 448.5,
+      "depth_source_mm": 30.0,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 13,
+      "instance": 1
+    },
+    {
+      "part_id": "2.3",
+      "number": 21,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 338.0,
+      "y_mm": 448.5,
+      "depth_source_mm": 30.0,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 13,
+      "instance": 1
+    },
+    {
+      "part_id": "2.3",
+      "number": 22,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 88.0,
+      "y_mm": 448.5,
+      "depth_source_mm": 30.0,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 13,
+      "instance": 1
+    },
+    {
+      "part_id": "2.3",
+      "number": 23,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 385.5,
+      "y_mm": 454.0,
+      "depth_source_mm": 11.5,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 13,
+      "instance": 1
+    },
+    {
+      "part_id": "2.3",
+      "number": 24,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 61.5,
+      "y_mm": 454.0,
+      "depth_source_mm": 11.5,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 13,
+      "instance": 1
+    },
+    {
+      "part_id": "2.3",
+      "number": 25,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 608.0,
+      "y_mm": 455.3,
+      "depth_source_mm": 3.0,
+      "diameter_mm": null,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 13,
+      "instance": 1
+    },
+    {
+      "part_id": "2.3",
+      "number": 26,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 304.0,
+      "y_mm": 455.3,
+      "depth_source_mm": 3.0,
+      "diameter_mm": null,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 13,
+      "instance": 1
+    },
+    {
+      "part_id": "2.3",
+      "number": 27,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 385.5,
+      "y_mm": 472.0,
+      "depth_source_mm": 11.5,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 13,
+      "instance": 1
+    },
+    {
+      "part_id": "2.3",
+      "number": 28,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 61.5,
+      "y_mm": 472.0,
+      "depth_source_mm": 11.5,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 13,
+      "instance": 1
+    },
+    {
+      "part_id": "2.4",
+      "number": 1,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 690.0,
+      "y_mm": 78.0,
+      "depth_source_mm": 30.0,
+      "diameter_mm": 10.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 15,
+      "instance": 1
+    },
+    {
+      "part_id": "2.4",
+      "number": 2,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 690.0,
+      "y_mm": 451.0,
+      "depth_source_mm": 30.0,
+      "diameter_mm": 10.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 15,
+      "instance": 1
+    },
+    {
+      "part_id": "2.4",
+      "number": 3,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 24.0,
+      "y_mm": 78.0,
+      "depth_source_mm": 30.0,
+      "diameter_mm": 10.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 15,
+      "instance": 1
+    },
+    {
+      "part_id": "2.4",
+      "number": 4,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 24.0,
+      "y_mm": 451.0,
+      "depth_source_mm": 30.0,
+      "diameter_mm": 10.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 15,
+      "instance": 1
+    },
+    {
+      "part_id": "2.4",
+      "number": 5,
+      "face_source": "Ліва",
+      "anchor_source": "Л.Н.",
+      "x_mm": 9.0,
+      "y_mm": 40.0,
+      "depth_source_mm": 31.0,
+      "diameter_mm": 4.5,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 15,
+      "instance": 1
+    },
+    {
+      "part_id": "2.4",
+      "number": 6,
+      "face_source": "Ліва",
+      "anchor_source": "Л.Н.",
+      "x_mm": 9.0,
+      "y_mm": 104.0,
+      "depth_source_mm": 26.0,
+      "diameter_mm": 8.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 15,
+      "instance": 1
+    },
+    {
+      "part_id": "2.4",
+      "number": 7,
+      "face_source": "Ліва",
+      "anchor_source": "Л.Н.",
+      "x_mm": 9.0,
+      "y_mm": 394.5,
+      "depth_source_mm": 31.0,
+      "diameter_mm": 4.5,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 15,
+      "instance": 1
+    },
+    {
+      "part_id": "2.4",
+      "number": 8,
+      "face_source": "Ліва",
+      "anchor_source": "Л.Н.",
+      "x_mm": 9.0,
+      "y_mm": 426.5,
+      "depth_source_mm": 26.0,
+      "diameter_mm": 8.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 15,
+      "instance": 1
+    },
+    {
+      "part_id": "2.4",
+      "number": 9,
+      "face_source": "Права",
+      "anchor_source": "П.Н.",
+      "x_mm": 9.0,
+      "y_mm": 40.0,
+      "depth_source_mm": 31.0,
+      "diameter_mm": 4.5,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 15,
+      "instance": 1
+    },
+    {
+      "part_id": "2.4",
+      "number": 10,
+      "face_source": "Права",
+      "anchor_source": "П.Н.",
+      "x_mm": 9.0,
+      "y_mm": 104.0,
+      "depth_source_mm": 26.0,
+      "diameter_mm": 8.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 15,
+      "instance": 1
+    },
+    {
+      "part_id": "2.4",
+      "number": 11,
+      "face_source": "Права",
+      "anchor_source": "П.Н.",
+      "x_mm": 9.0,
+      "y_mm": 394.5,
+      "depth_source_mm": 31.0,
+      "diameter_mm": 4.5,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 15,
+      "instance": 1
+    },
+    {
+      "part_id": "2.4",
+      "number": 12,
+      "face_source": "Права",
+      "anchor_source": "П.Н.",
+      "x_mm": 9.0,
+      "y_mm": 426.5,
+      "depth_source_mm": 26.0,
+      "diameter_mm": 8.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 15,
+      "instance": 1
+    },
+    {
+      "part_id": "2.4",
+      "number": 13,
+      "face_source": "Лицьова",
+      "anchor_source": "Л.Н.",
+      "x_mm": 674.0,
+      "y_mm": 62.0,
+      "depth_source_mm": 13.0,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 15,
+      "instance": 1
+    },
+    {
+      "part_id": "2.4",
+      "number": 14,
+      "face_source": "Лицьова",
+      "anchor_source": "Л.Н.",
+      "x_mm": 674.0,
+      "y_mm": 94.0,
+      "depth_source_mm": 13.0,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 15,
+      "instance": 1
+    },
+    {
+      "part_id": "2.4",
+      "number": 15,
+      "face_source": "Лицьова",
+      "anchor_source": "Л.Н.",
+      "x_mm": 674.0,
+      "y_mm": 435.0,
+      "depth_source_mm": 13.0,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 15,
+      "instance": 1
+    },
+    {
+      "part_id": "2.4",
+      "number": 16,
+      "face_source": "Лицьова",
+      "anchor_source": "Л.Н.",
+      "x_mm": 674.0,
+      "y_mm": 467.0,
+      "depth_source_mm": 13.0,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 15,
+      "instance": 1
+    },
+    {
+      "part_id": "2.4",
+      "number": 17,
+      "face_source": "Лицьова",
+      "anchor_source": "Л.Н.",
+      "x_mm": 618.0,
+      "y_mm": 478.5,
+      "depth_source_mm": 23.0,
+      "diameter_mm": 7.0,
+      "note_source": "(зенкер)",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 15,
+      "instance": 1
+    },
+    {
+      "part_id": "2.4",
+      "number": 18,
+      "face_source": "Лицьова",
+      "anchor_source": "Л.Н.",
+      "x_mm": 96.0,
+      "y_mm": 478.5,
+      "depth_source_mm": 23.0,
+      "diameter_mm": 7.0,
+      "note_source": "(зенкер)",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 15,
+      "instance": 1
+    },
+    {
+      "part_id": "2.4",
+      "number": 19,
+      "face_source": "Лицьова",
+      "anchor_source": "Л.Н.",
+      "x_mm": 40.0,
+      "y_mm": 62.0,
+      "depth_source_mm": 13.0,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 15,
+      "instance": 1
+    },
+    {
+      "part_id": "2.4",
+      "number": 20,
+      "face_source": "Лицьова",
+      "anchor_source": "Л.Н.",
+      "x_mm": 40.0,
+      "y_mm": 94.0,
+      "depth_source_mm": 13.0,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 15,
+      "instance": 1
+    },
+    {
+      "part_id": "2.4",
+      "number": 21,
+      "face_source": "Лицьова",
+      "anchor_source": "Л.Н.",
+      "x_mm": 40.0,
+      "y_mm": 435.0,
+      "depth_source_mm": 13.0,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 15,
+      "instance": 1
+    },
+    {
+      "part_id": "2.4",
+      "number": 22,
+      "face_source": "Лицьова",
+      "anchor_source": "Л.Н.",
+      "x_mm": 40.0,
+      "y_mm": 467.0,
+      "depth_source_mm": 13.0,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 15,
+      "instance": 1
+    },
+    {
+      "part_id": "2.5",
+      "number": 1,
+      "face_source": "Права",
+      "anchor_source": "П.Н.",
+      "x_mm": 9.0,
+      "y_mm": 32.0,
+      "depth_source_mm": 31.0,
+      "diameter_mm": 4.5,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 16,
+      "instance": 1
+    },
+    {
+      "part_id": "2.5",
+      "number": 2,
+      "face_source": "Права",
+      "anchor_source": "П.Н.",
+      "x_mm": 9.0,
+      "y_mm": 64.0,
+      "depth_source_mm": 31.0,
+      "diameter_mm": 4.5,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 16,
+      "instance": 1
+    },
+    {
+      "part_id": "2.5",
+      "number": 3,
+      "face_source": "Ліва",
+      "anchor_source": "Л.Н.",
+      "x_mm": 9.0,
+      "y_mm": 32.0,
+      "depth_source_mm": 31.0,
+      "diameter_mm": 4.5,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 16,
+      "instance": 1
+    },
+    {
+      "part_id": "2.5",
+      "number": 4,
+      "face_source": "Ліва",
+      "anchor_source": "Л.Н.",
+      "x_mm": 9.0,
+      "y_mm": 64.0,
+      "depth_source_mm": 31.0,
+      "diameter_mm": 4.5,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 16,
+      "instance": 1
+    },
+    {
+      "part_id": "2.5",
+      "number": 5,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 40.0,
+      "y_mm": 48.0,
+      "depth_source_mm": 30.0,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 16,
+      "instance": 1
+    },
+    {
+      "part_id": "2.5",
+      "number": 6,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 674.0,
+      "y_mm": 48.0,
+      "depth_source_mm": 30.0,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 899 ST9 Космос серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 16,
+      "instance": 1
+    },
+    {
+      "part_id": "2.6",
+      "number": 1,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 27.5,
+      "y_mm": 738.5,
+      "depth_source_mm": 10.0,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 702 ST9 Кашемир серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 3,
+      "instance": 1
+    },
+    {
+      "part_id": "2.6",
+      "number": 2,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 261.5,
+      "y_mm": 738.5,
+      "depth_source_mm": 10.0,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 702 ST9 Кашемир серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 3,
+      "instance": 1
+    },
+    {
+      "part_id": "2.6",
+      "number": 3,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 27.5,
+      "y_mm": 7.0,
+      "depth_source_mm": 10.0,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 702 ST9 Кашемир серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 3,
+      "instance": 1
+    },
+    {
+      "part_id": "2.6",
+      "number": 4,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 261.5,
+      "y_mm": 7.0,
+      "depth_source_mm": 10.0,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 702 ST9 Кашемир серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 3,
+      "instance": 1
+    },
+    {
+      "part_id": "2.6",
+      "number": 1,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 27.5,
+      "y_mm": 738.5,
+      "depth_source_mm": 10.0,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 702 ST9 Кашемир серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 3,
+      "instance": 2
+    },
+    {
+      "part_id": "2.6",
+      "number": 2,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 261.5,
+      "y_mm": 738.5,
+      "depth_source_mm": 10.0,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 702 ST9 Кашемир серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 3,
+      "instance": 2
+    },
+    {
+      "part_id": "2.6",
+      "number": 3,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 27.5,
+      "y_mm": 7.0,
+      "depth_source_mm": 10.0,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 702 ST9 Кашемир серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 3,
+      "instance": 2
+    },
+    {
+      "part_id": "2.6",
+      "number": 4,
+      "face_source": "Тильна",
+      "anchor_source": "Л.Н.",
+      "x_mm": 261.5,
+      "y_mm": 7.0,
+      "depth_source_mm": 10.0,
+      "diameter_mm": 5.0,
+      "note_source": "",
+      "source_file": "3860.1X (Остров)/6. Drawings/#_public/Чертежи деталей VIYARPRO/3860.1_MASTER CLOSET_Остров_ДСП Egger U 702 ST9 Кашемир серый 2800х2070х18 мм_viyar.pdf",
+      "source_page": 3,
+      "instance": 2
+    }
+  ],
+  "expected": {
+    "carcass_pieces": 5,
+    "facades": 2,
+    "panels_in_checked_scope": 7,
+    "drilling_records": 102,
+    "diameter_unknown_records": 8,
+    "countersink_records": 14
+  },
+  "other_operations": [
+    {
+      "part_id": "2.2",
+      "type": "L-shaped corner cut",
+      "radius_mm": 5,
+      "x_source_mm": 50.5,
+      "y_source_mm": 24.5,
+      "source_page": 10,
+      "orientation": "see original drawing"
+    },
+    {
+      "part_id": "2.3",
+      "type": "L-shaped corner cut",
+      "radius_mm": 5,
+      "x_source_mm": 50.5,
+      "y_source_mm": 24.5,
+      "source_page": 12,
+      "orientation": "see original drawing"
+    },
+    {
+      "part_id": "2.2",
+      "type": "U-shaped template cut",
+      "edge_source": "Нижня",
+      "offset_source_mm": 268.5,
+      "size_source_mm": [
+        71,
+        24.5
+      ],
+      "radius_mm": 5,
+      "source_page": 10,
+      "depth_mm": null
+    },
+    {
+      "part_id": "2.3",
+      "type": "U-shaped template cut",
+      "edge_source": "Верхня",
+      "offset_source_mm": 268.5,
+      "size_source_mm": [
+        71,
+        24.5
+      ],
+      "radius_mm": 5,
+      "source_page": 12,
+      "depth_mm": null
+    }
+  ],
+  "drawer_subassemblies": {
+    "ids": [
+      "2.1.СБ",
+      "2.2.СБ"
+    ],
+    "source_pages": [
+      11,
+      12
+    ],
+    "per_drawer": [
+      {
+        "part": "bottom",
+        "size_assembly_mm": [
+          680,
+          428,
+          18
+        ],
+        "size_viyar_mm": [
+          680,
+          428,
+          18.6
+        ],
+        "quantity": 1,
+        "material": "CLEAF UA80",
+        "conflict": true
+      },
+      {
+        "part": "side wall",
+        "size_assembly_mm": [
+          440,
+          200,
+          10
+        ],
+        "quantity": 2
+      },
+      {
+        "part": "rear wall",
+        "size_assembly_mm": [
+          692,
+          200,
+          10
+        ],
+        "quantity": 1
+      },
+      {
+        "part": "front wall",
+        "size_assembly_mm": [
+          692,
+          200,
+          10
+        ],
+        "quantity": 1
+      }
+    ],
+    "hardware_per_drawer": [
+      {
+        "article": "60837",
+        "name": "Конфірмат 6,4×50",
+        "quantity": 6
+      },
+      {
+        "article": null,
+        "name": "Саморіз 4×25",
+        "quantity": 4
+      }
+    ],
+    "status": "partial; no separate machining PDFs for 10mm walls found; bottom thickness conflict unresolved"
+  },
+  "blockers": [
+    "8 drilling records use dash for diameter: do not infer or replace by zero.",
+    "14 records marked countersink: angle, countersink diameter and compound drill geometry not specified by this table.",
+    "Some front/back drilling depths exceed 18mm panel thickness. Preserve source depth; production interpretation must be confirmed.",
+    "Local coordinates and anchors belong to each drawing face, not world coordinates of the cabinet.",
+    "Finished dimensions and 3D placement are not dimensioned on the selected assembly page. Do not present nominal750 as verified finished width.",
+    "Drawer bottom is18mm in assembly vs18.6mm in VIYARPRO. Separate 10mm drawer wall machining data absent.",
+    "Source quantity of service00011 is not physical hole count. Hardware left/right article labels and unit of runner pair need confirmation.",
+    "The extracted fixture is not a furnix.project import file. No native import or production acceptance has been tested."
+  ]
+}

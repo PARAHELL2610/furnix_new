@@ -1,0 +1,173 @@
+{
+  "fixture_id": "FURNIX-BOM-3860-2X-SCREENSHOT",
+  "schema_version": 1,
+  "title": "Контроль комплектувальної специфікації корпусу острова — позиції 2.*",
+  "reference": "Скріншот, наданий користувачем 2026-11-24: специфікація на фурнітуру та покупні вироби",
+  "confidence": "manual_transcription_verify_against_original",
+  "caution": "Це не 1.СБ із попереднього пакета. Немає повних геометричних креслень і перевірки сумісності для цього вузла.",
+  "summary": {
+    "lines": 16,
+    "purchase_lines": 15,
+    "service_lines": 1,
+    "blum_lines": [
+      13,
+      14,
+      15,
+      16
+    ]
+  },
+  "items": [
+    {
+      "line_no": 1,
+      "article": "044948",
+      "name": "Тримач-кліпса цоколя до опори d=28 мм (для арт. 308)",
+      "quantity": 2,
+      "kind": "purchase",
+      "notes": "",
+      "variant": null
+    },
+    {
+      "line_no": 2,
+      "article": "131776",
+      "name": "Демпфер врізний Ø5 мм BI-MATERIALE, антрацит",
+      "quantity": 8,
+      "kind": "purchase",
+      "notes": "",
+      "variant": null
+    },
+    {
+      "line_no": 3,
+      "article": "55789",
+      "name": "Шуруп 6,3×13 мм, плоский EURO",
+      "quantity": 20,
+      "kind": "purchase",
+      "notes": "",
+      "variant": null
+    },
+    {
+      "line_no": 4,
+      "article": "00011",
+      "name": "Свердління отворів (VIYARPRO)",
+      "quantity": 8,
+      "kind": "service",
+      "notes": "Надається як виробнича послуга, не закупівельна фурнітура",
+      "variant": null
+    },
+    {
+      "line_no": 5,
+      "article": "122319",
+      "name": "Універсальний комплект кріплень Ferro Fiori для профілів GOLA LED",
+      "quantity": 4,
+      "kind": "purchase",
+      "notes": "Повну назву на скріншоті частково закриває інтерфейс",
+      "variant": null
+    },
+    {
+      "line_no": 6,
+      "article": "091701",
+      "name": "Заглушка для опори 308, антрацит",
+      "quantity": 4,
+      "kind": "purchase",
+      "notes": "",
+      "variant": null
+    },
+    {
+      "line_no": 7,
+      "article": "60837",
+      "name": "Конфірмат 6,4×50 мм, оцинкований",
+      "quantity": 14,
+      "kind": "purchase",
+      "notes": "",
+      "variant": null
+    },
+    {
+      "line_no": 8,
+      "article": "38878",
+      "name": "Шкант дерев’яний бук 8×35 мм Muller",
+      "quantity": 4,
+      "kind": "purchase",
+      "notes": "",
+      "variant": null
+    },
+    {
+      "line_no": 9,
+      "article": "11361",
+      "name": "Саморіз 4,0×16 мм, оцинкований Muller",
+      "quantity": 18,
+      "kind": "purchase",
+      "notes": "",
+      "variant": null
+    },
+    {
+      "line_no": 10,
+      "article": "040068",
+      "name": "Болт для опори 308, 35 мм, з отвором під шестигранник",
+      "quantity": 4,
+      "kind": "purchase",
+      "notes": "",
+      "variant": null
+    },
+    {
+      "line_no": 11,
+      "article": "87919",
+      "name": "Муфта №43 D=5, пластик (1004932), Hettich",
+      "quantity": 10,
+      "kind": "purchase",
+      "notes": "",
+      "variant": null
+    },
+    {
+      "line_no": 12,
+      "article": "044944",
+      "name": "Опора для шафи h=60 мм, d=38 мм, м/о 32 мм, під шестигранник",
+      "quantity": 4,
+      "kind": "purchase",
+      "notes": "",
+      "variant": null
+    },
+    {
+      "line_no": 13,
+      "article": "760H4500S",
+      "name": "MOVENTO з BLUMOTION S, напрямна 40 кг, НД=450 мм, ліва/права",
+      "quantity": 2,
+      "kind": "purchase",
+      "notes": "Потрібно уточнити одиницю комплекту та склад позиції",
+      "variant": null
+    },
+    {
+      "line_no": 14,
+      "article": "T51.7601",
+      "name": "MOVENTO замок з регулюванням по ширині, лівий",
+      "quantity": 2,
+      "kind": "purchase",
+      "notes": "На фото той самий артикул, що й правий; перевірити повні SKU Blum",
+      "variant": "left"
+    },
+    {
+      "line_no": 15,
+      "article": "T51.7601",
+      "name": "MOVENTO замок з регулюванням по ширині, правий",
+      "quantity": 2,
+      "kind": "purchase",
+      "notes": "На фото той самий артикул, що й лівий; НЕ зливати до уточнення",
+      "variant": "right"
+    },
+    {
+      "line_no": 16,
+      "article": "ZS7M600MU",
+      "name": "MOVENTO боковий стабілізатор, НД=600 мм, ШК=1400 мм, під розкрій",
+      "quantity": 2,
+      "kind": "purchase",
+      "notes": "Звірити сумісність із напрямною НД=450 мм для конкретної комплектації",
+      "variant": null
+    }
+  ],
+  "open_issues": [
+    "Позиції 14 і 15: той самий артикул T51.7601 для лівого і правого замка — звірити окремі SKU/комплектації.",
+    "Позиція 4 — операція свердління, має йти в технологічний маршрут, а не в замовлення фурнітури.",
+    "Позиції 13 і 16: 450 мм напрямна та 600 мм стабілізатор — перевірити сумісність, не оголошувати помилку без технічної документації.",
+    "Назви частини позицій обрізані/закриті елементами інтерфейсу, потрібна звірка з оригінальним PDF.",
+    "Без первинних креслень цього ж вузла неможливо валідувати отвори й прив’язки до деталей.",
+    "Немає погоджених цін, постачальників, одиниць продажу та рахунків."
+  ]
+}

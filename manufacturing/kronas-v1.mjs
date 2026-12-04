@@ -1,0 +1,214 @@
+import {SupplierRegistry, identifier, materialKey, panelSides, populated, positive, text, transformPanelPoint} from './core.mjs';
+import { hasDrillingApproval } from '../hardware-machining.mjs';
+
+const operationKeys = ['holes', 'rects', 'corners', 'bevels', 'contour', 'mills', 'cutouts'];
+const pendingKeys = ['operations', 'machining', 'multiplicity', 'slidingSystem', 'sliding_system'];
+const materialTypes = [null, 'ЛДСП', 'МДФ', 'Скло', 'Дзеркало', 'Постформінг', 'default'];
+const directions = [null, 'along', 'across', 'none'];
+const edgeTypes = ['default', 'ABS', 'PVC', 'aluminum', 'laser'];
+const measures = ['rm', 'set', 'pr', 'pcs', 'шт'];
+const serviceTypes = [null, 'slidingSystem', 'assembly', 'none'];
+const lookup = (table, key) => Object.hasOwn(table ?? {}, key) ? table[key] : undefined;
+const confirmed = mapping => mapping?.status === 'confirmed' && text(mapping.source);
+const mappedIndex = (array, indexes, key, create) => {
+  if (!indexes.has(key)) {
+    indexes.set(key, array.length);
+    array.push(create());
+  }
+  return indexes.get(key);
+};
+
+function frontHoles(part, issue) {
+  if (!populated(part.holes)) return [];
+  if (part.operationFrame !== 'panel-front-lower-left-mm' || !Array.isArray(part.holes) ||
+      part.holes.some(hole => hole?.side !== 'front' || hole.vector != null || hole.z != null ||
+        ![hole.x, hole.y].every(Number.isFinite))) {
+    issue('присадка потребує підтвердженої локальної системи координат KRONAS');
+    return [];
+  }
+  const {turns = 0, mirror = false} = part.operationOrientation ?? {};
+  if (![0, 1, 2, 3].includes(turns) || typeof mirror !== 'boolean') {
+    issue('невідома орієнтація присадки');
+    return [];
+  }
+  if (part.holes.some(hole => !hasDrillingApproval(hole))) {
+    issue('присадка потребує підтверджених параметрів і технічного джерела');
+    return [];
+  }
+  const [length, height] = turns % 2 ? [part.width, part.length] : [part.length, part.width];
+  return part.holes.map(({x, y, diam, depth, comment}) => ({
+    ...transformPanelPoint({x, y}, length, height, {turns, mirror}),
+    z: null, diam, side: 'front', depth, vector: null, comment: comment ?? '',
+  }));
+}
+
+function build(model, options = {}) {
+  const issues = [];
+  const {project} = model;
+  const glue = options.glue;
+  const data = {
+    schema_version: 1,
+    creator: {name: 'FURNIX CAD', version: '1.0'},
+    project: {
+      id: project.id, name: options.name ?? project.name, locale: options.locale ?? 'uk',
+      units: 'mm', currency: 'UAH', created_at: project.createdAt ?? null, updated_at: project.updatedAt ?? null,
+    },
+    materials: [], edges: [],
+    glue: glue ? {id: glue.id ?? null, type: glue.type, color: glue.color} : null,
+    products: [], furnitures: [], details: [],
+  };
+  if (options.department != null && options.department !== '') data.project.department = options.department;
+  const materialIndexes = new Map(), edgeIndexes = new Map();
+  for (const product of model.products) {
+    data.products.push({id: product.id, name: product.name});
+    for (const issue of product.issues || []) issues.push(`${product.name}: ${issue}`);
+    for (const part of product.parts) {
+      const issue = message => issues.push(`${product.name} / ${part.name}: ${message}.`);
+      const key = materialKey(part.materialCode, part.thickness);
+      const material = mappedIndex(data.materials, materialIndexes, key, () => {
+        const catalog = model.materials.find(row => row.code === part.materialCode);
+        const mapping = lookup(options.materials, key);
+        if (!catalog) issue('матеріалу немає в каталозі FURNIX');
+        if (catalog?.thickness != null && catalog.thickness !== part.thickness) issue('товщина каталогу суперечить деталі');
+        if (!confirmed(mapping)) issue('потрібне підтверджене зіставлення матеріалу з джерелом');
+        if (catalog?.grain === 'directional' && !['along', 'across'].includes(mapping?.texture_direction)) issue('потрібен напрям текстури');
+        const m = {...catalog, ...mapping};
+        if (populated(m.parts) || m.client_id != null || m.double_rounding != null) issue('клієнтський матеріал або постформінг потребує підтвердження');
+        return {
+          id: key, article: mapping?.article ?? null, name: m.name ?? part.materialCode, type: m.type ?? null,
+          width: m.sheetWidth ?? null, height: m.sheetLength ?? null, thickness: m.thickness ?? part.thickness,
+          texture_direction: m.texture_direction ?? (m.grain === 'none' ? 'none' : null),
+          double_rounding: null, parts: [], client_id: null,
+        };
+      });
+      if (part.edges != null && (!Array.isArray(part.edges) || part.edges.length !== 4 ||
+          part.edges.some(value => typeof value !== 'boolean'))) issue('невідомий формат сторін крайки');
+      if (part.edgeBands != null && (!Array.isArray(part.edgeBands) || part.edgeBands.some(Boolean))) {
+        issue('геометрія сегментованої крайки потребує підтвердження');
+      }
+      const detailId = JSON.stringify([product.id, part.id]);
+      if (!identifier(part.id)) issue('відсутній ID деталі');
+      const edges = Object.fromEntries(panelSides.map((side, index) => {
+        const specified = lookup(part.edgeKeys, side) ?? lookup(lookup(options.partEdges, detailId), side);
+        if (specified == null && !part.edges?.[index]) return [side, null];
+        const edgeKey = specified ?? 'default';
+        const edge = lookup(options.edges, edgeKey);
+        if (!confirmed(edge)) issue(`потрібне підтверджене зіставлення крайки ${side} з джерелом`);
+        const edgeIndex = mappedIndex(data.edges, edgeIndexes, edgeKey, () => ({
+          id: edge?.id ?? edgeKey, article: edge?.article ?? null, name: edge?.name ?? '',
+          type: edge?.type ?? null, laser: edge?.laser ?? null, width: edge?.width ?? null, thickness: edge?.thickness ?? null,
+        }));
+        return [side, edgeIndex];
+      }));
+      if (part.verification && part.verification !== 'VERIFIED') issue('деталь має неперевірені виробничі дані');
+      if (['profile', 'shape', 'contour2d', 'sketch'].some(key => populated(part[key]))) issue('геометрія деталі потребує окремої перевірки');
+      if (part.dimensions?.cutting || part.dimensions?.blank) issue('пильні розміри та припуски потребують підтвердження');
+      if (part.preCutting != null && (typeof part.preCutting !== 'object' ||
+          Array.isArray(part.preCutting) || Object.values(part.preCutting).some(value => value != null))) {
+        issue('preCutting потребує підтвердження KRONAS');
+      }
+      for (const field of [...operationKeys.slice(1), ...pendingKeys]) {
+        if (populated(part[field])) issue(`${field} потребує підтвердження KRONAS`);
+      }
+      data.details.push({
+        id: detailId, productId: product.id, name: part.name, detailName: part.detailName ?? null,
+        count: part.count ?? 1, l: part.length, h: part.width, w: part.thickness, material,
+        isRotateTexture: part.isRotateTexture ?? false, detailDescription: part.detailDescription ?? '',
+        facade: part.facade ?? null, edges, preCutting: Object.fromEntries(panelSides.map(side => [side, null])),
+        holes: frontHoles(part, issue), rects: [], corners: [], bevels: [], contour: [], mills: [], cutouts: [],
+      });
+    }
+  }
+  for (const item of model.hardware) {
+    const mapping = lookup(options.hardware, item.key);
+    if (!confirmed(mapping)) issues.push(`${item.name}: потрібне підтверджене зіставлення фурнітури з джерелом.`);
+    data.furnitures.push({
+      article: mapping?.article ?? null, name: item.name, measure: mapping?.measure ?? item.measure ?? null,
+      count: item.count ?? null, service_type: mapping?.service_type ?? null,
+    });
+  }
+  return {data, issues};
+}
+
+export function validateKronasV1(data) {
+  const errors = [];
+  function require(condition, path) {
+    if (!condition) errors.push(`Некоректне значення або посилання: ${path}.`);
+  }
+  function jsonValue(value, path) {
+    if (value === null || ['string', 'boolean'].includes(typeof value) || Number.isFinite(value)) return;
+    if (typeof value !== 'object') { require(false, path); return; }
+    for (const [key, child] of Object.entries(value)) jsonValue(child, `${path}.${key}`);
+  }
+  function unique(rows, path) {
+    require(rows.every(row => identifier(row.id)) && new Set(rows.map(row => row.id)).size === rows.length, path);
+  }
+  jsonValue(data, 'JSON');
+  require(data?.schema_version === 1 && data.creator?.name === 'FURNIX CAD' && text(data.creator.version), 'schema_version / creator');
+  const project = data?.project;
+  require(identifier(project?.id) && text(project.name) && ['uk', 'ru', 'en'].includes(project.locale)
+    && project.units === 'mm' && project.currency === 'UAH', 'project');
+  for (const key of ['created_at', 'updated_at']) {
+    const value = project?.[key];
+    require(value == null || (text(value) && /^\d{4}-\d\d-\d\dT/.test(value) && Number.isFinite(Date.parse(value))), `project.${key}`);
+  }
+  if (project?.department !== undefined) require(identifier(project.department), 'project.department');
+  const groups = ['materials', 'edges', 'products', 'furnitures', 'details'];
+  for (const key of groups) require(Array.isArray(data?.[key]) && data[key].every(row => row && typeof row === 'object'), key);
+  if (groups.some(key => !Array.isArray(data?.[key]) || data[key].some(row => !row || typeof row !== 'object'))) return errors;
+  for (const key of ['materials', 'edges', 'products', 'details']) unique(data[key], `${key}.id`);
+  require(data.products.every(p => text(p.name)), 'products.name');
+  require(data.details.length > 0, 'details');
+  require(!Object.hasOwn(data, 'sliding_system'), 'sliding_system (відкладено)');
+  if (data.glue != null || data.edges.length) {
+    const glue = data.glue;
+    require(glue && (glue.id == null || identifier(glue.id)) && ['PUR', 'EVA'].includes(glue.type)
+      && ['transparent', 'white'].includes(glue.color), 'glue');
+  }
+  for (const [i, m] of data.materials.entries()) {
+    require(identifier(m.article) && text(m.name) && materialTypes.includes(m.type) && directions.includes(m.texture_direction)
+      && [m.width, m.height, m.thickness].every(positive), `materials[${i}]`);
+  }
+  for (const [i, edge] of data.edges.entries()) {
+    require(identifier(edge.article) && text(edge.name) && edgeTypes.includes(edge.type) && typeof edge.laser === 'boolean'
+      && positive(edge.width) && positive(edge.thickness), `edges[${i}]`);
+  }
+  for (const [i, item] of data.furnitures.entries()) {
+    require(text(item.article) && text(item.name) && measures.includes(item.measure) && positive(item.count)
+      && serviceTypes.includes(item.service_type), `furnitures[${i}]`);
+  }
+  const productIds = new Set(data.products.map(p => p.id));
+  const validIndex = (index, rows) => Number.isInteger(index) && index >= 0 && index < rows.length;
+  for (const [i, d] of data.details.entries()) {
+    const path = `details[${i}]`;
+    require(productIds.has(d.productId) && text(d.name) && [d.l, d.h, d.w].every(positive)
+      && Number.isInteger(d.count) && d.count > 0 && typeof d.isRotateTexture === 'boolean'
+      && (d.facade === null || typeof d.facade === 'boolean') && (d.detailName === null || typeof d.detailName === 'string')
+      && typeof d.detailDescription === 'string', path);
+    require(validIndex(d.material, data.materials) && data.materials[d.material].thickness === d.w, `${path}.material`);
+    for (const side of panelSides) {
+      require(d.edges?.[side] === null || validIndex(d.edges?.[side], data.edges), `${path}.edges.${side}`);
+      require(d.preCutting?.[side] === null, `${path}.preCutting.${side}`);
+    }
+    require(d.multiplicity == null, `${path}.multiplicity`);
+    for (const field of operationKeys.slice(1)) require(Array.isArray(d[field]) && !d[field].length, `${path}.${field}`);
+    require(Array.isArray(d.holes), `${path}.holes`);
+    for (const [j, hole] of (Array.isArray(d.holes) ? d.holes : []).entries()) {
+      const radius = hole?.diam / 2;
+      require(hole?.side === 'front' && hole.vector === null && hole.z === null && typeof hole.comment === 'string'
+        && [hole.x, hole.y].every(Number.isFinite) && positive(hole.diam) && positive(hole.depth)
+        && hole.depth <= d.w && hole.x >= radius && hole.y >= radius
+        && hole.x + radius <= d.l && hole.y + radius <= d.h, `${path}.holes[${j}]`);
+      require(hole && d.holes.slice(0, j).every(other => !other ||
+        Math.hypot(other.x - hole.x, other.y - hole.y) >= (other.diam + hole.diam) / 2), `${path}.holes[${j}].intersection`);
+    }
+  }
+  return errors;
+}
+
+export const kronasV1 = Object.freeze({
+  supplier: 'kronas', name: 'KRONAS MASTER 3D', version: '1.0',
+  capabilities: Object.freeze(['Панельні деталі', 'Крайки по сторонах', 'Фурнітура', 'Лицьові отвори з явними локальними координатами']),
+  build, validate: validateKronasV1,
+});
+export const manufacturingSuppliers = new SupplierRegistry().register(kronasV1);

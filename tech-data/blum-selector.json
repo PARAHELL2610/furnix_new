@@ -1,0 +1,727 @@
+{
+  "supplier": "BLUM",
+  "version": "3.6.5",
+  "source": "ProDS BMECat application index / PR_AVE_FindLiftMech_StayS_OrderRelevance",
+  "items": [
+    {
+      "configurationId": "AP_DQD8YM",
+      "name": "AVENTOS ? HF – складной подъемный механизм",
+      "kind": "lifts"
+    },
+    {
+      "configurationId": "AP_DQDADA",
+      "name": "AVENTOS ? HS – откидной подъемный механизм",
+      "kind": "lifts"
+    },
+    {
+      "configurationId": "AP_DQDB2M",
+      "name": "AVENTOS ? HL – вертикальный подъемный механизм",
+      "kind": "lifts"
+    },
+    {
+      "configurationId": "AP_DQDD6M",
+      "name": "AVENTOS ? HK-S – малый поворотный подъемный механизм",
+      "kind": "lifts"
+    },
+    {
+      "configurationId": "AP_DQDDVY",
+      "name": "AVENTOS ? HK-XS – малый поворотный подъемный механизм",
+      "kind": "lifts"
+    },
+    {
+      "configurationId": "AP_DQHFJY",
+      "name": "AVENTOS ? HK top – подъемный механизм",
+      "kind": "lifts"
+    },
+    {
+      "configurationId": "AP_DQCHIP",
+      "name": "AVENTOS ? HKi – интегрированный подъемник",
+      "kind": "lifts"
+    },
+    {
+      "configurationId": "AP_DQCIXC",
+      "name": "AVENTOS ? HF top – складной подъемный механизм",
+      "kind": "lifts"
+    },
+    {
+      "configurationId": "AP_DQCJMP",
+      "name": "AVENTOS ? HS top – откидной подъемный механизм",
+      "kind": "lifts"
+    },
+    {
+      "configurationId": "AP_DQCL1C",
+      "name": "AVENTOS ? HL top – вертикальный подъемный механизм",
+      "kind": "lifts"
+    },
+    {
+      "configurationId": "AP_DQHEUM",
+      "name": "HINGES ? Петля для профильных дверей 125° с нулевым вхождением, накладная",
+      "kind": "hinges"
+    },
+    {
+      "configurationId": "AP_DQHAMM",
+      "name": "HINGES ? Петля для профильных дверей 95°, накладная",
+      "kind": "hinges"
+    },
+    {
+      "configurationId": "AP_DQHC1A",
+      "name": "HINGES ? Петля для профильных дверей 95°, вкладная",
+      "kind": "hinges"
+    },
+    {
+      "configurationId": "AP_DQHBBY",
+      "name": "HINGES ? Петля для профильных дверей 95°, полунакладная",
+      "kind": "hinges"
+    },
+    {
+      "configurationId": "AP_DQHSXA",
+      "name": "HINGES ? Петля для профильных дверей 95°, полунакладная",
+      "kind": "hinges"
+    },
+    {
+      "configurationId": "AP_DQHCQM",
+      "name": "HINGES ? Петля для стандартной конструкции 107°, накладная",
+      "kind": "hinges"
+    },
+    {
+      "configurationId": "AP_DQHE5A",
+      "name": "HINGES ? Петля для стандартной конструкции 107°, вкладная",
+      "kind": "hinges"
+    },
+    {
+      "configurationId": "AP_DQHDFY",
+      "name": "HINGES ? Петля для стандартных конструкций 107°, полунакладная",
+      "kind": "hinges"
+    },
+    {
+      "configurationId": "AP_DQHVQM",
+      "name": "HINGES ? Петля для стандартных конструкций 107°, полунакладная",
+      "kind": "hinges"
+    },
+    {
+      "configurationId": "AP_DQH3LA",
+      "name": "HINGES ? Петля для стандартной конструкции 110°, накладная",
+      "kind": "hinges"
+    },
+    {
+      "configurationId": "AP_DQH5PA",
+      "name": "HINGES ? Петля для стандартной конструкции 110°, вкладная",
+      "kind": "hinges"
+    },
+    {
+      "configurationId": "AP_DQH4ZY",
+      "name": "HINGES ? Петля для стандартных конструкций 110°, полунакладная",
+      "kind": "hinges"
+    },
+    {
+      "configurationId": "AP_DQHTMM",
+      "name": "HINGES ? Петля для стандартных конструкций 110°, полунакладная",
+      "kind": "hinges"
+    },
+    {
+      "configurationId": "AP_DQH6EM",
+      "name": "HINGES ? Петля с широким углом открывания 155° с нулевым вхождением, накладная",
+      "kind": "hinges"
+    },
+    {
+      "configurationId": "AP_DQH7TA",
+      "name": "HINGES ? Петля с широким углом открывания 155°, вкладная",
+      "kind": "hinges"
+    },
+    {
+      "configurationId": "AP_DQH73Y",
+      "name": "HINGES ? Петля с широким углом открывания 155°, полунакладная",
+      "kind": "hinges"
+    },
+    {
+      "configurationId": "AP_DQHUBY",
+      "name": "HINGES ? Петля с широким углом открывания 155°, полунакладная",
+      "kind": "hinges"
+    },
+    {
+      "configurationId": "AP_DQH8IM",
+      "name": "HINGES ? Петля с широким углом открывания 170°, накладная",
+      "kind": "hinges"
+    },
+    {
+      "configurationId": "AP_DQH9XA",
+      "name": "HINGES ? Петля с широким углом открывания 170°, вкладная",
+      "kind": "hinges"
+    },
+    {
+      "configurationId": "AP_DQH97Y",
+      "name": "HINGES ? Петля с широким углом открывания 170°, полунакладная",
+      "kind": "hinges"
+    },
+    {
+      "configurationId": "AP_DQHV1A",
+      "name": "HINGES ? Петля с широким углом открывания 170°, полунакладная",
+      "kind": "hinges"
+    },
+    {
+      "configurationId": "AP_DQHZ9A",
+      "name": "HINGES ? Петля для стеклянных дверей CRISTALLO 110°, накладная",
+      "kind": "hinges"
+    },
+    {
+      "configurationId": "AP_DQI0NY",
+      "name": "HINGES ? Петля для стеклянных дверей CRISTALLO 110°, вкладная",
+      "kind": "hinges"
+    },
+    {
+      "configurationId": "AP_DQHZYM",
+      "name": "HINGES ? Петля для стеклянных дверей CRISTALLO 110°, полунакладная",
+      "kind": "hinges"
+    },
+    {
+      "configurationId": "AP_DQI1DA",
+      "name": "HINGES ? Петля для стеклянных дверей CRISTALLO 110°, полунакладная",
+      "kind": "hinges"
+    },
+    {
+      "configurationId": "AP_DQHWFY",
+      "name": "HINGES ? Петля для тонких фасадов 110°, накладная",
+      "kind": "hinges"
+    },
+    {
+      "configurationId": "AP_DQHXUM",
+      "name": "HINGES ? Петля для тонких фасадов 110°, вкладная",
+      "kind": "hinges"
+    },
+    {
+      "configurationId": "AP_DQHX5A",
+      "name": "HINGES ? Петля для тонких фасадов 110°, полунакладная",
+      "kind": "hinges"
+    },
+    {
+      "configurationId": "AP_DQHYJY",
+      "name": "HINGES ? Петля для тонких фасадов 110°, полунакладная",
+      "kind": "hinges"
+    },
+    {
+      "configurationId": "AP_DQBMJY",
+      "name": "LEGRABOX ? Стандартный ящик/ ящик с высоким фасадом – высота N",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQBN9A",
+      "name": "LEGRABOX ? Стандартный ящик/ ящик с высоким фасадом – высота M",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQBPDA",
+      "name": "LEGRABOX ? Внутренний ящик/ высокий внутренний ящик – высота M",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQBNYM",
+      "name": "LEGRABOX ? Стандартный ящик/ ящик с высоким фасадом – высота K",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQGPIM",
+      "name": "LEGRABOX ? Внутренний ящик/ высокий внутренний ящик – высота K",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQBQ2M",
+      "name": "LEGRABOX ? Стандартный ящик/ ящик с высоким фасадом – высота C – LEGRABOX pure",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQBSVY",
+      "name": "LEGRABOX ? Внутренний ящик / Высокий внутренний ящик – высота С, pure",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQBRHA",
+      "name": "LEGRABOX ? Стандартный ящик/ ящик с высоким фасадом – высота F – LEGRABOX pure",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQBQRY",
+      "name": "LEGRABOX ? Стандартный ящик/ ящик с высоким фасадом – высота C – LEGRABOX free",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQBUAM",
+      "name": "LEGRABOX ? Внутренний ящик / Высокий внутренний ящик – высота С, free",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQBONY",
+      "name": "LEGRABOX ? Стандартный ящик под мойку / ящик под мойку с высоким фасадом – M",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQE4MP",
+      "name": "LEGRABOX ? Стандартный ящик под мойку / ящик под мойку с высоким фасадом – С pure",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQE61C",
+      "name": "LEGRABOX ? Стандартный ящик под мойку / ящик под мойку с высоким фасадом – С free",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQII9A",
+      "name": "MERIVOBOX ? Стандартный ящик/ ящик с высоким фасадом – высота N",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQIIYM",
+      "name": "MERIVOBOX ? Стандартный ящик/ ящик с высоким фасадом – высота M",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQIJNY",
+      "name": "MERIVOBOX ? Внутренний ящик/ высокий внутренний ящик – высота M",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQIKDA",
+      "name": "MERIVOBOX ? Стандартный ящик/ ящик с высоким фасадом – высота K",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQIL2M",
+      "name": "MERIVOBOX ? Внутренний ящик/ высокий внутренний ящик – высота K",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQILRY",
+      "name": "MERIVOBOX ? Стандартный ящик / Ящик с высоким фасадом – высота Е, pure",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQIMHA",
+      "name": "MERIVOBOX ? Стандартный ящик / ящик с высоким фасадом – modular с релингом – высота E",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQIN6M",
+      "name": "MERIVOBOX ? Стандартный ящик / ящик с высоким фасадом – modular с релингом и вставкой - E",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQINVY",
+      "name": "MERIVOBOX ? Стандартный ящик / ящик с высоким фасадом – modular с BOXCOVER, царга M – высота E",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQIZ5A",
+      "name": "MERIVOBOX ? Стандартный ящик / ящик с высоким фасадом – modular с BOXCOVER, царга N – высота E",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQIOLA",
+      "name": "MERIVOBOX ? Стандартный ящик / ящик с высоким фасадом – modular с BOXCOVER – высота E",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQIPAM",
+      "name": "MERIVOBOX ? Внутренний ящик / Высокий внутренний ящик – высота E, pure",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQIPZY",
+      "name": "MERIVOBOX ? Внутренний ящик / высокий внутренний ящик – modular с релингом – высота E",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQIQPA",
+      "name": "MERIVOBOX ? Внутренний ящик / высокий внутренний ящик – modular с релингом и вставкой – высота E",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQIREM",
+      "name": "MERIVOBOX ? Внутренний ящик / высокий внутренний ящик – modular с BOXCOVER, царга M – высота E",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQIZUM",
+      "name": "MERIVOBOX ? Внутренний ящик / высокий внутренний ящик – modular с BOXCOVER, царга N – высота E",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQIS3Y",
+      "name": "MERIVOBOX ? Внутренний ящик / высокий внутренний ящик – modular c BOXCAP – высота E",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQISTA",
+      "name": "MERIVOBOX ? Стандартный ящик / ящик с высоким фасадом – modular c BOXCAP – высота F",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQJB3Y",
+      "name": "MERIVOBOX ? Стандартный ящик под мойку / ящик под мойку с высоким фасадом – M",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQE6QP",
+      "name": "MERIVOBOX ? Стандартный ящик под мойку / ящик под мойку с высоким фасадом – modular с релингом – E",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQE85C",
+      "name": "MERIVOBOX ? Внутренний ящик / высокий внутренний ящик – modular с релингом и вставкой – высота E",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQE8UP",
+      "name": "MERIVOBOX ? Стандартный ящик под мойку / ящик под мойку с высоким фасадом – modular с BOXCOVER, царга M – высота E",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQEA9C",
+      "name": "MERIVOBOX ? Стандартный ящик под мойку / ящик под мойку с высоким фасадом – modular с BOXCAP – E",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQEAYP",
+      "name": "MERIVOBOX ? Стандартный ящик под мойку / ящик под мойку с высоким фасадом – E pure",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQEP1C",
+      "name": "MERIVOBOX ? Стандартный ящик / ящик с высоким фасадом – релинг с регулируемым держателем",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQCKBY",
+      "name": "METABOX ? Частичное выдвижение – стандартный ящик/ ящик с высоким фасадом – высота N",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQCL1A",
+      "name": "METABOX ? Частичное выдвижение – стандартный ящик/ ящик с высоким фасадом – высота М",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQCLQM",
+      "name": "METABOX ? Частичное выдвижение – стандартный ящик/ ящик с высоким фасадом – высота K",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQCMFY",
+      "name": "METABOX ? Частичное выдвижение – стандартный ящик/ ящик с высоким фасадом – высота H",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQCN5A",
+      "name": "METABOX ? Частичное выдвижение – внутренний ящик/ высокий внутренний ящик – высота N",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQCNUM",
+      "name": "METABOX ? Частичное выдвижение – внутренний ящик/ высокий внутренний ящик – высота М",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQCOJY",
+      "name": "METABOX ? Частичное выдвижение – внутренний ящик/ высокий внутренний ящик – высота К",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQCP9A",
+      "name": "METABOX ? Частичное выдвижение – внутренний ящик/ высокий внутренний ящик – высота Н",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQCPYM",
+      "name": "METABOX ? Частичное выдвижение – стандартный ящик/ ящик с высоким фасадом – релинг – высота B",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQGXYM",
+      "name": "METABOX ? Частичное выдвижение – стандартный ящик/ ящик с высоким фасадом – двойной релинг – высота D",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQGYNY",
+      "name": "METABOX ? Частичное выдвижение – стандартный ящик/ ящик с высоким фасадом – одностенный BOXSIDE – высота B",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQGZDA",
+      "name": "METABOX ? Частичное выдвижение – стандартный ящик/ ящик с высоким фасадом – одностенный BOXSIDE – высота D",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQEOBY",
+      "name": "MOVENTO ? Стандартный ящик/ ящик с высоким фасадом – без релинга",
+      "kind": "runners"
+    },
+    {
+      "configurationId": "AP_DQEPQM",
+      "name": "MOVENTO ? Стандартный ящик/ ящик с высоким фасадом – релинг",
+      "kind": "runners"
+    },
+    {
+      "configurationId": "AP_DQEP1A",
+      "name": "MOVENTO ? Стандартный ящик/ ящик с высоким фасадом – двойной релинг",
+      "kind": "runners"
+    },
+    {
+      "configurationId": "AP_DQEQFY",
+      "name": "MOVENTO ? Внутренний ящик/ высокий внутренний ящик – без релинга",
+      "kind": "runners"
+    },
+    {
+      "configurationId": "AP_DQI3HA",
+      "name": "MOVENTO ? Выдвижная полка – без релинга",
+      "kind": "runners"
+    },
+    {
+      "configurationId": "AP_DQI46M",
+      "name": "MOVENTO ? Выдвижная полка – двойной релинг",
+      "kind": "runners"
+    },
+    {
+      "configurationId": "AP_DQI4VY",
+      "name": "MOVENTO ? Выдвижная полка – тройной релинг",
+      "kind": "runners"
+    },
+    {
+      "configurationId": "AP_DQCCLC",
+      "name": "REVEGO ? Uno слева",
+      "kind": "pocketSystems"
+    },
+    {
+      "configurationId": "AP_DQCDAP",
+      "name": "REVEGO ? Uno справа",
+      "kind": "pocketSystems"
+    },
+    {
+      "configurationId": "AP_DQCAHC",
+      "name": "REVEGO ? Duo слева",
+      "kind": "pocketSystems"
+    },
+    {
+      "configurationId": "AP_DQCB6P",
+      "name": "REVEGO ? Duo справа",
+      "kind": "pocketSystems"
+    },
+    {
+      "configurationId": "AP_DQCEPC",
+      "name": "REVEGO ? Uno + duo",
+      "kind": "pocketSystems"
+    },
+    {
+      "configurationId": "AP_DQCFEP",
+      "name": "REVEGO ? Duo + uno",
+      "kind": "pocketSystems"
+    },
+    {
+      "configurationId": "AP_DQDLMP",
+      "name": "REVEGO ? Uno + uno",
+      "kind": "pocketSystems"
+    },
+    {
+      "configurationId": "AP_DQCGTC",
+      "name": "REVEGO ? Duo + duo",
+      "kind": "pocketSystems"
+    },
+    {
+      "configurationId": "AP_DQC21A",
+      "name": "TANDEMBOX ? Стандартный ящик/ ящик с высоким фасадом – высота N – TANDEMBOX antaro",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQC2QM",
+      "name": "TANDEMBOX ? Стандартный ящик/ ящик с высоким фасадом – высота M – TANDEMBOX antaro",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQC3FY",
+      "name": "TANDEMBOX ? Стандартный ящик/ ящик с высоким фасадом – высота K – TANDEMBOX antaro",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQC45A",
+      "name": "TANDEMBOX ? Внутренний ящик/ высокий внутренний ящик – высота M – TANDEMBOX antaro",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQC4UM",
+      "name": "TANDEMBOX ? Внутренний ящик/ высокий внутренний ящик – высота К – TANDEMBOX antaro",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQI22M",
+      "name": "TANDEMBOX ? Стандартный ящик/ ящик с высоким фасадом – высота B – релинг – TANDEMBOX antaro",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQC5JY",
+      "name": "TANDEMBOX ? Стандартный ящик/ ящик с высоким фасадом – высота С – релинг",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQC7NY",
+      "name": "TANDEMBOX ? Стандартный ящик/ ящик с высоким фасадом – высота С – релинг – алюминиевая рамка – TANDEMBOX antaro",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQC69A",
+      "name": "TANDEMBOX ? Стандартный ящик/ ящик с высоким фасадом – высота D – релинг – TANDEMBOX antaro",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQE2IP",
+      "name": "TANDEMBOX ? Стандартный ящик / ящик с высоким фасадом – двойной релинг – D antaro",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQC6YM",
+      "name": "TANDEMBOX ? Стандартный ящик/ ящик с высоким фасадом – высота D – релинг – царга K – TANDEMBOX antaro",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQC8DA",
+      "name": "TANDEMBOX ? Стандартный ящик/ ящик с высоким фасадом – высота D – релинг – алюминиевая рамка – TANDEMBOX antaro",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQCAHA",
+      "name": "TANDEMBOX ? Внутренний ящик/ высокий внутренний ящик – высота С – релинг – TANDEMBOX antaro",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQCB6M",
+      "name": "TANDEMBOX ? Внутренний ящик/ высокий внутренний ящик – высота D – релинг – TANDEMBOX antaro",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQEIPC",
+      "name": "TANDEMBOX ? Внутренний ящик / высокий внутренний ящик – двойной релинг – D antaro",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQCBVY",
+      "name": "TANDEMBOX ? Внутренний ящик/ высокий внутренний ящик – высота D – релинг – царга K – TANDEMBOX antaro",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQE3XC",
+      "name": "TANDEMBOX ? Стандартный ящик под мойку / ящик под мойку с высоким фасадом – M antaro",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQC92M",
+      "name": "TANDEMBOX ? Стандартный ящик под мойку / ящик под мойку с высоким фасадом – релинг – С antaro",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQC9RY",
+      "name": "TANDEMBOX ? Стандартный ящик под мойку / ящик под мойку с высоким фасадом – релинг – D antaro",
+      "kind": "drawerSystems"
+    },
+    {
+      "configurationId": "AP_DQESJY",
+      "name": "TANDEM ? Полное выдвижение – стандартный ящик/ ящик с высоким фасадом – без релинга",
+      "kind": "runners"
+    },
+    {
+      "configurationId": "AP_DQETYM",
+      "name": "TANDEM ? Полное выдвижение – стандартный ящик/ ящик с высоким фасадом – релинг",
+      "kind": "runners"
+    },
+    {
+      "configurationId": "AP_DQET9A",
+      "name": "TANDEM ? Полное выдвижение – стандартный ящик/ ящик с высоким фасадом – двойной релинг",
+      "kind": "runners"
+    },
+    {
+      "configurationId": "AP_DQEUNY",
+      "name": "TANDEM ? Полное выдвижение – внутренний ящик/ высокий внутренний ящик – без релинга",
+      "kind": "runners"
+    },
+    {
+      "configurationId": "AP_DQI5LA",
+      "name": "TANDEM ? Направляющие полного выдвижения – выдвижная полка – без релинга",
+      "kind": "runners"
+    },
+    {
+      "configurationId": "AP_DQI6AM",
+      "name": "TANDEM ? Направляющие полного выдвижения – выдвижная полка – с двойным релингом",
+      "kind": "runners"
+    },
+    {
+      "configurationId": "AP_DQI6ZY",
+      "name": "TANDEM ? Направляющие полного выдвижения – выдвижная полка – с тройным релингом",
+      "kind": "runners"
+    },
+    {
+      "configurationId": "AP_DQEWRY",
+      "name": "TANDEM ? Частичное выдвижение – стандартный ящик/ ящик с высоким фасадом – без релинга",
+      "kind": "runners"
+    },
+    {
+      "configurationId": "AP_DQEY6M",
+      "name": "TANDEM ? Частичное выдвижение – стандартный ящик/ ящик с высоким фасадом – релинг",
+      "kind": "runners"
+    },
+    {
+      "configurationId": "AP_DQEXHA",
+      "name": "TANDEM ? Частичное выдвижение – стандартный ящик/ ящик с высоким фасадом – двойной релинг",
+      "kind": "runners"
+    },
+    {
+      "configurationId": "AP_DQEYVY",
+      "name": "TANDEM ? Частичное выдвижение – внутренний ящик/ высокий внутренний ящик – без релинга",
+      "kind": "runners"
+    },
+    {
+      "configurationId": "AP_DQI7PA",
+      "name": "TANDEM ? Направляющие частичного выдвижения – выдвижная полка – без релинга",
+      "kind": "runners"
+    },
+    {
+      "configurationId": "AP_DQI8EM",
+      "name": "TANDEM ? Направляющие частичного выдвижения – выдвижная полка – с двойным релингом",
+      "kind": "runners"
+    },
+    {
+      "configurationId": "AP_DQI93Y",
+      "name": "TANDEM ? Направляющие частичного выдвижения – выдвижная полка – с тройным релингом",
+      "kind": "runners"
+    },
+    {
+      "article": "20K2B00.06",
+      "name": "AVENTOS HK-S",
+      "kind": "lifts"
+    },
+    {
+      "article": "20K2B00T06",
+      "name": "AVENTOS HK-S",
+      "kind": "lifts"
+    },
+    {
+      "article": "20K2C00.06",
+      "name": "AVENTOS HK-S",
+      "kind": "lifts"
+    },
+    {
+      "article": "20K2C00T06",
+      "name": "AVENTOS HK-S",
+      "kind": "lifts"
+    },
+    {
+      "article": "20K2E00.06",
+      "name": "AVENTOS HK-S",
+      "kind": "lifts"
+    },
+    {
+      "article": "20K2E00T06",
+      "name": "AVENTOS HK-S",
+      "kind": "lifts"
+    },
+    {
+      "article": "71B3550",
+      "name": "CLIP top BLUMOTION 110? + 173H7100",
+      "kind": "hinges"
+    }
+  ]
+}

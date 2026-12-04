@@ -1,0 +1,27 @@
+{
+  "diagnostic": true,
+  "production_ready": false,
+  "supplier": "kronas",
+  "errors": ["Матеріал без підтвердженого артикула"],
+  "payload": {
+    "schema_version": 1.0,
+    "creator": {"name": "FURNIX CAD", "version": "1.0"},
+    "project": {"id": "FURNIX-TEST-001", "name": "Тестова шафа", "locale": "uk", "units": "mm", "currency": "UAH"},
+    "materials": [{
+      "id": "TEST-MAT-001", "article": null, "name": "Тестовий ЛДСП 18 мм",
+      "type": "ЛДСП", "width": 2070, "height": 2800, "thickness": 18, "texture_direction": "none"
+    }],
+    "edges": [],
+    "glue": {"id": 0, "type": "PUR", "color": "transparent"},
+    "products": [{"id": 1, "name": "Тестова шафа"}],
+    "furnitures": [],
+    "details": [{
+      "id": 1, "productId": 1, "name": "Боковина", "count": 2,
+      "l": 720, "h": 560, "w": 18, "material": 0, "isRotateTexture": false,
+      "detailName": null, "detailDescription": "", "facade": null,
+      "edges": {"top": null, "right": null, "bottom": null, "left": null},
+      "preCutting": {"top": null, "right": null, "bottom": null, "left": null},
+      "holes": [], "rects": [], "corners": [], "bevels": [], "contour": [], "mills": [], "cutouts": []
+    }]
+  }
+}

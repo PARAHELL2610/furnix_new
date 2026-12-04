@@ -2,6 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { prepareCandidate } from '../project-transaction.mjs';
+import { evaluateGraph } from '../dependency-graph.mjs';
+import { buildProjectGraph } from '../product-graph.mjs';
+import { createIntegrityCheck, createNormalizer } from '../project-integrity.mjs';
 import { adaptTechTemplate } from '../tech-data/assembly-adapter.mjs';
 
 const source = fs.readFileSync(new URL('../assembly-editor.js', import.meta.url), 'utf8');
@@ -10,13 +14,14 @@ const template = JSON.parse(fs.readFileSync(new URL('../tech-data/base-module-pa
 function context() {
   const nodes = new Map();
   const ctx = vm.createContext({
+    prepareCandidate, createIntegrityCheck, createNormalizer, evaluateGraph, buildProjectGraph,
     parameters: adaptTechTemplate(template).parameters,
     byId: id => { if (!nodes.has(id)) nodes.set(id, {}); return nodes.get(id); },
   });
   vm.runInContext(`let serial=0; const materialCodePattern=/^[a-z0-9_-]{1,40}$/; const products=[]; let selected={};
     const identityAxes=[[1,0,0],[0,1,0],[0,0,1]];
     let latestCollisionIssues=[];let highlightedEnvironmentZoneIds=new Set();
-    const projectResources={environmentZones:[],collisionSettings:{doorOpenAngle:95,singleDoorHinge:'left',drawerExtension:400,angularStep:5,linearStep:25,clearance:10,toolAccessDepth:0,toolAccessWidth:0}};
+    const approachVectors={front:1};const projectResources={assemblyPlan:{operations:[]},diagnostics:[],environmentZones:[],collisionSettings:{doorOpenAngle:95,singleDoorHinge:'left',drawerExtension:400,angularStep:5,linearStep:25,clearance:10,toolAccessDepth:0,toolAccessWidth:0}};
     const hardwareCategoryLabels={};` + functions, ctx);
   return { ctx, nodes, run: code => vm.runInContext(code, ctx) };
 }
@@ -77,6 +82,7 @@ test('rebuilding and deleting a cabinet keeps scene keys and specification in sy
     const undoHistory={observe(){}};const sketchMode=null;const voiceSetPreviewBoxes=[];
     analyzeAssemblyPlan=()=>({issues:[]});validateProject=()=>[];renderAssemblyPlan=()=>{};
     renderFacadeSketch=()=>{};displayGeometryIssues=()=>{};renderFurnitureSetPanel=()=>{};renderUndoControls=()=>{};
+    syncConstructionOptionsUi=()=>{};
     materialDisplayColor=()=>0;projectResources.collisionSettings.showSweptEnvelope=false;
     addBox=(box,color,selection,key)=>{const object={key,parent:modelGroup,traverse(fn){fn(this);}};modelGroup.children.push(object);};
     const old=newCabinet({...parameters,width:1200,height:2200,depth:600,name:'Tall'});

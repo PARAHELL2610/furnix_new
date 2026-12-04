@@ -1,6 +1,28 @@
 import { mountWorkspaceNavigation } from './workspace-navigation.mjs';
+import { precisionParts, validPrecisionConstruction } from './cad-precision-profile.mjs';
+import { rectangularPanelFrame } from './panel-frame.mjs';
+import { KNOWN_KEYS, activeExternal, collectExtensions, exportV4, externalDependencies, lostTargets, unknownParameters, validDiagnostics, withExtensions } from './project-format.mjs';
+import { prepareCandidate } from './project-transaction.mjs';
+import { evaluateGraph } from './dependency-graph.mjs';
+import { describeChange, describeNewCabinet, recalculateOverride } from './change-preview.mjs';
+import { createChangeWizard } from './change-wizard-ui.mjs';
+import { buildProjectGraph } from './product-graph.mjs';
+import { createIntegrityCheck, createNormalizer } from './project-integrity.mjs';
+import { activatePanelIdentity, completeIdentity, copyPanelIdentity, identityMatchesParameters, insertShelf, legacyShelfId, panelIdForName, reconcilePanels, removeShelf, shelfKey, validPanelIdentity, MAX_SHELVES } from './panel-identity.mjs';
+import { createPrecisionPanel } from './precision-ui.mjs';
+import { buildPrecisionBom } from './precision-bom.mjs';
+import { calculateHardwareBom, syncHardwareBom, validHardwareSelection, validateHardwareRules, projectHardwareBom } from './hardware-bom-engine.mjs';
+import { createInterfaceBomPanel } from './interface-bom.mjs';
+import { createHardwareBomPanel } from './hardware-bom-ui.mjs';
+import { createUniversalExportPanel } from './universal-export-ui.mjs';
+import { createManufacturingPanel } from './manufacturing/ui.mjs';
+import { hardwareKinds, hardwareCatalogItems, hardwareCatalogSources, hardwareItemKey } from './hardware-catalog.mjs';
 import { mountTechTemplates } from './tech-data/assembly-adapter.mjs';
-import { mountDrawerCalculator } from './drawer-calculator-ui.js';
+import { mountDrawerSystems } from './drawer-systems-ui.mjs';
+import { cabinetCorner, cabinetCornerSigns, projectedResizeDelta, resizeFromCorner } from './cabinet-resize.mjs';
+import { facadeHardwarePreview } from './facade-hardware-preview.mjs';
+import { blum110, detailedHinge, freeSpaceD, isFreeSpaceD } from './facade-hardware-profiles.mjs';
+import { assignReferenceHinges, calculateHingeInstallation, hingeFrontGap } from './hinge-installation.mjs';
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import {
@@ -10,10 +32,12 @@ import {
 } from "./sketch-mode.js?v=6";
 import { createUndoHistory } from "./project-history.js?v=1";
 import { viewPresets, viewFrustum, viewCameraPosition } from "./view-presets.js?v=1";
-import { mountLiftCalculator } from "./lift-calculator.js?v=7";
+import { mountLiftCalculator } from "./lift-calculator.js?v=9";
+import { DEFAULT_XRAY_STATE, applyXrayState, normalizeXrayState } from "./xray-view.mjs";
 
 const byId = (id) => document.getElementById(id);
 const viewport = byId("viewport");
+let xrayState = { ...DEFAULT_XRAY_STATE };
 const sidebar = document.querySelector("main > aside");
 const colors = { oak: 0xc49a62, white: 0xe6e9ea, graphite: 0x525b66, hdf: 0x9eaaad };
 const hardwareCategories = new Set(["case-joint", "back-panel", "shelf-support", "reinforcement"]);
@@ -46,6 +70,10 @@ let voiceSetDraft = null;
 let voiceSetPreviewBoxes = [];
 let latestAssemblyAnalysis = { issues: [], order: [], ranks: new Map(), zones: [] };
 let latestProjectIssues = [];
+let latestDependencies = { order: [], errors: [] };
+// Set when the wizard panel is mounted; without it every edit is applied directly.
+let changeWizard = null;
+let wizardSession = null;
 let availableConstructionChanges = [];
 let constructionChangeNotice = "";
 const libraryStorageKey = "furnix.personal-module-library.v1";
@@ -603,8 +631,8 @@ panel.innerHTML = `
           </select>
         </label>
         <label>Ход / длина доступа, мм<input name="travel" type="number" min="0" max="2000" value="150" step="5" required></label>
-        <label>Ширина монтажной зоны, мм<input name="accessWidth" type="number" min="1" max="1000" value="100" step="5" required></label>
-        <label>Высота монтажной зоны, мм<input name="accessHeight" type="number" min="1" max="1000" value="100" step="5" required></label>
+        <label>Ширина монтажной зоны, мм<input name="accessWidth" type="number" min="1" max="1000" value="100" step="1" required></label>
+        <label>Высота монтажной зоны, мм<input name="accessHeight" type="number" min="1" max="1000" value="100" step="1" required></label>
       </div>
       <label>Предшествующие операции (Ctrl/⌘ для нескольких)
         <select id="assembly-plan-dependencies" name="dependsOn" multiple></select>
@@ -647,26 +675,30 @@ document.querySelector("aside.right .notice").textContent =
 
 const windowStyle = document.createElement("style");
 windowStyle.textContent = `
-  body{min-height:max(100vh,670px);height:max(100vh,670px);display:grid;grid-template-rows:54px 36px 42px 36px minmax(300px,1fr) 206px 32px;overflow:auto;background:#101820;color:#e8edf0}
+  body{min-height:max(100vh,500px);height:max(100vh,500px);display:grid;grid-template-rows:54px 36px 42px 36px minmax(300px,1fr) 32px;overflow:auto;background:#101820;color:#e8edf0}
   body>header{height:54px;padding:0 18px;background:#18242b;border-color:#35434a}
   body>header strong{color:#8ed4c1}
   #window-menu,#command-toolbar{display:flex;align-items:center;gap:5px;padding:0 12px;background:#202d33;border-bottom:1px solid #35434a;min-width:0}
-  #window-menu{z-index:10;overflow:visible}
+  #window-menu{position:relative;z-index:10;overflow:visible}
   .window-menu{position:relative;height:100%;display:flex;align-items:center}
   .window-menu summary{list-style:none;cursor:pointer;padding:7px 10px;border-radius:4px;color:#d9e2e4;font-size:12px}
   .window-menu summary::-webkit-details-marker{display:none}
   .window-menu[open] summary,.window-menu summary:hover{background:#34464a;color:#fff}
   .menu-items{position:absolute;top:31px;left:0;z-index:20;min-width:205px;padding:5px;background:#202d33;border:1px solid #53646a;box-shadow:0 8px 20px #0008}
-  .menu-items button{display:block;width:100%;text-align:left;border:0;border-radius:3px;background:transparent;padding:8px 10px;font-size:12px;font-weight:500}
-  .menu-items button:hover{background:#344b4c}
+  .menu-items :is(button,a){display:block;width:100%;text-align:left;border:0;border-radius:3px;background:transparent;padding:8px 10px;font-size:12px;font-weight:500}
+  .menu-items a{color:inherit;text-decoration:none}
+  .menu-items :is(button,a):hover{background:#344b4c}
+  .menu-items .btns button.primary{background:#1d98c8;color:#071622}
+  .menu-items .btns button.primary:hover{background:#59c9ec}
   #command-toolbar{gap:7px;background:#18242b}
   #command-toolbar button{padding:7px 11px;border-radius:4px;font-size:12px}
-  #app-tabs{display:flex;align-items:stretch;gap:4px;padding:3px 12px;background:#1c292e;border-bottom:1px solid #35434a}
-  #app-tabs button{border-radius:4px 4px 0 0;padding:6px 14px;font-size:12px}
-  #app-tabs button[aria-selected="true"]{background:#31524b;border-color:#79d3c0;color:#fff}
-  #lift-page{display:none;position:fixed;z-index:8;top:168px;right:0;bottom:32px;left:0;overflow:auto;padding:24px;background:#172126}
-  body.lift-active #lift-page{display:block}
-  body.lift-active main,body.lift-active #parameter-dock,body.lift-active #status-bar{visibility:hidden}
+  #command-toolbar .history-arrow{display:inline-grid;place-items:center;flex:none;width:1em;height:1em;padding:0;font-size:24px;line-height:1}
+  #window-menu button[data-view][aria-pressed="true"]{background:#31524b;color:#fff}
+  #xray-toolbar-group{position:relative;display:flex;align-items:center;gap:4px;flex:0 0 auto}#xray-toolbar-group>button{padding:7px 10px;border-radius:4px;font-size:12px}#xray-controls[hidden]{display:none!important}#xray-controls .xray-options label input{width:auto;margin:0}@media(max-width:620px){#xray-controls{grid-template-columns:1fr!important;gap:5px!important}#xray-controls .xray-options{grid-template-columns:repeat(2,max-content)!important;justify-content:start!important}}
+  #app-tabs{position:relative;z-index:7;display:flex;align-items:stretch;gap:4px;padding:3px 12px;background:#1c292e;border-bottom:1px solid #35434a}
+  .calculator-menu>summary{cursor:pointer;border:1px solid #40526c;border-radius:4px;padding:5px 12px;background:#1b3249;color:#eef;font-size:12px;font-weight:600;white-space:nowrap}
+  .calculator-menu[open]>summary{background:#31524b;border-color:#79d3c0}
+  .calculator-popup{position:absolute;top:100%;left:12px;width:min(760px,calc(100vw - 24px));max-height:calc(100dvh - 190px);overflow:auto;border:1px solid #53646a;border-radius:6px;background:#172126;box-shadow:0 8px 20px #0008}
   .lift-card{max-width:980px;margin:0 auto;border:1px solid #435950;border-radius:12px;background:#202c32;padding:24px;color:#e8edf0}
   .lift-card [hidden]{display:none!important}
   .hafele-candidate{border-top:1px solid #42534b;padding:8px 0}.hafele-candidate h3{color:#9ce2c4;margin:4px 0}.lift-card h2{color:#a8d7c8;margin:10px 0}
@@ -688,13 +720,24 @@ windowStyle.textContent = `
   main>aside.right{border-left:1px solid #35434a}
   .stage{min-width:0;min-height:0;background:radial-gradient(circle at 50% 42%,#344b4c,#121b20 72%)}
   #viewport{inset:0}
-  #parameter-dock{height:206px;min-height:0;overflow:auto;padding:8px 14px 12px;background:#202b30;border-top:1px solid #52605f}
-  #parameter-dock h2{margin:2px 0 7px;color:#a8c8bc}
-  #parameter-fields{display:grid;grid-template-columns:repeat(5,minmax(130px,1fr));gap:0 12px;align-items:start}
-  #parameter-dock label{margin:5px 0;font-size:11px}
-  #parameter-dock input,#parameter-dock select{margin-top:4px;padding:7px;border-radius:4px;background:#121d21;border-color:#52605f}
-  #parameter-dock .btns{grid-column:1/-1;margin:7px 0 0}
-  #parameter-dock button{border-radius:4px}
+  .resize-corner{position:absolute;z-index:2;transform:translate(-50%,-50%);width:12px;height:12px;padding:0;border:1px solid #e8fbff;border-radius:50%;background:#167f9d;cursor:nwse-resize;touch-action:none}
+  .resize-corner:hover,.resize-corner:focus-visible{background:#e8fbff;outline:2px solid #167f9d;z-index:3}
+  .resize-corner[hidden]{display:none}
+  #product-parameters{margin-left:auto}
+  .window-menu.form-menu{position:static;flex:none}
+  .form-menu>summary{white-space:nowrap;font-weight:600}
+  .form-menu>.menu-items{top:100%;right:12px;left:auto;width:min(760px,calc(100vw - 24px));min-width:0;max-height:calc(100dvh - 106px);overflow:auto;padding:12px}
+  #parameter-heading{display:flex;flex-wrap:wrap;align-items:flex-start;gap:0 16px}
+  #parameter-heading label{width:min(100%,max(110px,10vw))}
+  #parameter-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 12px;align-items:start}
+  .form-menu label{margin:5px 0;font-size:11px}
+  #parameter-heading input,#parameter-fields :is(input,select),.construction-options-grid :is(input,select){margin-top:4px;padding:7px;border-radius:4px;background:#121d21;border-color:#52605f}
+  #parameter-fields :is(input,select),.construction-options-grid :is(input,select){width:50%}
+  #parameter-fields>div>label :is(input,select){width:min(100%,max(64px,30%))}
+  #hinge-mounting-label[hidden]{display:none}
+  #construction-catalog-status{display:block;color:#a8c8bc}
+  .construction-options-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 12px}.form-menu .note{margin:5px 0}
+  #parameter-fields .btns{grid-column:1/-1;margin:7px 0 0}
   #status-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;overflow:hidden;padding:0 12px;background:#172126;border-top:1px solid #35434a;font-size:11px}
   #status-bar #status-errors,#status-bar #status-geometry{min-width:0;overflow:hidden}
   #status-bar #errors,#status-bar #assembly-message{margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -710,17 +753,15 @@ windowStyle.textContent = `
   body.right-hidden main>.stage{grid-column:2}
   body.left-hidden.right-hidden main{grid-template-columns:minmax(0,1fr)}
   body.left-hidden.right-hidden main>.stage{grid-column:1}
-  body.parameters-hidden{grid-template-rows:54px 36px 42px minmax(300px,1fr) 0 32px}
   main>.is-hidden{display:none!important}
-  @media(max-width:1080px){main{grid-template-columns:220px minmax(260px,1fr) 290px}#parameter-fields{grid-template-columns:repeat(4,minmax(120px,1fr))}}
+  @media(max-width:1080px){main{grid-template-columns:220px minmax(260px,1fr) 290px}}
   @media(max-width:820px){
-    body{min-height:max(100vh,578px);height:max(100vh,578px);grid-template-rows:50px 36px 40px 36px minmax(230px,1fr) 190px 32px}
-    body.parameters-hidden{grid-template-rows:50px 36px 40px 36px minmax(230px,1fr) 0 32px}
+    body{min-height:max(100vh,424px);height:max(100vh,424px);grid-template-rows:50px 36px 40px 36px minmax(230px,1fr) 32px}
     body>header{height:50px}
     #window-menu,#command-toolbar{padding-left:7px;padding-right:7px}
     #app-tabs{padding-left:7px}
-    #lift-page{top:162px;padding:12px}
     #window-menu{overflow-x:auto}
+    .form-menu>.menu-items{position:fixed;top:86px;right:7px}
     #command-toolbar button{padding:6px 8px}
     #document-title{max-width:30%}
     main,body.left-hidden main,body.right-hidden main,body.left-hidden.right-hidden main{position:relative;height:100%;grid-template-columns:minmax(0,1fr)}
@@ -728,10 +769,8 @@ windowStyle.textContent = `
     body.show-left main>.workspace-sidebar{display:block!important;left:0}
     body.show-right main>.right{display:block!important;right:0}
     main>.stage,body.left-hidden main>.stage,body.right-hidden main>.stage,body.left-hidden.right-hidden main>.stage{grid-column:1}
-    #parameter-dock{height:190px}
-    #parameter-fields{grid-template-columns:repeat(3,minmax(105px,1fr))}
   }
-  @media(max-width:520px){#parameter-fields{grid-template-columns:repeat(2,minmax(105px,1fr))}#document-title{display:none}#command-toolbar button{font-size:11px}#status-bar{font-size:10px}.lift-card{padding:16px}.lift-grid{grid-template-columns:1fr}.lift-result dl{grid-template-columns:1fr;gap:3px}.lift-result dd{margin-bottom:8px}}
+  @media(max-width:520px){.construction-options-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#document-title{display:none}#command-toolbar button{font-size:11px}#status-bar{font-size:10px}.lift-card{padding:16px}.lift-grid{grid-template-columns:1fr}.lift-result dl{grid-template-columns:1fr;gap:3px}.lift-result dd{margin-bottom:8px}}
 `;
 windowStyle.textContent += `
   #workspace-navigation{grid-column:1/-1;grid-row:1;min-width:0;padding:7px 12px;background:#1c292e;border-bottom:1px solid #52605f;z-index:6}
@@ -739,13 +778,21 @@ windowStyle.textContent += `
   #workspace-navigation button{font-size:12px;padding:7px 10px;border-radius:5px;white-space:normal}
   #workspace-navigation [aria-selected="true"]{background:#31524b;border-color:#79d3c0;color:#fff}
   .workspace-quick-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-  #workspace-navigation #assembly-delete{border-color:#d58980;color:#ffcec7}
+  .workspace-quick-actions:empty{display:none}
+  #window-menu #assembly-delete{color:#ffcec7}
   #design-panel{grid-template-rows:auto minmax(0,1fr)}
   #design-panel>aside,#design-panel>.stage{grid-row:2}
   .workspace-section[hidden],#assembly-panel[hidden]{display:none!important}
   .workspace-section>details{margin:0!important}
+  #manufacturing-panel textarea{width:100%;padding:7px;background:#121d21;color:inherit;border:1px solid #52605f}
+  #manufacturing-panel pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto}
   .workspace-section>.input-source-panel{margin:0}
   .workspace-sidebar{overflow-x:hidden}
+  .workspace-sidebar.wizard-open>:not(#change-wizard){display:none!important}
+  #change-wizard ul{padding-left:16px;margin:4px 0}
+  #change-wizard fieldset{border:1px solid #344a63;border-radius:6px;margin:6px 0}
+  #change-wizard fieldset input,#change-wizard fieldset label{display:inline-block;width:auto;margin:2px 4px 2px 0}
+  #change-wizard fieldset label{display:block}
   .workspace-section #assembly-tree{max-height:none}
   .workspace-section #assembly-editor{border-top:0;margin-top:0;padding-top:0}
   @media(max-width:820px){#design-panel>aside{grid-row:2}#workspace-navigation{padding:5px 7px}#workspace-navigation button{padding:5px 7px;font-size:11px}}
@@ -764,36 +811,66 @@ menuBar.innerHTML = `
   <details class="window-menu"><summary>Файл</summary><div class="menu-items">
     <button type="button" data-action="load">Открыть проект JSON</button>
     <button type="button" data-action="save">Сохранить проект JSON</button>
+    <button type="button" id="file-menu-export-v4" data-workspace-section="export-v4" aria-controls="workspace-section-export-v4">Выгрузить копию v4…</button>
     <button type="button" data-action="csv">Экспорт деталей CSV</button>
     <button type="button" data-action="facade-svg">Экспорт эскиза фасадов SVG</button>
   </div></details>
-  <details class="window-menu"><summary>Правка</summary><div class="menu-items">
-    <button type="button" data-action="undo">Отменить (Ctrl+Z)</button>
-    <button type="button" data-action="redo">Повторить (Ctrl+Y)</button>
+  <details class="window-menu"><summary>Правка</summary><div class="menu-items" id="edit-menu-items">
+    <button type="button" data-action="undo" title="Отменить (Ctrl+Z)">Отменить (Ctrl+Z)</button>
+    <button type="button" data-action="redo" title="Повторить (Ctrl+Y)">Повторить (Ctrl+Y)</button>
   </div></details>
-  <details class="window-menu"><summary>Вид</summary><div class="menu-items">
-    <button type="button" data-view="3d">3D (перспектива)</button>
-    <button type="button" data-view="front">Спереди</button>
-    <button type="button" data-view="top">Сверху</button>
-    <button type="button" data-view="left">Слева</button>
+  <details class="window-menu"><summary id="view-menu-summary">Вид</summary><div class="menu-items">
+    <button type="button" data-view="3d" aria-pressed="true">3D (перспектива)</button>
+    <button type="button" data-view="front" aria-pressed="false">Спереди</button>
+    <button type="button" data-view="top" aria-pressed="false">Сверху</button>
+    <button type="button" data-view="left" aria-pressed="false">Слева</button>
   </div></details>
-  <details class="window-menu"><summary>Изделие</summary><div class="menu-items">
+  <details class="window-menu"><summary>Изделие</summary><div class="menu-items" id="product-menu-items">
     <button type="button" data-action="update">Обновить модель</button>
     <button type="button" data-action="reset">Восстановить типовой образец</button>
   </div></details>
   <details class="window-menu"><summary>Инструменты</summary><div class="menu-items">
     <button type="button" data-panel="left">Показать или скрыть дерево проекта</button>
     <button type="button" data-panel="right">Показать или скрыть спецификацию</button>
-    <button type="button" data-panel="parameters">Показать или скрыть параметры</button>
+    <button type="button" data-panel="parameters">Открыть настройки фурнитуры</button>
+  </div></details>
+  <details class="window-menu"><summary id="export-menu-summary">Экспорт</summary><div class="menu-items">
+    <button type="button" id="export-menu-viyar" data-workspace-section="export" aria-controls="workspace-section-export">ВИЯР</button>
+    <button type="button" data-workspace-section="manufacturing" aria-controls="workspace-section-manufacturing">KRONAS</button>
+    <button type="button" disabled title="Экспорт МТ пока не подключён">МТ</button>
+  </div></details>
+  <details class="window-menu"><summary>Библиотека</summary><div class="menu-items" id="library-menu-items">
+    <button type="button" id="library-menu-templates" data-workspace-section="library" aria-controls="workspace-section-library">Моя библиотека и шаблоны</button>
+    <button type="button" id="library-menu-voice" data-workspace-section="voice" aria-controls="workspace-section-voice">Голосовой ввод</button>
+    <button type="button" id="library-menu-assembly" data-workspace-section="assembly" aria-controls="workspace-section-assembly">Порядок сборки</button>
+    <button type="button" id="library-menu-properties" data-workspace-section="properties" aria-controls="workspace-section-properties">Свойства и эскиз</button>
+    <button type="button" id="library-menu-precision" data-workspace-section="precision" aria-controls="workspace-section-precision">Точность CAD · 3860</button>
+    <button type="button" id="library-menu-universal" data-workspace-section="universal" aria-controls="workspace-section-universal">Универсальный JSON v1.0</button>
+    <button type="button" id="library-menu-hardware-bom" data-workspace-section="hardware-bom" aria-controls="workspace-section-hardware-bom">Hardware BOM</button>
+    <button type="button" id="library-menu-unified-bom" data-workspace-section="unified-bom" aria-controls="workspace-section-unified-bom">Единая спецификация BOM</button>
   </div></details>
   <details class="window-menu"><summary>Окно</summary><div class="menu-items">
     <button type="button" data-panel="left">Дерево проекта</button>
     <button type="button" data-panel="right">Производственная спецификация</button>
-    <button type="button" data-panel="parameters">Панель параметров</button>
+    <button type="button" data-panel="parameters">Панель фурнитуры</button>
   </div></details>
   <details class="window-menu"><summary>Справка</summary><div class="menu-items"><button type="button" data-info>FURNIX CAD/CAM · прототип редактора корпусных изделий</button></div></details>
+  <details class="window-menu form-menu" id="product-parameters">
+    <summary aria-controls="product-parameter-form">Параметры изделия ▾</summary>
+    <div class="menu-items" id="product-parameter-form"><div id="parameter-heading"></div><div id="parameter-fields"></div></div>
+  </details>
+  <details class="window-menu form-menu" id="construction-menu">
+    <summary aria-controls="construction-options">Фурнитура ▾</summary>
+    <div class="menu-items" id="construction-options"></div>
+  </details>
+  <details class="window-menu form-menu" id="back-panel-menu">
+    <summary aria-controls="back-panel-options">Задняя стенка ▾</summary>
+    <div class="menu-items" id="back-panel-options"></div>
+  </details>
 `;
 header.insertAdjacentElement("afterend", menuBar);
+byId("edit-menu-items").append(byId("assembly-duplicate"), byId("assembly-delete"));
+byId("product-menu-items").prepend(byId("assembly-add"));
 
 const toolbar = document.createElement("div");
 toolbar.id = "command-toolbar";
@@ -802,45 +879,48 @@ toolbar.setAttribute("aria-label", "Основные команды");
 toolbar.innerHTML = `
   <button type="button" data-action="load">Открыть</button>
   <button type="button" data-action="save">Сохранить</button>
-  <button type="button" id="undo" disabled title="Отменить (Ctrl+Z)">↶ Отменить</button>
-  <button type="button" id="redo" disabled title="Повторить (Ctrl+Y)">↷ Повторить</button>
+  <button type="button" id="undo" class="history-arrow" disabled aria-label="Отменить" title="Отменить (Ctrl+Z)">↶</button>
+  <button type="button" id="redo" class="history-arrow" disabled aria-label="Повторить" title="Повторить (Ctrl+Y)">↷</button>
   <button type="button" data-action="update" class="primary">Обновить модель</button>
   <button type="button" data-action="csv">Детали CSV</button>
-  <button type="button" data-view="3d" class="primary" aria-pressed="true" title="Свободный 3D-вид">3D</button>
-  <button type="button" data-view="front" aria-pressed="false" title="Вид спереди (со стороны +Z)">Спереди</button>
-  <button type="button" data-view="top" aria-pressed="false" title="Вид сверху">Сверху</button>
-  <button type="button" data-view="left" aria-pressed="false" title="Вид слева">Слева</button>
   <span id="document-title"></span>
 `;
 menuBar.insertAdjacentElement("afterend", toolbar);
+const xrayToolbarButton = document.createElement("button");
+xrayToolbarButton.type = "button";
+xrayToolbarButton.id = "xray-toolbar-toggle";
+xrayToolbarButton.textContent = "X-Ray: выкл";
+xrayToolbarButton.setAttribute("aria-pressed", "false");
+xrayToolbarButton.title = "Переключить X-Ray и открыть настройки прозрачности";
+xrayToolbarButton.setAttribute("aria-controls", "xray-controls");
+xrayToolbarButton.setAttribute("aria-expanded", "false");
+const xrayToolbarGroup = document.createElement("div");
+xrayToolbarGroup.id = "xray-toolbar-group";
+xrayToolbarGroup.append(xrayToolbarButton);
+toolbar.append(xrayToolbarGroup);
 
 const appTabs = document.createElement("nav");
 appTabs.id = "app-tabs";
-appTabs.setAttribute("role", "tablist");
 appTabs.setAttribute("aria-label", "Разделы FURNIX");
-appTabs.innerHTML = '<button type="button" role="tab" id="tab-design" aria-selected="true" aria-controls="design-panel" tabindex="0">Проектирование</button><button type="button" role="tab" id="tab-lifts" aria-selected="false" aria-controls="lift-page" tabindex="-1">Подъёмники</button>';
-appTabs.insertAdjacentHTML('beforeend', '<button type="button" role="tab" id="tab-drawers" aria-selected="false" aria-controls="drawer-page" tabindex="-1">Ящики</button>');
+appTabs.innerHTML = `
+  <details class="calculator-menu" name="furnix-calculators">
+    <summary id="tab-lifts" aria-controls="lift-page">Фасады</summary>
+    <section class="calculator-popup" id="lift-page" aria-labelledby="tab-lifts"></section>
+  </details>
+  <details class="calculator-menu" name="furnix-calculators">
+    <summary id="tab-drawers" aria-controls="drawer-page">Ящики</summary>
+    <section class="calculator-popup" id="drawer-page" aria-labelledby="tab-drawers"></section>
+  </details>`;
 toolbar.insertAdjacentElement("afterend", appTabs);
 const techLibraryLink = document.createElement('a');
 techLibraryLink.href = './tech.html';
 techLibraryLink.target = '_blank';
 techLibraryLink.rel = 'noopener';
 techLibraryLink.textContent = 'Техническая библиотека ↗';
-techLibraryLink.style.cssText = 'align-self:center;padding:8px;color:#a8d7c8';
-appTabs.append(techLibraryLink);
-const drawerPage = document.createElement('section');
-drawerPage.id = 'drawer-page';
-drawerPage.setAttribute('role','tabpanel');
-drawerPage.setAttribute('aria-labelledby','tab-drawers');
-drawerPage.hidden = true;
-document.body.append(drawerPage);
-mountDrawerCalculator(drawerPage);
-const liftPage = document.createElement("section");
-liftPage.id = "lift-page";
-liftPage.setAttribute("role", "tabpanel");
-liftPage.setAttribute("aria-labelledby", "tab-lifts");
-main.setAttribute("aria-labelledby", "tab-design");
-document.body.append(liftPage);
+byId("library-menu-items").append(techLibraryLink);
+mountDrawerSystems(byId("drawer-page"));
+const liftPage = byId("lift-page");
+main.setAttribute("aria-label", "Проектирование");
 const liftControls = mountLiftCalculator(liftPage, {
   getCalculations: () => projectResources.liftCalculations,
   getSpecificationItems: () => projectResources.liftSpecificationItems,
@@ -853,46 +933,186 @@ const liftControls = mountLiftCalculator(liftPage, {
   removeCalculation: removeLiftCalculation,
   removeSpecificationItem: removeLiftSpecificationItem,
 });
-const setAppTab = (name) => {
-  for (const key of ['design','lifts','drawers']) {
-    byId('tab-'+key).setAttribute('aria-selected',String(name === key));
-    byId('tab-'+key).tabIndex = name === key ? 0 : -1;
-  }
-  document.body.classList.toggle('lift-active',name === 'lifts');
-  document.body.classList.toggle('drawer-active',name === 'drawers');
-  liftPage.hidden = name !== 'lifts';
-  drawerPage.hidden = name !== 'drawers';
-};
-for (const key of ['design','lifts','drawers']) byId('tab-'+key).addEventListener('click',()=>setAppTab(key));
-appTabs.addEventListener('keydown',event=>{
- const tabs = [...appTabs.querySelectorAll('[role="tab"]')];
- if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
- event.preventDefault();
- const i=tabs.indexOf(event.target);
- if(i < 0) return;
- const next=tabs[event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length-1 : (i+(event.key === 'ArrowRight' ? 1 : -1)+tabs.length)%tabs.length];
- next.focus(); next.click();
+function closeCalculatorPanels() {
+  appTabs.querySelectorAll(".calculator-menu[open]").forEach(menu => { menu.open = false; });
+}
+document.addEventListener("pointerdown", event => {
+  if (!appTabs.contains(event.target)) closeCalculatorPanels();
 });
-setAppTab('design');
+appTabs.addEventListener("keydown", event => {
+  const menu = event.target.closest(".calculator-menu[open]");
+  if (event.key !== "Escape" || !menu) return;
+  event.preventDefault();
+  menu.open = false;
+  menu.querySelector("summary").focus();
+});
 
-const parameterDock = document.createElement("section");
-parameterDock.id = "parameter-dock";
-parameterDock.setAttribute("aria-label", "Параметры изделия");
-parameterDock.innerHTML = '<h2>Параметры изделия</h2><div id="parameter-fields"></div>';
-main.insertAdjacentElement("afterend", parameterDock);
-const parameterFields = parameterDock.querySelector("#parameter-fields");
-parameterFields.append(sidebar.querySelector(":scope > h2"));
-for (const id of ["name", "width", "height", "depth", "thickness", "shelves", "divider", "back", "color", "doors", "drawers", "edgeThickness", "sheet", "kerf"]) {
-  parameterFields.append(byId(id).closest("label"));
+sidebar.querySelector(":scope > h2").remove();
+byId("parameter-heading").append(byId("name").closest("label"));
+const parameterFields = byId("parameter-fields");
+const parameterColumns = [
+  ["height", "depth", "width"],
+  ["shelves", "divider", "doors", "drawers"],
+  ["thickness", "back", "color", "edgeThickness", "sheet", "kerf"],
+];
+for (const ids of parameterColumns) {
+  const column = document.createElement("div");
+  column.append(...ids.map(id => byId(id).closest("label")));
+  parameterFields.append(column);
 }
 parameterFields.append(byId("update").closest(".btns"));
-parameterDock.querySelector("h2").remove();
+byId("back-panel-options").innerHTML = `
+    <p class="note">Текущая геометрия задней стенки остаётся ХДФ 3 мм.</p>
+    <div class="construction-options-grid">
+      <label>Материал задней стенки<input value="ХДФ (фиксировано в расчёте)" disabled></label>
+      <label>Толщина задней стенки, мм<input value="3 (фиксировано в расчёте)" disabled></label>
+      <label>Крепление задней стенки<select id="back-fixing"><option value="">Не задано</option><option value="groove">Паз</option><option value="screws">Саморезы</option><option value="staples">Скобы</option></select></label>
+      <label>Шаг крепежа, мм<input id="back-fixing-pitch" type="number" min="20" max="500" step="1" placeholder="не задан"></label>
+    </div>`;
+byId("construction-options").innerHTML = `
+    <p class="note">3D-предпросмотр фурнитуры. Сверяйте монтаж с инструкцией производителя.</p>
+    <p class="note" id="hardware-preview-reference" hidden></p>
+    <div class="construction-options-grid">
+      <label>Вид фурнитуры<select id="construction-hardware-kind">${Object.entries(hardwareKinds).map(([id, [label]]) => `<option value="${id}">${label}</option>`).join("")}</select></label>
+      <label>Каталог<select id="construction-hardware-catalog">${Object.entries(hardwareCatalogSources).map(([id, {label}]) => `<option value="${id}">${label}</option>`).join("")}</select></label>
+      <label>Производитель<select id="hinge-maker"><option value="">Все производители</option><option>Blum</option><option>Hettich</option><option>Häfele</option><option>GIFF</option><option>GTV</option><option>Другой</option></select></label>
+      <label>Модель / артикул<select id="hinge-model"></select><span id="construction-catalog-status" role="status"></span></label>
+      <label id="hinge-mounting-label">Тип наложения<select id="hinge-mounting"><option value="">Не задан</option><option value="overlay">Накладная</option><option value="half-overlay">Полунакладная</option><option value="inset">Вкладная</option></select></label>
+      <label>Количество<input id="hinge-quantity" type="number" min="0" max="100" step="1" placeholder="не задано"></label>
+    </div>
+    <div id="blum-installation-controls" hidden>
+      <p class="note">Назначение по эталону Blum устанавливает зазор между фасадом и передней плоскостью корпуса 1,5 мм.</p>
+      <button type="button" id="blum-installation-apply">Подтвердить ЛДСП и назначить по 3 петли с планками 173H7100</button>
+      <button type="button" id="blum-installation-clear">Снять назначение присадки</button>
+      <p class="note" id="blum-installation-status" role="status"></p>
+    </div>`;
+const constructionOptionsFields = ["back-fixing", "back-fixing-pitch", "hinge-maker", "hinge-model", "hinge-mounting", "hinge-quantity"];
+const constructionCatalogs = new Map();
+let constructionCatalogProduct;
 
+function constructionHardwareChoice(options, kind) {
+  return (kind === "hinges" ? options.hinges : options.hardware?.[kind]) || {};
+}
+
+function syncConstructionOptionsUi() {
+  const p = selectedProduct();
+  const options = p?.parameters?.constructionOptions || {};
+  const back = options.backPanel || {};
+  const kind = byId("construction-hardware-kind").value;
+  const choice = constructionHardwareChoice(options, kind);
+  const showInstallation = kind === "hinges" && (choice.article === blum110.article || choice.installation);
+  byId("blum-installation-controls").hidden = !showInstallation;
+  if (showInstallation) {
+    const installation = getHingeInstallation(p);
+    byId("blum-installation-clear").hidden = !choice.installation;
+    byId("blum-installation-status").textContent = installation.reason ||
+      `Присадка Blum подтверждена · ${installation.instances.length} комплектов · ${installation.operations.length} отверстий.`;
+  }
+  const catalogSelect = byId("construction-hardware-catalog");
+  if (constructionCatalogProduct !== p?.id) {
+    constructionCatalogProduct = p?.id;
+    if (Object.hasOwn(hardwareCatalogSources, choice.supplier || "")) catalogSelect.value = choice.supplier;
+  }
+  const source = catalogSelect.value;
+  const catalogue = constructionCatalogs.get(source);
+  const reference = byId("hardware-preview-reference");
+  reference.replaceChildren();
+  reference.hidden = true;
+  const detail = kind === "hinges" && choice.article === blum110.article
+    ? { text: "Детализированный накладной вариант: петля 71B3550 и планка 173H7100. Геометрия уточняется по наложению фасада. ", url: blum110.drawing }
+    : kind === "lifts" && isFreeSpaceD(choice)
+      ? { text: "Free Space D: 1 комплект на один фасад, левый и правый механизмы. ", url: freeSpaceD.drawing } : null;
+  if (detail) {
+    const link = document.createElement("a");
+    link.href = detail.url;
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.textContent = "Схема производителя ↗";
+    reference.append(detail.text, link);
+    reference.hidden = false;
+  }
+  byId("back-fixing").value = back.fixing || "";
+  byId("back-fixing-pitch").value = back.pitch ?? "";
+  const maker = byId("hinge-maker");
+  maker.disabled = source === "BLUM";
+  maker.value = maker.disabled ? "Blum" :
+    (!choice.supplier || choice.supplier === source) && [...maker.options].some(option => option.value === choice.manufacturer) ? choice.manufacturer : "";
+  byId("hinge-mounting-label").hidden = kind !== "hinges";
+  byId("hinge-mounting").value = choice.mounting || "";
+  byId("hinge-quantity").value = choice.quantity ?? "";
+  const items = hardwareCatalogItems(catalogue?.items || [], kind, maker.value);
+  const saved = !choice.supplier || choice.supplier === source ? hardwareItemKey(choice) || choice.model || "" : "";
+  const entries = items.map(item => [hardwareItemKey(item), `${hardwareItemKey(item)} — ${item.name}${item.configurationId ? " (конфигурация)" : ""}`]);
+  if (saved && !entries.some(([article]) => article === saved)) entries.unshift([saved, `${saved} — сохранено в проекте`]);
+  const select = byId("hinge-model");
+  addSelectOptions(select, [["", source === "BLUM" ? "Выберите модель или артикул" : "Выберите артикул"], ...entries], saved);
+  select.disabled = !entries.length;
+  byId("construction-catalog-status").textContent = catalogue?.error || (!catalogue ? "Загрузка каталога…" :
+    [items.length ? `Позиций: ${items.length}` : "Для этого вида и производителя позиции отсутствуют.", hardwareCatalogSources[source]?.note].filter(Boolean).join(" "));
+}
+byId("construction-hardware-kind").addEventListener("change", syncConstructionOptionsUi);
+byId("construction-hardware-catalog").addEventListener("change", syncConstructionOptionsUi);
+byId("blum-installation-apply").onclick = () => {
+  const product = selectedProduct();
+  if (product?.type !== "cabinet") return;
+  try {
+    const parameters = referenceHingeParameters(product);
+    applyPanelParameters(product, parameters);
+  } catch (error) {
+    byId("blum-installation-status").textContent = error.message;
+  }
+};
+byId("blum-installation-clear").onclick = () => {
+  const product = selectedProduct();
+  const options = product?.parameters.constructionOptions;
+  if (!options?.hinges?.installation) return;
+  const { installation, ...hinges } = options.hinges;
+  applyPanelParameters(product, { ...product.parameters, constructionOptions: { ...options, hinges } });
+};
+for (const id of constructionOptionsFields) byId(id).addEventListener("change", () => {
+  const p = selectedProduct();
+  if (!p || p.type !== "cabinet") return;
+  const old = p.parameters.constructionOptions || {};
+  const numberOrNull = value => value === "" ? null : Number(value);
+  p.parameters.constructionOptions = {
+    ...old,
+    backPanel: { ...(old.backPanel || {}), material: "hdf", thickness: 3,
+      fixing: byId("back-fixing").value, pitch: numberOrNull(byId("back-fixing-pitch").value) },
+  };
+  if (!id.startsWith("back-")) {
+    const kind = byId("construction-hardware-kind").value;
+    const previous = constructionHardwareChoice(old, kind);
+    const manufacturer = byId("hinge-maker").value;
+    const key = byId("hinge-model").value;
+    const source = byId("construction-hardware-catalog").value;
+    const item = hardwareCatalogItems(constructionCatalogs.get(source)?.items || [], kind, manufacturer).find(row => hardwareItemKey(row) === key);
+    const choice = { ...previous, quantity: numberOrNull(byId("hinge-quantity").value) };
+    if (id === "hinge-model" && (item || !key)) {
+      choice.article = item?.article || "";
+      choice.configurationId = item?.configurationId || "";
+      choice.model = item?.name || "";
+      choice.supplier = item ? source : "";
+      choice.manufacturer = item?.manufacturer || manufacturer;
+    }
+    if (id === "hinge-maker") {
+      choice.manufacturer = manufacturer;
+      choice.supplier = source;
+      if (!item) Object.assign(choice, { article: "", configurationId: "", model: "" });
+    }
+    if (kind === "hinges") {
+      choice.mounting = byId("hinge-mounting").value;
+      p.parameters.constructionOptions.hinges = choice;
+    } else {
+      p.parameters.constructionOptions.hardware = { ...old.hardware, [kind]: choice };
+    }
+  }
+  renderModel();
+});
 const statusBar = document.createElement("div");
 statusBar.id = "status-bar";
 statusBar.setAttribute("aria-label", "Строка сообщений");
 statusBar.innerHTML = '<span>Состояние модели</span><div id="status-errors"></div><div id="status-geometry"></div>';
-parameterDock.insertAdjacentElement("afterend", statusBar);
+main.insertAdjacentElement("afterend", statusBar);
 statusBar.querySelector("#status-errors").append(byId("errors"));
 statusBar.querySelector("#status-geometry").append(byId("assembly-message"));
 byId("errors").setAttribute("role", "status");
@@ -909,8 +1129,10 @@ menuBar.addEventListener("click", (event) => {
   if (panelTarget) {
     const target = panelTarget.dataset.panel;
     if (target === "parameters") {
-      parameterDock.classList.toggle("is-hidden");
-      document.body.classList.toggle("parameters-hidden", parameterDock.classList.contains("is-hidden"));
+      const menu = byId("construction-menu");
+      setMenuOpen(menu, true);
+      menuSummary(menu).focus();
+      return;
     }
     else {
       const panelElement = target === "left" ? sidebar : document.querySelector("main > aside.right");
@@ -929,8 +1151,8 @@ menuBar.addEventListener("click", (event) => {
       }
     }
   }
-  // Any command closes the menus; the command itself is handled above or by its own listener.
-  if (event.target.closest(".menu-items button")) closeMenus();
+  // Keep the installation form open so its outcome stays visible.
+  if (event.target.closest(".menu-items :is(button,a)") && !event.target.closest("#blum-installation-controls")) closeMenus();
 });
 
 // Menus are <details>, which the browser opens independently of each other. The bar takes over:
@@ -958,7 +1180,7 @@ function topMenus() {
 }
 for (const menu of menuBar.querySelectorAll("details.window-menu")) {
   const summary = menuSummary(menu);
-  summary.setAttribute("aria-haspopup", "menu");
+  if (!menu.classList.contains("form-menu")) summary.setAttribute("aria-haspopup", "menu");
   summary.setAttribute("aria-expanded", "false");
   summary.addEventListener("click", (event) => {
     event.preventDefault();
@@ -984,7 +1206,7 @@ menuBar.addEventListener("keydown", (event) => {
     return;
   }
   if (!current || !menus.includes(current)) return;
-  const items = [...current.querySelectorAll(":scope > .menu-items button")];
+  const items = [...current.querySelectorAll(":scope > .menu-items :is(button:not(:disabled),a[href])")];
   const onSummary = event.target === menuSummary(current);
   if ((event.key === "ArrowRight" || event.key === "ArrowLeft") && onSummary) {
     event.preventDefault();
@@ -994,7 +1216,8 @@ menuBar.addEventListener("keydown", (event) => {
   } else if (event.key === "ArrowDown" && onSummary) {
     event.preventDefault();
     setMenuOpen(current, true);
-    items[0]?.focus();
+    const firstField = current.classList.contains("form-menu") ? current.querySelector(":is(input,select):not(:disabled)") : null;
+    (firstField || items[0])?.focus();
   } else if ((event.key === "ArrowDown" || event.key === "ArrowUp") && items.includes(event.target)) {
     event.preventDefault();
     const index = items.indexOf(event.target);
@@ -1022,24 +1245,169 @@ syncPanelBreakpoint();
 
 // Each tool occupies its own panel; the horizontal navigation remains visible above 3D.
 const projectFiles = document.createElement("section");
+projectFiles.hidden = true;
 projectFiles.append(...[...sidebar.children].filter((node) => node !== panel));
+document.body.append(projectFiles);
+const universalExportPanel = createUniversalExportPanel(document, () => ({
+  id: projectResources.id,
+  materials: projectResources.materials,
+  edgeThickness: Number(byId("edgeThickness").value),
+  products: products.filter(product => product.type === "cabinet").map(product => ({
+    id: product.id, name: product.name,
+    parts: getProductParts(product).map(part => ({...part, materialCode: projectMaterialCode(product, part)})),
+  })),
+  hardware: [
+    ...products.flatMap(product => (product.hardwareComponents || []).map(item => ({
+      name: `${product.name} / ${item.model || item.type}`, article: item.article,
+      measure: item.unit, count: item.quantity,
+    }))),
+    ...(projectResources.liftSpecificationItems || []).map(item => ({
+      name: `${item.systemName} / ${item.modelName}`, article: item.article,
+      measure: item.unit, count: item.quantity,
+    })),
+  ],
+}), downloadFile);
+const manufacturingPanel = createManufacturingPanel(document, () => {
+  const hardware = [];
+  function addHardware(productId, item, name) {
+    hardware.push({
+      productId, key: JSON.stringify([productId, item.id ?? name]),
+      name, measure: item.unit, count: item.quantity,
+    });
+  }
+  const cabinets = products.map(product => {
+    const issues = [];
+    if (product.type !== "cabinet") issues.push("Тип виробу ще не підтримується.");
+    if (product.connections?.length) issues.push("Для з’єднань потрібні перевірені карти присадки.");
+    if (product.parameters?.doors) issues.push("Для фасадів потрібні підтверджені петлі та правила присадки.");
+    if (product.parameters?.constructionOptions?.backPanel?.fixing && product.parameters.back) {
+      issues.push("Для кріплення задньої стінки потрібне перевірене правило присадки.");
+    }
+    const construction = product.parameters?.constructionOptions;
+    if ([construction?.hinges, ...Object.values(construction?.hardware || {})].some(choice => choice?.article || choice?.model)) {
+      issues.push("Вибрана фурнітура потребує підтвердження монтажу та виробничого зіставлення.");
+    }
+    if (product.parameters?.construction?.id) issues.push("Для спеціального профілю потрібна перевірка повноти виробничих операцій.");
+    if (product.sliding_system || product.slidingSystem || product.parameters?.slidingSystem) issues.push("Експорт розсувних систем відкладено.");
+    for (const item of product.hardwareComponents || []) addHardware(product.id, item, item.name || item.model || item.type);
+    if (product.type === "cabinet") {
+      const drawerBom = calculateHardwareBom(product);
+      if (drawerBom.status !== "PASS") issues.push(...drawerBom.issues);
+      for (const item of drawerBom.components) addHardware(product.id, item, item.name || item.article);
+      issues.push(...drawerLayoutIssues(product));
+    }
+    return {
+      id: product.id, name: product.name, issues,
+      parts: getProductParts(product).map(part => ({
+        ...part, panelFrame: panelFrameForPart(part, product),
+        facade: part.facade ?? (part.orientation === "front" ? true : null),
+        materialCode: projectMaterialCode(product, part),
+      })),
+    };
+  });
+  for (const item of projectResources.liftSpecificationItems || []) {
+    addHardware(item.productId || null, item, `${item.systemName} / ${item.modelName}`);
+  }
+  const liveIds = new Set(products.map(product => product.id));
+  const issues = (projectResources.assemblyPlan?.operations || [])
+    .filter(operation => !operation.productId || !liveIds.has(operation.productId))
+    .map(operation => `Операція ${operation.name || operation.id}: потрібна прив’язка до виробу.`);
+  for (const error of computeDependencies().errors) {
+    if (error.code === "CYCLE" || error.code === "RULE_FAILED") {
+      issues.push(`${error.code}: ${error.nodeId}${error.reason ? ` · ${error.reason}` : ""}`);
+    }
+  }
+  for (const product of products) {
+    for (const connection of product.connections || []) {
+      const error = connectionPositions(product, connection).error;
+      if (error) issues.push(`BROKEN_JOINT: ${product.name}, ${connection.name || connection.id}: ${error}`);
+    }
+  }
+  for (const item of projectResources.diagnostics || []) {
+    const operation = projectResources.assemblyPlan?.operations.find(entry => entry.id === item.operationId);
+    if (operation?.dependsOn.includes(item.reference)) {
+      issues.push(`EXTERNAL_DEPENDENCY: операція ${operation.name || operation.id} залежить від ${item.reference} поза копією.`);
+    }
+  }
+  for (const operation of projectResources.assemblyPlan?.operations || []) {
+    const product = products.find(item => item.id === operation.productId);
+    if (product && (/^(p1:|detail-)/.test(operation.targetPartId) || product.parameters.panelIdentity) &&
+        !getProductParts(product).some(part => part.id === operation.targetPartId)) {
+      issues.push(`ORPHANED_REFERENCE: ${product.name}, операція ${operation.name || operation.id}, втрачена ціль ${operation.targetPartId}.`);
+    }
+  }
+  for (const operation of projectResources.assemblyPlan?.operations || []) {
+    cabinets.find(product => product.id === operation.productId)?.issues.push(
+      `Операція ${operation.name || operation.id}: потрібне підтверджене зіставлення.`,
+    );
+  }
+  return {
+    project: {id: projectResources.id, name: selectedProduct()?.name || "FURNIX"},
+    products: cabinets, materials: projectResources.materials, hardware, issues,
+    operations: products.filter(product => product.type === "cabinet" &&
+      product.parameters.constructionOptions?.hinges?.installation)
+      .flatMap(product => getHingeInstallation(product).operations),
+  };
+}, downloadFile, parseCsvRows);
+const precisionPanel = createPrecisionPanel(document, {
+  getSelected: selectedProduct,
+  getParts: getProductParts,
+  getMaterials: () => projectResources.materials,
+  add: (parameters, materials) => {
+    const added = addCabinets([parameters], {kind: "builtin-library", name: `${parameters.construction.id} · джерельний контрольний вузол`}, (draft) => {
+      for (const material of materials) {
+        if (!draft.resources.materials.some(item => item.code === material.code)) draft.resources.materials.push(material);
+      }
+    });
+    if (added) renderResourceControls();
+    return added?.[0] ?? null;
+  },
+  update: (product, parameters) => applyPanelParameters(product, parameters),
+  download: downloadFile,
+});
+const hardwareBomPanel = createHardwareBomPanel(document, {
+  getSelected: selectedProduct,
+  getProducts: () => products,
+  getHingeInstallation,
+  update: (product, parameters) => applyPanelParameters(product, parameters),
+  download: downloadFile,
+  onError: message => { byId("errors").textContent = message; },
+});
+const interfaceBomPanel = createInterfaceBomPanel(document, {
+  getProducts: () => products,
+  getParts: getProductParts,
+  getDrawerBom: () => projectHardwareBom(products),
+  getResources: () => projectResources,
+  download: downloadFile,
+});
+const exportV4Panel = createExportV4Panel();
 const workspaceNavigation = mountWorkspaceNavigation({
   document, main, sidebar,
   sections: [
     { id: "project", label: "Изделия и детали", nodes: [byId("assembly-tree"), byId("assembly-actions"), byId("project-self-check-report")] },
-    { id: "library", label: "Библиотека", nodes: [byId("source-panel-library")] },
     { id: "external", label: "Импорт CSV", nodes: [byId("source-panel-external")] },
-    { id: "voice", label: "Голосовой ввод", nodes: [byId("voice-input")] },
+    { id: "export-v4", labelledBy: "file-menu-export-v4", nodes: [exportV4Panel] },
+    { id: "library", labelledBy: "library-menu-templates", nodes: [byId("source-panel-library")] },
+    { id: "voice", labelledBy: "library-menu-voice", nodes: [byId("voice-input")] },
     { id: "set", label: "Мебельный комплект", nodes: [byId("furniture-set")] },
-    { id: "properties", label: "Свойства и эскиз", nodes: [byId("assembly-editor")] },
+    { id: "properties", labelledBy: "library-menu-properties", nodes: [byId("assembly-editor")] },
     { id: "resources", label: "Материалы и раскрой", nodes: [byId("resource-settings")] },
     { id: "collision", label: "Проверка движения", nodes: [byId("collision-settings")] },
-    { id: "assembly", label: "Порядок сборки", nodes: [byId("assembly-plan")] },
-    { id: "export", label: "Экспорт ВИЯР", nodes: [byId("viyar-export-panel")] },
-    { id: "files", label: "Файл проекта", nodes: [projectFiles] },
+    { id: "assembly", labelledBy: "library-menu-assembly", nodes: [byId("assembly-plan")] },
+    { id: "export", labelledBy: "export-menu-viyar", nodes: [byId("viyar-export-panel")] },
+    { id: "universal", labelledBy: "library-menu-universal", nodes: [universalExportPanel] },
+    { id: "manufacturing", label: "Производство", nodes: [manufacturingPanel] },
+    { id: "precision", labelledBy: "library-menu-precision", nodes: [precisionPanel] },
+    { id: "hardware-bom", labelledBy: "library-menu-hardware-bom", nodes: [hardwareBomPanel] },
+    { id: "unified-bom", labelledBy: "library-menu-unified-bom", nodes: [interfaceBomPanel] },
   ],
-  actions: [byId("assembly-add"), byId("assembly-duplicate"), byId("assembly-delete")],
-  onSelect: () => {
+  onSelect: (id) => {
+    if (id === "universal") universalExportPanel.refreshUniversal();
+    if (id === "export-v4") exportV4Panel.refreshExport();
+    if (id === "manufacturing") manufacturingPanel.refreshManufacturing();
+    if (id === "precision") precisionPanel.refreshPrecision();
+    if (id === "hardware-bom") hardwareBomPanel.refreshHardware();
+    if (id === "unified-bom") interfaceBomPanel.refreshInterfaceBom();
     sidebar.classList.remove("is-hidden");
     document.body.classList.remove("left-hidden");
     if (compactPanels) {
@@ -1048,6 +1416,13 @@ const workspaceNavigation = mountWorkspaceNavigation({
       rightSidebar.classList.add("is-hidden");
     }
   },
+});
+menuBar.addEventListener("click", event => {
+  const entry = event.target.closest("[data-workspace-section]");
+  if (!entry) return;
+  closeCalculatorPanels();
+  workspaceNavigation.select(entry.dataset.workspaceSection);
+  entry.closest(".window-menu")?.querySelector("summary")?.focus();
 });
 byId("source-panel-external").hidden = false;
 for (const id of ["resource-settings", "collision-settings", "assembly-plan"]) byId(id).open = true;
@@ -1073,6 +1448,74 @@ light.position.set(3, 5, 4);
 scene.add(light);
 const modelGroup = new THREE.Group();
 scene.add(modelGroup);
+xrayToolbarGroup.style.zIndex = "9";
+const xrayControls = byId("xray-controls");
+if (xrayControls) {
+  xrayToolbarGroup.append(xrayControls);
+  xrayControls.hidden = true;
+  xrayControls.querySelector("legend")?.remove();
+  xrayControls.querySelector("small")?.remove();
+  Object.assign(xrayControls.style, {
+    position: "absolute", zIndex: "30", top: "100%", right: "0",
+    width: "min(270px, calc(100vw - 24px))", maxWidth: "270px", display: "grid",
+    gridTemplateColumns: "1fr", alignItems: "center",
+    gap: "6px", padding: "7px 8px", boxShadow: "0 8px 24px #0008",
+  });
+  const xrayOptions = xrayControls.querySelector(".xray-options");
+  if (xrayOptions) Object.assign(xrayOptions.style, {
+    display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+    justifyContent: "start", gap: "5px 8px",
+  });
+  const opacityLabel = byId("xray-opacity")?.closest("label");
+  if (opacityLabel) {
+    opacityLabel.style.cssText = "display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 8px;margin:0;white-space:nowrap";
+    byId("xray-opacity").style.cssText = "grid-column:1/-1;width:100%;margin:2px 0";
+  }
+  xrayOptions?.querySelectorAll("label").forEach(label => {
+    label.style.cssText = "display:flex;align-items:center;gap:4px;margin:0;white-space:normal";
+  });
+  xrayOptions?.querySelectorAll('input[type="checkbox"]').forEach(input => {
+    input.style.cssText = "width:auto;margin:0";
+  });
+  const setXrayPanelOpen = open => {
+    xrayControls.hidden = !open;
+    xrayToolbarButton.setAttribute("aria-expanded", String(open));
+  };
+  const syncXrayControls = (enabled = xrayState.enabled) => {
+    xrayState = normalizeXrayState({
+      enabled,
+      opacity: byId("xray-opacity").value,
+      ...Object.fromEntries([...xrayControls.querySelectorAll("[data-xray]")].map((input) => [input.dataset.xray, input.checked])),
+    });
+    byId("xray-opacity-value").textContent = xrayState.opacity + "%";
+    xrayToolbarButton.setAttribute("aria-pressed", String(xrayState.enabled));
+    xrayToolbarButton.textContent = xrayState.enabled ? "X-Ray: вкл" : "X-Ray: выкл";
+    if (typeof applyXrayState === "function" && typeof xrayState !== "undefined") applyXrayState(modelGroup, xrayState);
+  };
+  xrayToolbarButton.addEventListener("click", () => {
+    syncXrayControls(!xrayState.enabled);
+    setXrayPanelOpen(true);
+  });
+  xrayToolbarGroup.addEventListener("pointerleave", event => {
+    if (event.pointerType !== "touch") setXrayPanelOpen(false);
+  });
+  xrayToolbarGroup.addEventListener("focusout", event => {
+    if (!xrayToolbarGroup.contains(event.relatedTarget)) setXrayPanelOpen(false);
+  });
+  xrayToolbarGroup.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || xrayControls.hidden) return;
+    xrayToolbarButton.focus();
+    setXrayPanelOpen(false);
+  });
+  document.addEventListener("pointerdown", event => {
+    if (!xrayToolbarGroup.contains(event.target)) setXrayPanelOpen(false);
+  });
+  xrayControls.addEventListener("input", (event) => { if (event.target.id === "xray-opacity") syncXrayControls(); });
+  xrayControls.addEventListener("change", (event) => {
+    if (!event.target.matches("[data-xray]")) return;
+    syncXrayControls();
+  });
+}
 const grid = new THREE.GridHelper(12, 48, 0x50708c, 0x294057);
 grid.position.y = -0.005;
 scene.add(grid);
@@ -1125,7 +1568,11 @@ function validCabinet(p) {
     [0, 1, 2].includes(p.doors) &&
     Number.isFinite(p.x) &&
     Number.isFinite(p.z) &&
-    (p.layout === undefined || validLayout(p.layout))
+    (p.layout === undefined || validLayout(p.layout)) &&
+    (p.panelIdentity === undefined || validPanelIdentity(p.panelIdentity)) &&
+    (p.construction === undefined || validPrecisionConstruction(p)) &&
+    (p.hardwareSystem === undefined || validHardwareSelection(p.hardwareSystem)) &&
+    (p.hardwareRuleSet === undefined || validateHardwareRules(p.hardwareRuleSet).length === 0)
   );
 }
 
@@ -1229,6 +1676,29 @@ function validSourceInfo(sourceInfo) {
   return true;
 }
 
+// Optional override properties beyond name, size and position. A malformed value rejects the file.
+function overrideFinish(value) {
+  const finish = {};
+  if (value.material !== undefined) {
+    if (typeof value.material !== "string" || !/^(ЛДСП|ХДФ|[a-z0-9_-]{1,40})$/.test(value.material)) {
+      throw new Error("В проекте есть правка детали с недопустимым материалом.");
+    }
+    finish.material = value.material;
+  }
+  if (value.edges !== undefined) {
+    if (!Array.isArray(value.edges) || value.edges.length !== 4 || !value.edges.every((on) => typeof on === "boolean")) {
+      throw new Error("В проекте есть правка детали с недопустимыми кромками.");
+    }
+    finish.edges = [...value.edges];
+  }
+  return finish;
+}
+
+function withRequiredMaterials(materials, catalog) {
+  if (materials.some((material) => material.code === "hdf")) return materials;
+  return [...materials, ...catalog.filter((material) => material.code === "hdf")];
+}
+
 function validPart(part) {
   return part &&
     typeof part === "object" &&
@@ -1243,7 +1713,7 @@ function validPart(part) {
 
 function newCabinet(parameters, x = 0, z = 0) {
   const id = `product-${++serial}`;
-  return {
+  const product = {
     id,
     type: "cabinet",
     name: parameters.name || `Изделие ${serial}`,
@@ -1257,6 +1727,21 @@ function newCabinet(parameters, x = 0, z = 0) {
     connections: [],
     hardwareComponents: [],
   };
+  // A new product never inherits another product's panel keys.
+  delete product.parameters.panelIdentity;
+  if (typeof syncHardwareBom === "function") syncHardwareBom(product);
+  return product;
+}
+
+function newDetailId() {
+  return `detail-${globalThis.crypto.randomUUID()}`;
+}
+
+// A custom panel keeps its stored id on opening. A repeated id inside one cabinet rejects the file.
+function importedDetailId(sourceId, taken) {
+  if (typeof sourceId !== "string" || !/^detail-[a-zA-Z0-9_-]{1,64}$/.test(sourceId)) return newDetailId();
+  if (taken.has(sourceId)) throw new Error("В проекте повторяются идентификаторы пользовательских деталей.");
+  return sourceId;
 }
 
 function newPanel(parent, values = {}) {
@@ -1269,7 +1754,7 @@ function newPanel(parent, values = {}) {
   const left = sections[0].left;
   const right = p.width - p.thickness;
   return {
-    id: `detail-${++serial}`,
+    id: newDetailId(),
     name: values.name || "Новая деталь",
     length: values.length ?? right - left,
     width: values.width ?? p.depth - (p.back ? 3 : 0),
@@ -1282,7 +1767,8 @@ function newPanel(parent, values = {}) {
 }
 
 function addGeneratedPart(product, list, name, length, width, thickness, x, y, z, material = "ЛДСП", orientation = "horizontal") {
-  const id = `part-${encodeURIComponent(name)}`;
+  const identity = product.parameters?.panelIdentity;
+  const id = (identity && panelIdForName(identity, name, product.parameters.layout)) || `part-${encodeURIComponent(name)}`;
   const override = product.overrides?.[id];
   const edges = name === "Задняя стенка" ||
     (name.startsWith("Шухляда") && !name.endsWith("перед")) ||
@@ -1293,7 +1779,10 @@ function addGeneratedPart(product, list, name, length, width, thickness, x, y, z
       : name.startsWith("Шухляда")
         ? [true, true, false, false]
         : [true, false, false, false];
-  const base = { id, name, length, width, thickness, x, y, z, material, orientation, edges };
+  const isDrawerPart = name.startsWith("Шухляда");
+  const base = { id, name, length, width, thickness, x, y, z, material, orientation, edges, quantity: 1 };
+  if (isDrawerPart) base.edgeBands = edges.map((on, index) =>
+    on ? { status: "UNVERIFIED", thickness: null, width: null, article: null, source: "Кромка не підтверджена" } : null);
   list.push(override ? { ...base, ...override } : base);
 }
 
@@ -1354,6 +1843,8 @@ function shelfLevels(p) {
 
 function drawerLayoutIssues(product) {
   const p = product.parameters;
+  if (p.construction?.id === "3860-1SB") return [`${product.name}: MOVENTO, отвори, пази та чистове розміщення UNVERIFIED. Короби шухляд побудовані за кресленням 1.СБ, положення по висоті схематичне.`];
+  if (p.construction?.id === "3860-2SB") return [`${product.name}: MOVENTO, отвори та чистове розміщення UNVERIFIED. Два ящики не генеруються демонстраційними формулами; сім контрольних панелей — окрема область BOM.`];
   if (p.layout) {
     return [
       ...layoutIssues(p).map((issue) => `${product.name}: ${issue}.`),
@@ -1377,6 +1868,7 @@ function drawerLayoutIssues(product) {
 }
 
 function generatedParts(product) {
+  if (/^3860-[12]SB$/.test(product.parameters?.construction?.id)) return precisionParts(product);
   const p = product.parameters;
   const { width: W, height: H, depth: D, thickness: T, divider: V, back: B } = p;
   const list = [];
@@ -1414,10 +1906,11 @@ function generatedParts(product) {
   if (B) addGeneratedPart(product, list, "Задняя стенка", W, H, 3, W / 2, H / 2, -1.5, "ХДФ", "back");
   if (p.doors) {
     const gap = 3;
+    const frontGap = p.constructionOptions?.hinges?.installation ? hingeFrontGap(p) : 2;
     const doorWidth = (W - (p.doors + 1) * gap) / p.doors;
     for (let i = 0; i < p.doors; i++) {
       addGeneratedPart(product, list, `Фасад ${i + 1}`, H - 2 * gap, doorWidth, T,
-        gap + i * (doorWidth + gap) + doorWidth / 2, H / 2, D + T / 2 + 2, "ЛДСП", "front");
+        gap + i * (doorWidth + gap) + doorWidth / 2, H / 2, D + T / 2 + frontGap, "ЛДСП", "front");
     }
   }
   const drawers = p.layout ? null : drawerLayout(p);
@@ -1425,14 +1918,19 @@ function generatedParts(product) {
     const { section, width: drawerWidth, depth: drawerDepth, height: drawerHeight } = drawers;
     const centerX = (section.left + section.right) / 2;
     drawers.centers.forEach((y, i) => {
-      addGeneratedPart(product, list, `Шухляда ${i + 1} перед`, drawerWidth, drawerHeight, T,
+      addGeneratedPart(product, list, `Шухляда ${i + 1} передня конструктивна стінка`, drawerWidth, drawerHeight, T,
         centerX, y, D - 50, "ЛДСП", "drawer");
+      addGeneratedPart(product, list, `Шухляда ${i + 1} декоративний фасад`, drawerWidth - 6, drawerHeight,
+        T, centerX, y, D + T / 2 + 2, "ЛДСП", "front");
       addGeneratedPart(product, list, `Шухляда ${i + 1} зад`, drawerWidth, drawerHeight, T,
         centerX, y, 90, "ЛДСП", "drawer");
       addGeneratedPart(product, list, `Шухляда ${i + 1} боковина левая`, drawerDepth, drawerHeight, T,
         section.left + 3 + T / 2, y, D / 2, "ЛДСП", "drawer-side");
       addGeneratedPart(product, list, `Шухляда ${i + 1} боковина правая`, drawerDepth, drawerHeight, T,
         section.right - 3 - T / 2, y, D / 2, "ЛДСП", "drawer-side");
+      const bottomWidth = [16, 19].includes(T) ? drawerWidth - 49 : drawerWidth - 42;
+      addGeneratedPart(product, list, `Шухляда ${i + 1} дно`, drawerDepth - 10, bottomWidth,
+        T === 18 ? T : 18, centerX, y - drawerHeight / 2 + T / 2 + 9, D / 2, "ЛДСП", "drawer-bottom");
     });
   }
   return list;
@@ -1443,6 +1941,7 @@ function partBox(part, product) {
 }
 
 function partLocalBox(part, product) {
+  if (/^3860-[12]SB$/.test(product.parameters?.construction?.id) && part.geometry) return {size: [...part.geometry.size], center: [...part.geometry.center], axes: identityAxes};
   const p = product.parameters;
   let size;
   let center;
@@ -1466,6 +1965,11 @@ function partLocalBox(part, product) {
     center = [part.x - p.width / 2, part.y, part.z - p.depth / 2];
   }
   return { size, center, axes: identityAxes };
+}
+
+function panelFrameForPart(part, product) {
+  const center = part.orientation ? partLocalBox(part, product).center : [part.x, part.y, part.z];
+  return rectangularPanelFrame(part, center, product.parameters?.construction?.id);
 }
 
 function panelBox(part, product) {
@@ -1553,7 +2057,7 @@ function findPartById(parts, id) {
     if (!(error instanceof URIError)) throw error;
     return undefined;
   }
-  return parts.find((part) => part.name.normalize("NFC").trim() === name);
+  return parts.find((part) => !part.id?.startsWith("p1:") && part.name.normalize("NFC").trim() === name);
 }
 
 function findJoint(product, partAId, partBId) {
@@ -1776,7 +2280,37 @@ function transformLocalOrientedBox(box, product) {
   };
 }
 
+// Half sizes of the axis-aligned box that encloses an oriented box.
+function worldHalfExtents(box) {
+  const axes = box.axes || identityAxes;
+  return [0, 1, 2].map((k) => (Math.abs(axes[0][k]) * box.size[0] +
+    Math.abs(axes[1][k]) * box.size[1] + Math.abs(axes[2][k]) * box.size[2]) / 2);
+}
+
+// True only when the exact test below cannot report an intersection. With a positive clearance the
+// separating-axis test reaches at most √3 clearances beyond a box, so twice the clearance is safe.
+function farApart(centerA, halfA, centerB, halfB, clearance) {
+  const margin = 2 * Math.max(clearance, 0) + 0.01;
+  return Math.abs(centerB[0] - centerA[0]) > halfA[0] + halfB[0] + margin ||
+    Math.abs(centerB[1] - centerA[1]) > halfA[1] + halfB[1] + margin ||
+    Math.abs(centerB[2] - centerA[2]) > halfA[2] + halfB[2] + margin;
+}
+
+function enclosingBounds(boxes) {
+  const low = [Infinity, Infinity, Infinity];
+  const high = [-Infinity, -Infinity, -Infinity];
+  for (const box of boxes) {
+    const half = worldHalfExtents(box);
+    for (let k = 0; k < 3; k++) {
+      low[k] = Math.min(low[k], box.center[k] - half[k]);
+      high[k] = Math.max(high[k], box.center[k] + half[k]);
+    }
+  }
+  return { center: low.map((value, k) => (value + high[k]) / 2), half: low.map((value, k) => (high[k] - value) / 2) };
+}
+
 function orientedBoxesIntersect(a, b, clearance = 0) {
+  if (farApart(a.center, worldHalfExtents(a), b.center, worldHalfExtents(b), clearance)) return false;
   const axesA = a.axes || identityAxes;
   const axesB = b.axes || identityAxes;
   const rotation = axesA.map((axisA) => axesB.map((axisB) =>
@@ -1986,7 +2520,7 @@ function operationTarget(operation) {
   const product = products.find((item) => item.id === operation.productId);
   if (!product || product.type !== "cabinet") return null;
   const part = findPartById(getProductParts(product), operation.targetPartId);
-  return part ? { product, part, box: boxForPart(part, product) } : null;
+  return part ? { product, part, panelFrame: panelFrameForPart(part, product), box: boxForPart(part, product) } : null;
 }
 
 function operationZone(operation, target) {
@@ -2299,7 +2833,7 @@ function proposeConstructionChanges() {
   return proposals.sort((a, b) => b.score - a.score).slice(0, 6);
 }
 
-function validateMotionAndZones() {
+function checkMotionAndZones() {
   const issues = [];
   const settings = projectResources.collisionSettings;
   const zones = projectResources.environmentZones;
@@ -2315,32 +2849,40 @@ function validateMotionAndZones() {
     .filter((part) => !movingPartKeys.has(`${product.id}:${part.id}`))
     .map((part) => ({ product, part, box: boxForPart(part, product) })));
   const motionHits = new Set();
-  highlightedEnvironmentZoneIds = new Set();
+  const fixedBounds = fixedParts.map((fixed) => ({ fixed, half: worldHalfExtents(fixed.box) }));
+  const endPoses = motions.map((item) => {
+    const endpoints = [0, 1].map((progress) =>
+      item.motion.parts.map((entry) => motionPose(item.motion, entry, progress, settings)));
+    return { item, boxes: item.motion.parts.flatMap((entry, index) => [
+      { productId: item.product.id, label: `${item.product.name} · ${entry.part.name} (закрыто)`, box: endpoints[0][index] },
+      { productId: item.product.id, label: `${item.product.name} · ${entry.part.name} (открыто)`, box: endpoints[1][index] },
+    ]) };
+  });
+  const highlighted = new Set();
 
   for (const { product, part, box } of fixedParts) {
     for (const { zone, box: zoneBox } of zoneBoxes) {
       if (!orientedBoxesIntersect(asOrientedBox(box), asOrientedBox(zoneBox), settings.clearance)) continue;
-      highlightedEnvironmentZoneIds.add(zone.id);
+      highlighted.add(zone.id);
       issues.push(`${product.name} · ${part.name}: пересечение с зоной «${zone.name}» (${zoneTypeLabels[zone.type]}); зазор ${settings.clearance} мм.`);
     }
   }
 
   for (const current of motions) {
     const samples = motionSamples(current.motion, settings);
-    const otherMovingParts = motions
-      .filter((item) => item.motion.id !== current.motion.id)
-      .flatMap((item) => {
-        const endpoints = [0, 1].map((progress) =>
-          item.motion.parts.map((entry) => motionPose(item.motion, entry, progress, settings)));
-        return item.motion.parts.flatMap((entry, index) => [
-          { productId: item.product.id, label: `${item.product.name} · ${entry.part.name} (закрыто)`, box: endpoints[0][index] },
-          { productId: item.product.id, label: `${item.product.name} · ${entry.part.name} (открыто)`, box: endpoints[1][index] },
-        ]);
-      });
-    for (const progress of samples) {
-      for (const entry of current.motion.parts) {
-        const movingBox = motionPose(current.motion, entry, progress, settings);
-        for (const fixed of fixedParts) {
+    const poses = samples.map((progress) =>
+      current.motion.parts.map((entry) => motionPose(current.motion, entry, progress, settings)));
+    // Only objects within reach of the whole movement are tested pose by pose; order is unchanged.
+    const swept = enclosingBounds(poses.flat());
+    const reachable = (box, half) => !farApart(swept.center, swept.half, box.center, half, settings.clearance);
+    const nearFixed = fixedBounds.filter(({ fixed, half }) => reachable(fixed.box, half)).map(({ fixed }) => fixed);
+    const otherMovingParts = endPoses
+      .filter(({ item }) => item.motion.id !== current.motion.id)
+      .flatMap(({ boxes }) => boxes)
+      .filter(({ box }) => reachable(box, worldHalfExtents(box)));
+    for (const sample of poses) {
+      for (const movingBox of sample) {
+        for (const fixed of nearFixed) {
           const pairClearance = fixed.product.id === current.product.id ? 0 : settings.clearance;
           if (!orientedBoxesIntersect(movingBox, asOrientedBox(fixed.box), pairClearance)) continue;
           const key = `${current.motion.id}:${fixed.product.id}:${fixed.part.id}`;
@@ -2354,7 +2896,7 @@ function validateMotionAndZones() {
           const key = `${current.motion.id}:zone:${zone.id}`;
           if (!motionHits.has(key)) {
             motionHits.add(key);
-            highlightedEnvironmentZoneIds.add(zone.id);
+            highlighted.add(zone.id);
             issues.push(`${current.motion.name}: траектория пересекает зону «${zone.name}» (${zoneTypeLabels[zone.type]}).`);
           }
         }
@@ -2390,7 +2932,7 @@ function validateMotionAndZones() {
           }
           for (const { zone, box } of zoneBoxes) {
             if (!orientedBoxesIntersect(asOrientedBox(corridor), asOrientedBox(box), settings.clearance)) continue;
-            highlightedEnvironmentZoneIds.add(zone.id);
+            highlighted.add(zone.id);
             issues.push(`${product.name} · ${connection.name || "крепёж"}: зона доступа инструмента пересекается с «${zone.name}».`);
           }
         }
@@ -2401,11 +2943,17 @@ function validateMotionAndZones() {
     }
   }
 
-  latestCollisionIssues = [...new Set(issues)];
+  return { issues: [...new Set(issues)], highlighted };
+}
+
+function validateMotionAndZones() {
+  const result = checkMotionAndZones();
+  highlightedEnvironmentZoneIds = result.highlighted;
+  latestCollisionIssues = result.issues;
   return latestCollisionIssues;
 }
 
-function validateProject() {
+function validateProject(analysis = latestAssemblyAnalysis, collision = undefined) {
   const issues = [];
   for (const product of products) {
     if (product.type === "cabinet" && !validCabinet(product.parameters)) {
@@ -2476,8 +3024,9 @@ function validateProject() {
   issues.push(...projectSheetFitIssues().issues);
   issues.push(...materialThicknessIssues(products.flatMap((product) =>
     getProductParts(product).map((part) => ({ product, part })))));
-  issues.push(...validateMotionAndZones().filter((issue) => !issue.startsWith("Информация:")));
-  issues.push(...latestAssemblyAnalysis.issues.filter((issue) => !issue.startsWith("Информация:")));
+  const motion = collision ? collision.issues : validateMotionAndZones();
+  issues.push(...motion.filter((issue) => !issue.startsWith("Информация:")));
+  issues.push(...analysis.issues.filter((issue) => !issue.startsWith("Информация:")));
   return [...new Set(issues)];
 }
 
@@ -2520,8 +3069,11 @@ function disposeModel() {
   disposeGroup(modelGroup);
 }
 
-function addBox(box, color, selection, key) {
-  const geometry = new THREE.BoxGeometry(...box.size.map((value) => value / 1000));
+function addBox(box, color, selection, key, previewOutline = false, shape) {
+  const [width, height, depth] = box.size.map(value => value / 1000);
+  const geometry = shape === "cup"
+    ? new THREE.CylinderGeometry(width / 2, width / 2, depth, 24).rotateX(Math.PI / 2)
+    : new THREE.BoxGeometry(width, height, depth);
   const material = new THREE.MeshStandardMaterial({ color, roughness: 0.73, transparent: color === 0x9eaaad, opacity: color === 0x9eaaad ? 0.82 : 1 });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.position.set(...box.center.map((value) => value / 1000));
@@ -2533,26 +3085,137 @@ function addBox(box, color, selection, key) {
   ));
   mesh.userData.selection = selection;
   mesh.userData.key = key;
+  mesh.userData.xrayRole = selection.xrayRole || "cabinet";
   modelGroup.add(mesh);
   const edges = new THREE.LineSegments(
     new THREE.EdgesGeometry(geometry),
-    new THREE.LineBasicMaterial({ color: 0x26313b, transparent: true, opacity: 0.58 }),
+    new THREE.LineBasicMaterial({
+      color: previewOutline ? color : 0x26313b, transparent: true,
+      opacity: previewOutline ? 0.95 : 0.58, depthTest: !previewOutline,
+    }),
   );
   edges.position.copy(mesh.position);
   edges.quaternion.copy(mesh.quaternion);
+  edges.userData.xrayRole = selection.xrayRole || "cabinet";
+  if (previewOutline) edges.renderOrder = 2;
   modelGroup.add(edges);
 }
 
-function renderModel() {
+function getHingeInstallation(product, parts = generatedParts(product)) {
+  return calculateHingeInstallation(product, parts, panel => partLocalBox(panel, product).center);
+}
+
+function referenceHingeParameters(product) {
+  const hinges = assignReferenceHinges(product, generatedParts(product));
+  const parameters = { ...product.parameters, constructionOptions: { ...product.parameters.constructionOptions, hinges } };
+  const result = getHingeInstallation({ ...product, parameters });
+  if (result.reason) throw new Error(result.reason);
+  return parameters;
+}
+
+function addFacadeHardwarePreview(product, parts) {
+  const options = product.parameters.constructionOptions;
+  if (!options?.hinges && !options?.hardware?.lifts) return;
+  const doors = parts.filter(part => part.orientation === "front" && /^Фасад \d+$/.test(part.name));
+  const targets = doors.map((part, index) => ({
+    ...partLocalBox(part, product),
+    id: part.id,
+    hingeSide: doors.length === 1 ? projectResources.collisionSettings.singleDoorHinge : index === 0 ? "left" : "right",
+  }));
+  const installation = getHingeInstallation(product, parts);
+  const previews = facadeHardwarePreview(targets, {
+    hinges: installation.instances.length ? undefined : options.hinges, lifts: options.hardware?.lifts,
+  }, product.parameters);
+  for (const instance of installation.instances) {
+    const door = parts.find(part => part.id === instance.doorId);
+    previews.push({ key: instance.id, kind: "hinges", partId: instance.doorId, detailed: true,
+      boxes: detailedHinge({ ...partLocalBox(door, product), hingeSide: instance.hingeSide },
+        product.parameters, instance.cup[1], instance) });
+  }
+  for (const { key, kind, partId, boxes, detailed } of previews) {
+    const color = detailed ? (kind === "hinges" ? 0xc3ccd4 : 0x9ca5ac) : (kind === "hinges" ? 0xffc15d : 0x53e0ca);
+    for (const [index, box] of boxes.entries()) {
+      addBox(transformCabinetBox(box, product), color, { productId: product.id, partId, xrayRole: "hardware" },
+        `${product.id}:hardware-preview:${key}:${index}`, selected.productId === product.id, box.shape);
+    }
+  }
+  for (const [index, op] of installation.operations.entries()) {
+    const [dx, , dz] = op.direction;
+    const box = {
+      center: op.point.map((value, axis) => value + op.direction[axis] * op.depth / 2),
+      size: [op.diameter, op.diameter, op.depth],
+      axes: [[dz, 0, -dx], [0, 1, 0], op.direction],
+    };
+    addBox(transformCabinetBox(box, product), 0x4fe6b5,
+      { productId: product.id, partId: op.partId, xrayRole: "holes" },
+      `${product.id}:hinge-drilling:${index}`, false, "cup");
+  }
+}
+
+// The only writes that follow an edit: panel keys and the derived hardware list.
+function normalizeProject() {
+  if (typeof syncPanelIdentities === "function") syncPanelIdentities();
+  if (typeof syncHardwareBom === "function") {
+    for (const product of products) if (product.type === "cabinet") syncHardwareBom(product);
+  }
+}
+
+// The engineering rules the dependency graph is built from.
+function dependencyRules() {
+  const cache = new Map();
+  return {
+    openings: (product) => product.parameters.layout
+      ? resolveLayout(product.parameters.layout, cabinetInterior(product.parameters), product.parameters.thickness).openings
+      : cabinetSections(product.parameters),
+    scope: (product) => validCabinet(product.parameters) ? null : "Параметры корпуса вне области правил построения.",
+    panels: (product) => {
+      if (!cache.has(product.id)) cache.set(product.id, generatedParts(product));
+      return cache.get(product.id);
+    },
+    findPanel: findPartById,
+    jointError: (product, connection) => connectionPositions(product, connection).error ?? null,
+    hardwareBom: (product) => product.hardwareBom,
+  };
+}
+
+function computeDependencies() {
+  const graph = buildProjectGraph({ products, operations: projectResources.assemblyPlan?.operations || [] }, dependencyRules());
+  const { order, errors } = evaluateGraph(graph);
+  return { order, errors };
+}
+
+// Calculates one engineering snapshot of the current inputs. It changes neither the project nor the screen.
+function computeSnapshot() {
+  const analysis = analyzeAssemblyPlan();
+  const collision = checkMotionAndZones();
+  return {
+    analysis,
+    collision,
+    dependencies: computeDependencies(),
+    issues: validateProject(analysis, collision),
+    parts: new Map(products.filter((product) => product.type === "cabinet")
+      .map((product) => [product.id, generatedParts(product)])),
+  };
+}
+
+function publishSnapshot(snapshot) {
+  latestAssemblyAnalysis = snapshot.analysis;
+  latestCollisionIssues = snapshot.collision.issues;
+  highlightedEnvironmentZoneIds = snapshot.collision.highlighted;
+  latestProjectIssues = snapshot.issues;
+  latestDependencies = snapshot.dependencies;
+}
+
+// Draws the 3D view and the panels from calculated results. Checks that were skipped keep their last values.
+function drawModel(parts = new Map()) {
   disposeModel();
-  latestAssemblyAnalysis = analyzeAssemblyPlan();
-  const issues = validateProject();
-  latestProjectIssues = issues;
+  const issues = latestProjectIssues;
   renderAssemblyPlan();
   for (const product of products) {
     if (product.type !== "cabinet") continue;
     const cabinetColor = materialDisplayColor(product.parameters.color);
-    for (const part of generatedParts(product)) {
+    const generated = parts.get(product.id) ?? generatedParts(product);
+    for (const part of generated) {
       const box = partBox(part, product);
       const isSelected = selected.productId === product.id && selected.partId === part.id;
       const baseColor = part.material === "ХДФ" ? materialDisplayColor("hdf") : cabinetColor;
@@ -2560,8 +3223,9 @@ function renderModel() {
         ? new THREE.Color(baseColor).lerp(new THREE.Color(0x35c9ff), 0.22).getHex()
         : baseColor;
       addBox(box, isSelected ? 0x35c9ff : productColor,
-        { productId: product.id, partId: part.id }, `${product.id}:${part.id}`);
+        { productId: product.id, partId: part.id, xrayRole: part.orientation === "front" ? "facades" : part.orientation === "back" ? "back" : /полк|перегород|шухляда/i.test(part.name) ? "interior" : "cabinet" }, `${product.id}:${part.id}`);
     }
+    addFacadeHardwarePreview(product, generated);
     for (const part of product.customParts) {
       const isSelected = selected.productId === product.id && selected.partId === part.id;
       const baseColor = materialDisplayColor(part.material, cabinetColor);
@@ -2569,7 +3233,7 @@ function renderModel() {
         ? new THREE.Color(baseColor).lerp(new THREE.Color(0x35c9ff), 0.22).getHex()
         : baseColor;
       addBox(panelBox(part, product), isSelected ? 0x35c9ff : productColor,
-        { productId: product.id, partId: part.id }, `${product.id}:${part.id}`);
+        { productId: product.id, partId: part.id, xrayRole: /фасад/i.test(part.name) ? "facades" : /задн/i.test(part.name) ? "back" : "interior" }, `${product.id}:${part.id}`);
     }
     for (const connection of product.connections || []) {
       const layout = connectionPositions(product, connection);
@@ -2617,20 +3281,37 @@ function renderModel() {
     }
   }
   for (const box of voiceSetPreviewBoxes) addOverlayBox(box, 0x7ad8ff, 0.16);
+  if (typeof applyXrayState === "function" && typeof xrayState !== "undefined") applyXrayState(modelGroup, xrayState);
   updateProjectSpecification();
+  if (typeof interfaceBomPanel !== "undefined") interfaceBomPanel.refreshInterfaceBom();
+  syncConstructionOptionsUi();
   renderFacadeSketch();
   displayGeometryIssues(issues);
   renderFurnitureSetPanel(issues);
-  undoHistory.observe();
+}
+
+// `checks: false` redraws the geometry only, without recalculating the project checks.
+function renderModel({ checks = true } = {}) {
+  if (typeof wizardSession !== "undefined" && wizardSession) closeWizard();
+  normalizeProject();
+  let parts;
+  if (checks) {
+    const snapshot = computeSnapshot();
+    publishSnapshot(snapshot);
+    parts = snapshot.parts;
+  }
+  drawModel(parts);
   renderUndoControls();
   sketchMode?.refresh();
+  if (typeof precisionPanel !== "undefined") precisionPanel.refreshPrecision();
+  if (typeof hardwareBomPanel !== "undefined") hardwareBomPanel.refreshHardware();
 }
 
 // Undo covers the products (cabinets, parts, connections, hardware, sketch layouts);
 // catalog and cut settings have their own revisions in «Раскрой, материалы и версии проекта».
 const undoHistory = createUndoHistory({
-  serialize: () => JSON.stringify(products),
-  restore: (text) => { products.splice(0, products.length, ...JSON.parse(text)); },
+  serialize: () => JSON.stringify(projectInputs()),
+  restore: (text) => writeProjectInputs(JSON.parse(text)),
 });
 
 function renderUndoControls() {
@@ -2653,6 +3334,9 @@ function stepUndoHistory(direction) {
     selected = { ...selected, partId: null };
   }
   if (selectedProduct()) syncInputs(selectedProduct());
+  renderResourceControls();
+  refreshMaterialSelects();
+  liftControls.refreshStorage();
   renderTree();
   buildEditor();
   renderModel();
@@ -2696,6 +3380,7 @@ function addFastener(entry, length, productId, connectionId, index, isSelected) 
   shaft.position.set(positions[0] / 1000, positions[1] / 1000, positions[2] / 1000);
   shaft.quaternion.copy(rotation);
   shaft.userData.selection = { productId, connectionId };
+shaft.userData.xrayRole = "hardware";
   shaft.userData.fastenerIndex = index;
   modelGroup.add(shaft);
 
@@ -2708,6 +3393,7 @@ function addFastener(entry, length, productId, connectionId, index, isSelected) 
   head.position.set(...headPosition.map((value) => value / 1000));
   head.quaternion.copy(rotation);
   head.userData.selection = { productId, connectionId };
+head.userData.xrayRole = "hardware";
   modelGroup.add(head);
 
   for (const marker of [
@@ -2721,6 +3407,7 @@ function addFastener(entry, length, productId, connectionId, index, isSelected) 
     dot.position.set(...marker.point.map((value) => value / 1000));
     dot.quaternion.copy(rotation);
     dot.userData.selection = { productId, connectionId };
+dot.userData.xrayRole = "hardware";
     modelGroup.add(dot);
   }
 }
@@ -2732,8 +3419,8 @@ function updateProjectSpecification() {
   const items = [...generatedParts(product), ...product.customParts];
   const groups = new Map();
   for (const part of items) {
-    const key = [part.name.replace(/ \d+$/, ""), Math.round(part.length), Math.round(part.width), Math.round(part.thickness)].join("|");
-    const row = groups.get(key) || { name: part.name.replace(/ \d+$/, ""), size: `${Math.round(part.length)}×${Math.round(part.width)}`, quantity: 0 };
+    const key = [part.name.replace(/ \d+$/, ""), part.length, part.width, part.thickness].join("|");
+    const row = groups.get(key) || { name: part.name.replace(/ \d+$/, ""), size: `${part.length}×${part.width}`, quantity: 0 };
     row.quantity++;
     groups.set(key, row);
   }
@@ -2840,14 +3527,15 @@ function storeLiftCalculation(record) {
     createdAt: new Date().toISOString(),
     candidate,
   };
-  projectResources.liftCalculations.push(saved);
-  projectResources.liftCalculations = projectResources.liftCalculations.slice(-500);
+  editResources((resources) => {
+    resources.liftCalculations = [...(resources.liftCalculations || []), saved].slice(-500);
+  });
 }
 
 function addLiftSpecificationItem(record, calculationId = null) {
   const candidate = record.candidate || record.candidates?.[0];
   if (!candidate || !record.eligible || !Number.isInteger(candidate.quantity) || candidate.quantity < 1) return;
-  projectResources.liftSpecificationItems.push({
+  const item = {
     id: `lift-item-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     calculationId,
     system: record.system,
@@ -2858,15 +3546,21 @@ function addLiftSpecificationItem(record, calculationId = null) {
     quantity: candidate.quantity,
     unit: candidate.unit || (record.system === "giff" ? "шт." : "позиция"),
     addedAt: new Date().toISOString(),
+  };
+  editResources((resources) => {
+    resources.liftSpecificationItems = [...(resources.liftSpecificationItems || []), item].slice(-1000);
   });
-  projectResources.liftSpecificationItems = projectResources.liftSpecificationItems.slice(-1000);
 }
 
 function removeLiftCalculation(id) {
-  projectResources.liftCalculations = projectResources.liftCalculations.filter((item) => item.id !== id);
+  editResources((resources) => {
+    resources.liftCalculations = resources.liftCalculations.filter((item) => item.id !== id);
+  });
 }
 function removeLiftSpecificationItem(id) {
-  projectResources.liftSpecificationItems = projectResources.liftSpecificationItems.filter((item) => item.id !== id);
+  editResources((resources) => {
+    resources.liftSpecificationItems = resources.liftSpecificationItems.filter((item) => item.id !== id);
+  });
 }
 
 function specificationRows() {
@@ -2878,6 +3572,22 @@ function specificationRows() {
     "Канал_данных", "Источник_данных", "Статус_цены", "Источник_цены", "Дата_цены", "Цена_действует_до",
   ]];
   for (const product of products) {
+    if (/^3860-[12]SB$/.test(product.parameters?.construction?.id)) {
+      const bom = buildPrecisionBom([product], getProductParts, projectResources.materials, precisionPanel.getMountingSource(product));
+      for (const [type, entries] of [["panel",bom.panels],["profile",bom.profiles],["hardware",bom.hardware],["hardware",bom.drawerHardware],["service",bom.services],["operation",bom.operations]]) {
+        for (const entry of entries) {
+          const row = Array(30).fill("");
+          row[0]=type;row[1]=product.id;row[2]=product.name;row[3]=entry.id;row[4]=entry.name || entry.type;
+          row[5]=entry.material || "";row[6]=entry.length ?? "";row[7]=entry.width ?? "";row[8]=entry.thickness ?? "";
+          row[9]=entry.diameter_mm ?? "";row[12]=JSON.stringify(entry.edgeBands || []);row[13]=entry.quantity ?? 1;
+          row[14]=entry.assemblyId || product.parameters.construction.id;row[15]=entry.status || "UNVERIFIED";row[16]=entry.article || "";
+          row[17]=entry.partId || entry.position || "";row[18]=type==="operation"?JSON.stringify(entry):"UNVERIFIED";
+          row[19]=entry.unit || "";row[23]=JSON.stringify(entry);row[24]="Контрольний профіль";row[25]=`${product.parameters.construction.id} / джерельні карти`;
+          rows.push(row);
+        }
+      }
+      continue;
+    }
     const parts = getProductParts(product);
     const sourceLabel = product.sourceInfo?.kind === "external-csv"
       ? "Внешний CSV"
@@ -3097,11 +3807,34 @@ async function loadPriceListIndex() {
     priceListIndex = null;
     sources.textContent = `Прайс-листы не загружены (${error.message}). Откройте FURNIX через локальный сервер и проверьте папку prices/.`;
   }
+  try {
+    const entries = priceListIndex?.lists.filter(entry => entry.category === "Мебельная фурнитура") || [];
+    if (!entries.length) throw new Error("Прайс мебельной фурнитуры недоступен.");
+    const lists = await Promise.all(entries.map(loadPriceList));
+    constructionCatalogs.set("KRONAS", {items: lists.flatMap(list => list.items)});
+  } catch (error) {
+    constructionCatalogs.set("KRONAS", {error: error.message});
+  }
+  syncConstructionOptionsUi();
 }
 
-async function selectedPriceList() {
-  const entry = priceListIndex?.lists[Number(byId("price-list-select").value)];
-  if (!entry) return null;
+async function loadAdditionalHardwareCatalogs() {
+  await Promise.all(Object.entries(hardwareCatalogSources).filter(([, source]) => source.path)
+    .map(async ([id, source]) => {
+      try {
+        const response = await fetch(source.path);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        if (data.supplier !== id || !Array.isArray(data.items)) throw new Error("неизвестный формат");
+        constructionCatalogs.set(id, {items: data.items.map(item => ({...item, manufacturer: data.supplier}))});
+      } catch (error) {
+        constructionCatalogs.set(id, {error: `Каталог ${id} не загружен (${error.message}).`});
+      }
+    }));
+  syncConstructionOptionsUi();
+}
+
+async function loadPriceList(entry) {
   if (!priceListCache.has(entry.path)) {
     const response = await fetch(`prices/${entry.path}`, { cache: "no-store" });
     if (!response.ok) throw new Error(`прайс «${entry.category}» не загружен (HTTP ${response.status})`);
@@ -3110,6 +3843,11 @@ async function selectedPriceList() {
     priceListCache.set(entry.path, list);
   }
   return priceListCache.get(entry.path);
+}
+
+async function selectedPriceList() {
+  const entry = priceListIndex?.lists[Number(byId("price-list-select").value)];
+  return entry ? loadPriceList(entry) : null;
 }
 
 async function renderPriceListResults() {
@@ -3188,6 +3926,7 @@ byId("price-list-results").addEventListener("click", (event) => {
   assignPriceItemToMaterial(button.dataset.priceAssign, materialCode);
 });
 loadPriceListIndex();
+loadAdditionalHardwareCatalogs();
 
 function readResourceForm() {
   const form = byId("resource-form");
@@ -3280,7 +4019,9 @@ function readResourceForm() {
 }
 
 function saveSupplierProfile() {
-  const form = byId("supplier-profile-form");
+  // The profile fields sit inside the resource form: the browser drops a nested <form>, so the
+  // button's own form is the one that holds them.
+  const form = byId("supplier-profile-form") ?? byId("supplier-profile-save")?.form;
   if (!form) return;
   const parseList = (value) => value.split(",").map((item) => item.trim()).filter(Boolean);
   const profile = {
@@ -3301,7 +4042,7 @@ function saveSupplierProfile() {
   if (!validSupplierProfile(profile)) {
     throw new Error("Проверьте поля профиля: id, название, страна, канал, услуги и ссылки должны быть корректными.");
   }
-  projectResources.supplierProfile = structuredClone(profile);
+  editResources((resources) => { resources.supplierProfile = profile; });
   renderSupplierProfile();
   renderEstimateHistory();
   byId("resource-status").textContent = `Профиль подрядчика ${profile.name} сохранён. Он не считается производственно подтверждённым без проверки актуальной документации и тарифов.`;
@@ -3420,7 +4161,9 @@ function archiveEstimates(ids, remove) {
   downloadFile(file.name, file.data, "application/json");
   const versions = chosen.map((estimate) => `v${estimate.revision}`).join(", ");
   if (remove) {
-    projectResources.estimates = projectResources.estimates.filter((estimate) => !ids.includes(estimate.id));
+    editResources((resources) => {
+      resources.estimates = resources.estimates.filter((estimate) => !ids.includes(estimate.id));
+    });
   }
   for (const id of ids) selectedEstimateIds.delete(id);
   return `В архив ${file.name}: ${versions}.${remove
@@ -3532,8 +4275,9 @@ function makeEstimate(beforeRemove = () => {}) {
   };
   const removed = estimatesRemovedOnAdd(projectResources.estimates);
   if (removed.length) beforeRemove(removed);
-  projectResources.estimates.push(estimate);
-  projectResources.estimates = projectResources.estimates.slice(-estimateLimit);
+  editResources((resources) => {
+    resources.estimates = [...(resources.estimates || []), estimate].slice(-estimateLimit);
+  });
   return estimate;
 }
 
@@ -3711,7 +4455,7 @@ function validVersionSnapshot(snapshot) {
       product.customParts.every(validPart) && Array.isArray(product.hardwareComponents) &&
       product.hardwareComponents.every(validHardwareComponent) && Array.isArray(product.connections) &&
       product.overrides && typeof product.overrides === "object" && !Array.isArray(product.overrides) &&
-      Object.entries(product.overrides).every(([partId, part]) => partId.startsWith("part-") && validPart(part)) &&
+      Object.entries(product.overrides).every(([partId, part]) => /^(part-|p1:)/.test(partId) && validPart(part)) &&
       product.connections.every((connection) => connection?.type === "confirmat-joint" &&
         typeof connection.id === "string" && typeof connection.partA === "string" &&
         typeof connection.partB === "string" && Number.isFinite(connection.edgeInset) &&
@@ -4506,6 +5250,9 @@ function viyarExportCsv() {
   if (!group || !Number.isFinite(thickness)) {
     throw new Error("Выберите существующую группу материала и толщины.");
   }
+  if (group.parts.some(({product}) => /^3860-[12]SB$/.test(product.parameters?.construction?.id))) {
+    throw new Error("3860: CSV ВИЯР не передає підтверджено кромки 0.4/0.8 мм та обробки цього вузла. Використайте контрольну BOM у вкладці «Точність CAD»; виробниче підтвердження заблоковане.");
+  }
   const edgeThickness = Number(byId("edgeThickness").value);
   const edgeIndex = edgeThickness === 2 ? 2 : 1;
   const rows = [[
@@ -4749,9 +5496,7 @@ function optimizeCutPlan() {
       updatedRemnants.push({ ...remnant });
     }
   }
-  projectResources.cutSettings = cutSettings;
-  projectResources.materials = materials;
-  projectResources.remnants = updatedRemnants;
+  editResources((resources) => Object.assign(resources, { cutSettings: cutSettings, materials: materials, remnants: updatedRemnants }));
   renderCutPlan(result, cutSettings);
   return result;
 }
@@ -4846,7 +5591,10 @@ function renderAssemblyPlan() {
     addField("Изделие", productSelect);
     const partSelect = document.createElement("select");
     partSelect.name = "targetPartId";
-    addSelectOptions(partSelect, operationPartOptions(operation.productId), operation.targetPartId);
+    addSelectOptions(partSelect, [
+      ...operationPartOptions(operation.productId),
+      ...(targetPart ? [] : [[operation.targetPartId, "⚠ Втрачена ціль"]]),
+    ], operation.targetPartId);
     addField("Целевая деталь", partSelect);
     const approachSelect = document.createElement("select");
     approachSelect.name = "approach";
@@ -4895,10 +5643,17 @@ function renderAssemblyPlan() {
     remove.textContent = "Удалить";
     actions.append(save, remove);
     card.append(actions);
+    for (const item of projectResources.diagnostics || []) {
+      if (item.operationId !== operation.id || !operation.dependsOn.includes(item.reference)) continue;
+      const note = document.createElement("p");
+      note.className = "note";
+      note.textContent = `Внешняя зависимость копии: ${item.reference}. Проверьте и сохраните операцию.`;
+      card.append(note);
+    }
     if (!targetPart) {
       const warning = document.createElement("p");
       warning.className = "note";
-      warning.textContent = "Целевая деталь не найдена в текущем проекте.";
+      warning.textContent = `Целевая деталь не найдена в текущем проекте. Исходная ссылка: ${operation.targetPartId}`;
       card.append(warning);
     }
     return card;
@@ -5018,15 +5773,15 @@ function applyConstructionChange(index) {
     if (!validAssemblyPlan(proposal.plan)) {
       throw new Error("Предложенный граф повреждён; вариант не применён.");
     }
-    projectResources.assemblyPlan = structuredClone(proposal.plan);
   }
-  if (proposal.collisionSettings) {
-    if (!collisionSettingsValid(proposal.collisionSettings)) {
-      throw new Error("Предложенные настройки движения недопустимы; вариант не применён.");
-    }
-    projectResources.collisionSettings = structuredClone(proposal.collisionSettings);
-    renderCollisionControls();
+  if (proposal.collisionSettings && !collisionSettingsValid(proposal.collisionSettings)) {
+    throw new Error("Предложенные настройки движения недопустимы; вариант не применён.");
   }
+  commitEdit((draft) => {
+    if (proposal.plan) draft.resources.assemblyPlan = structuredClone(proposal.plan);
+    if (proposal.collisionSettings) draft.resources.collisionSettings = structuredClone(proposal.collisionSettings);
+  }, refuseByThrowing);
+  if (proposal.collisionSettings) renderCollisionControls();
   constructionChangeNotice = `Применён вариант «${proposal.title}». Проверка пересчитана; сверьте новое состояние конструкции и сохраните проект обычным способом.`;
   renderModel();
 }
@@ -5065,31 +5820,67 @@ function addAssemblyPlanOperation(operation) {
   if (!operationTarget(operation)) {
     throw new Error("Выберите существующее изделие и целевую деталь.");
   }
-  projectResources.assemblyPlan = nextPlan;
+  let map = new Map();
+  commitEdit((draft) => {
+    draft.resources.assemblyPlan.operations.push(structuredClone(operation));
+    map = bindInDraft(draft, operation);
+  }, refuseByThrowing);
+  followPanelKeys(map);
+}
+
+// Operations follow a copied cabinet. A target without a mapping keeps its raw reference, so a lost
+// target stays lost in the copy. A dependency on another cabinet keeps pointing at that operation.
+function copyProductOperations(operations, sourceId, cloneId, partIds, nextId) {
+  const own = operations.filter((operation) => operation.productId === sourceId);
+  const ids = new Map(own.map((operation) => [operation.id, nextId()]));
+  return own.map((operation) => ({
+    ...structuredClone(operation),
+    id: ids.get(operation.id),
+    productId: cloneId,
+    targetPartId: partIds.get(operation.targetPartId) ?? operation.targetPartId,
+    dependsOn: operation.dependsOn.map((id) => ids.get(id) ?? id),
+  }));
+}
+
+function bindInDraft(draft, operation) {
+  const target = draft.products.find((item) => item.id === operation.productId);
+  if (!panelIdentityEligible(target) || !generatedParts(target).some((part) => part.id === operation.targetPartId)) return new Map();
+  return activateInDraft(target, draft);
+}
+
+function refuseByThrowing(errors) {
+  throw new Error(`Изменение не применено. ${errors.map((error) => error.message).join(" ")}`);
 }
 
 function generateDraftAssemblyPlan() {
-  const plan = [];
-  for (const product of products) {
-    let previousId = null;
-    for (const part of getProductParts(product)) {
-      const operation = {
-        id: `operation-${Date.now()}-${++serial}`,
-        name: `Установить: ${part.name}`,
-        kind: "install",
-        productId: product.id,
-        targetPartId: part.id,
-        ...assemblyOperationDefaults(),
-        approach: part.orientation === "back" ? "back" : "front",
-        dependsOn: previousId ? [previousId] : [],
-      };
-      plan.push(operation);
-      previousId = operation.id;
+  const map = new Map();
+  commitEdit((draft) => {
+    for (const target of draft.products) {
+      for (const entry of activateInDraft(target, draft)) map.set(...entry);
     }
-  }
-  if (!plan.length) throw new Error("В проекте нет деталей для построения плана сборки.");
-  if (plan.length > 500) throw new Error("Черновой план превышает ограничение в 500 операций.");
-  projectResources.assemblyPlan = { operations: plan };
+    const plan = [];
+    for (const product of draft.products) {
+      let previousId = null;
+      for (const part of getProductParts(product)) {
+        const operation = {
+          id: `operation-${Date.now()}-${++serial}`,
+          name: `Установить: ${part.name}`,
+          kind: "install",
+          productId: product.id,
+          targetPartId: part.id,
+          ...assemblyOperationDefaults(),
+          approach: part.orientation === "back" ? "back" : "front",
+          dependsOn: previousId ? [previousId] : [],
+        };
+        plan.push(operation);
+        previousId = operation.id;
+      }
+    }
+    if (!plan.length) throw new Error("В проекте нет деталей для построения плана сборки.");
+    if (plan.length > 500) throw new Error("Черновой план превышает ограничение в 500 операций.");
+    draft.resources.assemblyPlan = { operations: plan };
+  }, refuseByThrowing);
+  followPanelKeys(map);
 }
 
 function renderResourceControls() {
@@ -5510,8 +6301,7 @@ function setView(name, focus = null) {
     fitOrthoCamera(size);
     controls.update();
   }
-  document.querySelectorAll("#command-toolbar button[data-view]").forEach((button) => {
-    button.classList.toggle("primary", button.dataset.view === activeView);
+  menuBar.querySelectorAll("button[data-view]").forEach((button) => {
     button.setAttribute("aria-pressed", String(button.dataset.view === activeView));
   });
 }
@@ -5587,7 +6377,7 @@ function createField(labelText, key, value, options = {}) {
   if (input.type === "number") {
     input.min = options.min ?? "1";
     input.max = options.max ?? "10000";
-    input.step = options.step ?? "1";
+    input.step = options.step ?? "any";
   }
   if (options.required) input.required = true;
   label.append(input);
@@ -5710,6 +6500,8 @@ function buildEditor() {
     applyEditor(form, product);
   });
   editor.append(form);
+  const shelfIndex = selected.partId ? shelfIndexOf(product, selected.partId) : -1;
+  if (shelfIndex >= 0) buildShelfActions(editor, product, shelfIndex);
   byId("assembly-delete").textContent = selected.partId && selectedPart(product)?.kind === "generated"
     ? "Сбросить правку"
     : "Удалить";
@@ -5801,11 +6593,10 @@ function buildHardwareEditor(editor, product, component = null) {
       dimensions,
       installationPoint: { kind: "part-reference", partId, reference },
     };
-    if (component) Object.assign(component, next);
-    else {
-      product.hardwareComponents ||= [];
-      product.hardwareComponents.push(next);
-    }
+    if (!editProduct(product.id, (target) => {
+      if (component) Object.assign(target.hardwareComponents.find((item) => item.id === component.id), next);
+      else (target.hardwareComponents ||= []).push(next);
+    })) return;
     hardwareDraft = false;
     selected = { productId: product.id, partId: null, connectionId: null, hardwareComponentId: next.id };
     renderTree();
@@ -5822,7 +6613,7 @@ function buildJointCreator(editor, product) {
   const heading = document.createElement("h2");
   heading.textContent = "Новое соединение";
   section.append(heading);
-  const describePart = (part) => `${part.name} · ${Math.round(part.length)}×${Math.round(part.width)}×${Math.round(part.thickness)} мм`;
+  const describePart = (part) => `${part.name} · ${part.length}×${part.width}×${part.thickness} мм`;
   const makePartSelect = (labelText, name, chosenId, excludedId = null) => {
     const label = document.createElement("label");
     label.textContent = labelText;
@@ -5891,14 +6682,16 @@ function buildJointCreator(editor, product) {
       note.className = "error";
       return;
     }
-    createConfirmatComponents(product, connection, Number(data.get("count")), connection.edgeInset);
-    product.connections ??= [];
-    product.connections.push(connection);
+    const count = Number(data.get("count"));
+    if (!editProduct(product.id, (target) => {
+      createConfirmatComponents(target, connection, count, connection.edgeInset);
+      (target.connections ??= []).push(connection);
+    })) return;
     jointDraft = false;
     selected = { productId: product.id, partId: null, connectionId: connection.id, hardwareComponentId: null };
     renderTree();
     buildEditor();
-    byId("update").click();
+    renderModel();
   });
   editor.append(section);
 }
@@ -5951,6 +6744,7 @@ byId("reset").onclick = () => {
     thickness: 18,
     shelves: 4,
     divider: true,
+    dividerCount: 1,
     back: true,
     color: "oak",
     doors: 2,
@@ -5958,20 +6752,260 @@ byId("reset").onclick = () => {
     x: product.x,
     z: product.z,
   };
-  product.name = parameters.name;
-  product.parameters = parameters;
-  product.overrides = {};
-  product.customParts = [];
-  product.connections = [];
-  product.hardwareComponents = [];
+  const applied = commitEdit((draft) => {
+    Object.assign(draft.products.find((item) => item.id === product.id),
+      { name: parameters.name, parameters, overrides: {}, customParts: [], connections: [], hardwareComponents: [] });
+  });
+  if (!applied) return;
   selected = { productId: product.id, partId: null, connectionId: null, hardwareComponentId: null };
   jointDraft = false;
   hardwareDraft = false;
   syncInputs(product);
   renderTree();
   buildEditor();
-  byId("update").click();
+  renderModel();
 };
+
+// Writes accepted products back into the existing objects, so open forms and tools keep their references.
+function replaceProducts(next) {
+  const existing = new Map(products.map((product) => [product.id, product]));
+  const list = next.map((value) => {
+    const product = existing.get(value.id);
+    if (!product) return value;
+    for (const key of Object.keys(product)) delete product[key];
+    return Object.assign(product, value);
+  });
+  products.splice(0, products.length, ...list);
+}
+
+// Every project input that an edit may change and undo restores. The file revision, saved history
+// and preserved unknown fields are not edited; camera, panels and price catalogues are not inputs.
+function projectInputs() {
+  const keys = ["assemblyPlan", "collisionSettings", "environmentZones", "materials", "remnants", "cutSettings",
+    "supplierProfile", "estimates", "liftCalculations", "liftSpecificationItems"];
+  return {
+    products,
+    resources: Object.fromEntries(keys.map((key) => [key, projectResources[key]])),
+    diagnostics: projectResources.diagnostics || [],
+    settings: projectResources.sheetSettings || null,
+  };
+}
+
+function writeProjectInputs(next) {
+  replaceProducts(next.products);
+  Object.assign(projectResources, next.resources);
+  projectResources.diagnostics = next.diagnostics;
+  if (next.settings) writeSheetSettings(next.settings);
+}
+
+// Sheet settings live in form fields; the accepted values are kept with the project.
+function readSheetSettings() {
+  const settings = { sheet: byId("sheet").value, kerf: Number(byId("kerf").value), edgeThickness: Number(byId("edgeThickness").value) };
+  return settings.sheet && Number.isFinite(settings.kerf) && Number.isFinite(settings.edgeThickness) ? settings : null;
+}
+
+function writeSheetSettings(settings) {
+  projectResources.sheetSettings = settings;
+  for (const key of ["sheet", "kerf", "edgeThickness"]) byId(key).value = String(settings[key]);
+}
+
+function buildCandidate(mutate) {
+  return prepareCandidate(projectInputs(), mutate, {
+    normalize: createNormalizer(),
+    integrity: createIntegrityCheck({
+      validCabinet: (parameters) => validCabinet(parameters),
+      validPlacement: (product) => validCabinetPlacement(product),
+      validPart: (part) => !!validPart(part),
+      validPlan: (plan) => validAssemblyPlan(plan),
+    }),
+  });
+}
+
+function acceptCandidate(candidate) {
+  writeProjectInputs(JSON.parse(candidate.text));
+  if (typeof undoHistory !== "undefined") {
+    undoHistory.observe();
+    renderUndoControls();
+  }
+}
+
+// One edit, applied whole or not at all, and one undo step. The caller redraws after an accepted change.
+function commitEdit(mutate, refuse = (errors) =>
+  displayGeometryIssues(errors.map((error) => `Изменение не применено. ${error.message}`))) {
+  const candidate = buildCandidate(mutate);
+  if (candidate.errors.length) {
+    refuse(candidate.errors);
+    return false;
+  }
+  acceptCandidate(candidate);
+  return true;
+}
+
+function editResources(mutate) {
+  commitEdit((draft) => mutate(draft.resources, draft), refuseByThrowing);
+}
+
+// An edit of one cabinet; `mutate` receives its draft copy and the whole draft.
+function editProduct(productId, mutate) {
+  return commitEdit((draft) => {
+    const target = draft.products.find((item) => item.id === productId);
+    if (!target) throw new Error("Изделие не найдено.");
+    mutate(target, draft);
+  });
+}
+
+// Parameter changes coming from the precision and hardware panels; a refusal is thrown to the panel.
+function applyPanelParameters(product, parameters) {
+  commitEdit((draft) => {
+    draft.products.find((item) => item.id === product.id).parameters = parameters;
+  }, refuseByThrowing);
+  syncInputs(product);
+  renderTree();
+  buildEditor();
+  renderModel();
+}
+
+// Calculates with a draft in place of the project and puts the project back, whatever happens.
+function withDraftState(state, work) {
+  const list = products.slice();
+  const draft = structuredClone(state);
+  const resources = Object.fromEntries(Object.keys(draft.resources).map((key) => [key, projectResources[key]]));
+  const diagnostics = projectResources.diagnostics;
+  const selection = selected;
+  products.splice(0, products.length, ...draft.products);
+  Object.assign(projectResources, draft.resources);
+  projectResources.diagnostics = draft.diagnostics;
+  try {
+    return work();
+  } finally {
+    products.splice(0, products.length, ...list);
+    Object.assign(projectResources, resources);
+    projectResources.diagnostics = diagnostics;
+    selected = selection;
+  }
+}
+
+function previewRules() {
+  return {
+    parts: (product) => getProductParts(product),
+    parametric: (product) => generatedParts({ ...product, overrides: {} }),
+    findPart: findPartById,
+    jointError: (product, connection) => connectionPositions(product, connection).error ?? null,
+    dividers: cabinetDividerCount,
+    issues: (state) => withDraftState(state, () => computeSnapshot().issues),
+  };
+}
+
+// An edit with consequences is shown first; one without them is applied at once.
+function proposeChange({ productId, title, mutate, after, refuse }) {
+  if (typeof changeWizard === "undefined" || !changeWizard) {
+    if (commitEdit(mutate, refuse)) after();
+    return;
+  }
+  const candidate = buildCandidate(mutate);
+  if (candidate.errors.length) {
+    refuse(candidate.errors);
+    return;
+  }
+  if (!describeChange(projectInputs(), candidate.state, productId, previewRules()).significant) {
+    acceptCandidate(candidate);
+    after();
+    return;
+  }
+  openWizard({ kind: "change", productId, title, mutate, after, chosen: new Set() });
+}
+
+// A cabinet from the library is always shown before it is created.
+function proposeCabinet(parameters, sourceInfo = undefined) {
+  if (typeof changeWizard === "undefined" || !changeWizard) return addCabinet(parameters, sourceInfo);
+  openWizard({ kind: "create", title: `Новое изделие: ${parameters.name}`, values: structuredClone(parameters), sourceInfo });
+  return null;
+}
+
+function openWizard(session) {
+  closeWizard();
+  wizardSession = session;
+  sidebar.classList.add("wizard-open");
+  sidebar.classList.remove("is-hidden");
+  document.body.classList.remove("left-hidden");
+  refreshWizard();
+}
+
+function closeWizard() {
+  if (!wizardSession) return;
+  wizardSession = null;
+  sidebar.classList.remove("wizard-open");
+  changeWizard.hide();
+}
+
+// Leaves the project and the form fields as they were before the wizard opened.
+function cancelWizard() {
+  closeWizard();
+  if (selectedProduct()) syncInputs(selectedProduct());
+  buildEditor();
+  renderModel();
+}
+
+function wizardMutation(session) {
+  if (session.kind === "create") {
+    if (!validCabinet(session.values)) throw new Error("Проверьте габариты и параметры изделия.");
+    const position = nextPlacement(session.values.width, session.values.depth);
+    const product = newCabinet(session.values, position.x, position.z);
+    if (session.sourceInfo) product.sourceInfo = structuredClone(session.sourceInfo);
+    session.productId = product.id;
+    return (draft) => { draft.products.push(product); };
+  }
+  return (draft) => {
+    session.mutate(draft);
+    const target = draft.products.find((item) => item.id === session.productId);
+    for (const partId of session.chosen) recalculateOverride(target, partId, previewRules());
+  };
+}
+
+// Rebuilds the draft, describes it and draws it; the project itself is not touched.
+function refreshWizard() {
+  const session = wizardSession;
+  const view = { kind: session.kind, title: session.title, values: session.values, chosen: session.chosen, errors: [], description: null };
+  session.candidate = null;
+  session.base = JSON.stringify(projectInputs());
+  try {
+    const candidate = buildCandidate(wizardMutation(session));
+    if (candidate.errors.length) view.errors = candidate.errors.map((error) => error.message);
+    else {
+      session.candidate = candidate;
+      const base = projectInputs();
+      // Manual edits are listed from the draft without the recalculation choices, so they stay visible.
+      const plain = session.kind === "change" ? buildCandidate(session.mutate).state : null;
+      view.description = session.kind === "create"
+        ? describeNewCabinet(base, candidate.state, session.productId, previewRules())
+        : { ...describeChange(base, candidate.state, session.productId, previewRules()),
+          manualEdits: describeChange(base, plain, session.productId, previewRules()).manualEdits };
+      withDraftState(candidate.state, () => {
+        selected = { productId: session.productId, partId: null, connectionId: null, hardwareComponentId: null };
+        drawModel();
+      });
+    }
+  } catch (error) {
+    view.errors = [error.message];
+  }
+  changeWizard.show(view);
+}
+
+function applyWizard() {
+  const session = wizardSession;
+  if (!session?.candidate) return;
+  // What was shown must be what is applied: a project changed meanwhile is shown again first.
+  if (JSON.stringify(projectInputs()) !== session.base) {
+    refreshWizard();
+    return;
+  }
+  closeWizard();
+  acceptCandidate(session.candidate);
+  if (session.kind === "create") {
+    selectItem(session.productId);
+    frameAssembly();
+  } else session.after();
+}
 
 function applyEditor(form, product) {
   const data = new FormData(form);
@@ -5999,13 +7033,25 @@ function applyEditor(form, product) {
       displayGeometryIssues([`${product.name}: проверьте название, параметры, координаты и поворот корпуса.`]);
       return;
     }
-    product.name = name;
-    product.parameters = next;
-    product.x = next.x;
-    product.z = next.z;
-    product.y = y;
-    product.rotationY = rotationY;
-    syncInputs(product);
+    // The divider switch must agree with the divider count used by the construction rules.
+    if (next.divider !== (cabinetDividerCount(product.parameters) > 0)) next.dividerCount = next.divider ? 1 : 0;
+    proposeChange({
+      productId: product.id,
+      title: `Изменение: ${product.name}`,
+      mutate: (draft) => {
+        const target = draft.products.find((item) => item.id === product.id);
+        Object.assign(target, { name, parameters: structuredClone(next), x: next.x, z: next.z, y, rotationY });
+      },
+      refuse: (errors) => displayGeometryIssues(errors.map((error) => `Изменение не применено. ${error.message}`)),
+      after: () => {
+        syncInputs(product);
+        renderTree();
+        buildEditor();
+        renderModel();
+        frameAssembly();
+      },
+    });
+    return;
   } else {
     const chosen = selectedPart(product);
     if (!chosen?.value) return;
@@ -6016,18 +7062,120 @@ function applyEditor(form, product) {
       displayGeometryIssues(["Проверьте название и размеры детали."]);
       return;
     }
-    if (chosen.kind === "custom") Object.assign(chosen.value, value);
-    else {
-      product.overrides[chosen.value.id] = value;
-    }
+    const applied = commitEdit((draft) => {
+      const target = draft.products.find((item) => item.id === product.id);
+      if (chosen.kind === "custom") Object.assign(target.customParts.find((part) => part.id === chosen.value.id), value);
+      else target.overrides[chosen.value.id] = { ...target.overrides[chosen.value.id], ...value };
+    });
+    if (!applied) return;
   }
   renderTree();
   buildEditor();
-  byId("update").click();
-  if (!selected.partId && product.type === "cabinet") frameAssembly();
+  renderModel();
+}
+
+function createExportV4Panel() {
+  const root = document.createElement("section");
+  root.className = "input-source-panel";
+  root.innerHTML = `<h3>Копия проекта в формате v4</h3>
+    <p class="note">Основное сохранение использует формат v5. Здесь создаётся отдельный файл для прежнего редактора.</p>
+    <div data-v4="losses"></div>
+    <label data-v4="consent" hidden><input type="checkbox"> Исключить операции с потерянной целью</label>
+    <button type="button" class="primary" data-v4="download">Скачать копию v4</button>`;
+  const part = (name) => root.querySelector(`[data-v4="${name}"]`);
+  const checkbox = () => part("consent").querySelector("input");
+  const build = () => exportV4(structuredClone(projectDocument()), liveParts(), { excludeLost: checkbox().checked });
+  const show = () => {
+    const result = build();
+    const list = document.createElement("ul");
+    for (const text of result.losses.length ? result.losses : ["Потерь не обнаружено."]) {
+      const item = document.createElement("li");
+      item.textContent = text;
+      list.append(item);
+    }
+    part("losses").replaceChildren(list);
+    part("consent").hidden = !result.blockers.length;
+    part("download").disabled = !result.data;
+  };
+  root.refreshExport = () => { checkbox().checked = false; show(); };
+  root.addEventListener("change", show);
+  root.addEventListener("click", (event) => {
+    if (!event.target.closest('[data-v4="download"]')) return;
+    const result = build();
+    if (result.data) downloadFile("furnix-project-v4.json", JSON.stringify(result.data, null, 2), "application/json");
+    show();
+  });
+  return root;
+}
+
+function panelIdentityEligible(product) {
+  return product?.type === "cabinet" && !product.parameters.construction;
+}
+
+function syncPanelIdentities() {
+  for (const product of products) if (product.parameters?.panelIdentity) reconcilePanels(product);
+}
+
+// Issues stable keys to a draft cabinet and rewrites every reference to them. Returns the id map.
+function activateInDraft(target, draft) {
+  if (!panelIdentityEligible(target) || completeIdentity(target.parameters.panelIdentity)) return new Map();
+  const { map, operations } = activatePanelIdentity(target, draft.resources.assemblyPlan.operations);
+  draft.resources.assemblyPlan.operations = operations;
+  return map;
+}
+
+// Part ids changed with an accepted edit: selection, tree and property buttons must follow.
+function followPanelKeys(map) {
+  if (!map.size) return;
+  if (map.has(selected.partId)) selected = { ...selected, partId: map.get(selected.partId) };
+  renderTree();
+  buildEditor();
+}
+
+function shelfIndexOf(product, partId) {
+  if (!panelIdentityEligible(product) || product.parameters.layout) return -1;
+  const identity = product.parameters.panelIdentity;
+  return Array.from({ length: product.parameters.shelves },
+    (_, i) => identity ? shelfKey(identity, i) : legacyShelfId(i)).indexOf(partId);
+}
+
+function changeShelf(product, index, action) {
+  let partId = null;
+  const applied = editProduct(product.id, (target, draft) => {
+    activateInDraft(target, draft);
+    if (action === "remove") {
+      removeShelf(target, index);
+      const identity = target.parameters.panelIdentity;
+      partId = index < identity.shelves.length ? shelfKey(identity, index) : null;
+    } else {
+      partId = insertShelf(target, index);
+    }
+  });
+  if (!applied) return;
+  selected = { productId: product.id, partId, connectionId: null, hardwareComponentId: null };
+  syncInputs(product);
+  renderTree();
+  buildEditor();
+  renderModel();
+}
+
+function buildShelfActions(editor, product, index) {
+  const row = document.createElement("div");
+  row.className = "source-actions";
+  for (const [action, label] of [["remove", "Удалить эту полку"], ["insert", "Вставить полку на это место"]]) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.shelfAction = action;
+    button.textContent = label;
+    button.disabled = action === "insert" && product.parameters.shelves >= MAX_SHELVES;
+    button.addEventListener("click", () => changeShelf(product, index, action));
+    row.append(button);
+  }
+  editor.append(row);
 }
 
 function renderTree() {
+  if (typeof syncPanelIdentities === "function") syncPanelIdentities();
   renderViyarExportGroups();
   const tree = byId("assembly-tree");
   tree.replaceChildren();
@@ -6061,7 +7209,7 @@ function renderTree() {
         detailButton.type = "button";
         detailButton.className = `assembly-node assembly-child${selected.productId === product.id && selected.partId === part.id ? " selected" : ""}`;
         detailButton.setAttribute("role", "treeitem");
-        detailButton.textContent = `${part.name} · ${Math.round(part.length)}×${Math.round(part.width)}×${Math.round(part.thickness)}`;
+        detailButton.textContent = `${part.name} · ${part.length}×${part.width}×${part.thickness}`;
         markSheetFit(detailButton, product, part);
         detailButton.addEventListener("click", () => selectItem(product.id, part.id));
         tree.append(detailButton);
@@ -6071,7 +7219,7 @@ function renderTree() {
         detailButton.type = "button";
         detailButton.className = `assembly-node assembly-child${selected.productId === product.id && selected.partId === part.id ? " selected" : ""}`;
         detailButton.setAttribute("role", "treeitem");
-        detailButton.textContent = `${part.name} · ${Math.round(part.length)}×${Math.round(part.width)}×${Math.round(part.thickness)}`;
+        detailButton.textContent = `${part.name} · ${part.length}×${part.width}×${part.thickness}`;
         markSheetFit(detailButton, product, part);
         detailButton.addEventListener("click", () => selectItem(product.id, part.id));
         tree.append(detailButton);
@@ -6132,8 +7280,8 @@ function renderFurnitureSetPanel(issues = null) {
     if (cabinet.type !== "cabinet") continue;
     for (const part of getProductParts(cabinet)) {
       const material = part.material || cabinet.parameters.color;
-      const thickness = Math.round(part.thickness);
-      const size = `${Math.round(part.length)}×${Math.round(part.width)} мм`;
+      const thickness = part.thickness;
+      const size = `${part.length}×${part.width} мм`;
       const name = part.name.replace(/ \d+$/, "");
       const key = [cabinet.id, name, material, thickness, size].join("|");
       const row = detailGroups.get(key) || {
@@ -6166,9 +7314,11 @@ function updateSelectedCabinet(mutator) {
     byId("furniture-set-warnings").textContent = "Выберите корпус, чтобы изменить положение комплекта.";
     return;
   }
-  mutator(product);
-  product.parameters.x = product.x;
-  product.parameters.z = product.z;
+  if (!editProduct(product.id, (target) => {
+    mutator(target);
+    target.parameters.x = target.x;
+    target.parameters.z = target.z;
+  })) return;
   renderTree();
   buildEditor();
   renderModel();
@@ -6180,31 +7330,44 @@ function selectItem(productId, partId = null, connectionId = null, hardwareCompo
   jointDraft = false;
   const product = selectedProduct();
   if (product?.type === "cabinet") syncInputs(product);
-  if (product?.type === "cabinet" && !connectionId) byId("update").click();
-  else renderModel();
+  renderModel();
   renderTree();
   buildEditor();
 }
 
-function nextPlacement(width, depth) {
-  const cabinets = products.filter((item) => item.type === "cabinet");
+function nextPlacement(width, depth, planned = []) {
+  const cabinets = [...products, ...planned].filter((item) => item.type === "cabinet");
   if (!cabinets.length) return { x: 0, z: 0 };
   const maxX = Math.max(...cabinets.map((item) => item.x + cabinetFootprint(item).width / 2));
   return { x: maxX + width / 2 + 100, z: 0 };
 }
 
-function addCabinet(parameters = readForm(), sourceInfo = undefined) {
-  if (!validCabinet(parameters)) {
+// Adds one or several cabinets in a single transaction; `extend` may add their catalogue records.
+function addCabinets(list, sourceInfo = undefined, extend = undefined) {
+  if (!list.length || !list.every((parameters) => validCabinet(parameters))) {
     displayGeometryIssues(["Невозможно создать изделие: проверьте габариты и параметры."]);
     return null;
   }
-  const position = nextPlacement(parameters.width, parameters.depth);
-  const product = newCabinet(parameters, position.x, position.z);
-  if (sourceInfo) product.sourceInfo = sourceInfo;
-  products.push(product);
-  selectItem(product.id);
+  const planned = [];
+  for (const parameters of list) {
+    const position = nextPlacement(parameters.width, parameters.depth, planned);
+    const product = newCabinet(parameters, position.x, position.z);
+    if (sourceInfo) product.sourceInfo = structuredClone(sourceInfo);
+    planned.push(product);
+  }
+  const applied = commitEdit((draft) => {
+    extend?.(draft);
+    draft.products.push(...planned);
+  });
+  if (!applied) return null;
+  const added = planned.map((product) => products.find((item) => item.id === product.id));
+  selectItem(added.at(-1).id);
   frameAssembly();
-  return product;
+  return added;
+}
+
+function addCabinet(parameters = readForm(), sourceInfo = undefined) {
+  return addCabinets([parameters], sourceInfo)?.[0] ?? null;
 }
 
 function setInputSourceTab(tabName) {
@@ -7930,15 +9093,18 @@ function confirmVoiceSetDraft() {
     return;
   }
   voiceSetPreviewBoxes = [];
+  const added = new Set(built.cabinets.map((cabinet) => cabinet.id));
+  let refusal = "";
+  if (!commitEdit((draft) => { draft.products.push(...built.cabinets); },
+    (errors) => { refusal = errors.map((error) => error.message).join(" "); })) {
+    setVoiceStatus(`Комплект не создан, проект не изменён: ${refusal}`, true);
+    return;
+  }
   try {
-    products.push(...built.cabinets);
     selectItem(built.cabinets[0].id);
     frameAssembly();
   } catch (error) {
-    for (const cabinet of built.cabinets) {
-      const at = products.indexOf(cabinet);
-      if (at >= 0) products.splice(at, 1);
-    }
+    commitEdit((draft) => { draft.products = draft.products.filter((item) => !added.has(item.id)); });
     selected = { productId: products[0]?.id || null, partId: null, connectionId: null, hardwareComponentId: null };
     renderTree();
     renderModel();
@@ -8111,7 +9277,7 @@ byId("source-panel-library").addEventListener("click", (event) => {
   const deleteButton = event.target.closest("[data-delete-template]");
   if (presetButton) {
     const parameters = modulePreset(presetButton.dataset.builtinModule);
-    if (parameters) addCabinet(parameters, { kind: "builtin-library", name: parameters.name });
+    if (parameters) proposeCabinet(parameters, { kind: "builtin-library", name: parameters.name });
     return;
   }
   if (templateButton) {
@@ -8121,7 +9287,7 @@ byId("source-panel-library").addEventListener("click", (event) => {
       if (!template || !validCabinet(template.parameters)) {
         throw new Error("Шаблон не найден или содержит недопустимые параметры.");
       }
-      addCabinet(
+      proposeCabinet(
         { ...structuredClone(template.parameters), name: template.name },
         { kind: "personal-library", name: template.name },
       );
@@ -8163,6 +9329,7 @@ byId("library-template-form").addEventListener("submit", (event) => {
       throw new Error("Шаблон с таким названием уже есть в личной библиотеке.");
     }
     const parameters = { ...structuredClone(product.parameters), name, x: 0, z: 0 };
+    delete parameters.panelIdentity;
     if (!validCabinet(parameters)) throw new Error("Параметры выбранного корпуса недопустимы.");
     templates.push({ id: `template-${Date.now()}-${++serial}`, name, parameters });
     localStorage.setItem(libraryStorageKey, JSON.stringify(templates));
@@ -8221,13 +9388,10 @@ byId("external-csv-import").addEventListener("click", () => {
     unit: byId("external-csv-unit").value,
   };
   const importedCount = pendingExternalCsv.length;
-  for (const parameters of pendingExternalCsv) {
-    const product = addCabinet(parameters, sourceInfo);
-    if (!product) {
-      byId("external-csv-status").textContent = "Импорт прерван: один из корпусов не прошёл проверку параметров.";
-      byId("external-csv-status").className = "error";
-      return;
-    }
+  if (!addCabinets(pendingExternalCsv, sourceInfo)) {
+    byId("external-csv-status").textContent = "Импорт не выполнен, проект не изменён: один из корпусов не прошёл проверку.";
+    byId("external-csv-status").className = "error";
+    return;
   }
   byId("external-csv-status").textContent =
     `Добавлено изделий: ${importedCount}. Источник «${sourceInfo.reference}», файл «${sourceInfo.name}» сохранены в свойствах и JSON проекта. Геометрия построена по параметрам FURNIX, а не перенесена из исходной 3D-модели.`;
@@ -8239,7 +9403,26 @@ byId("external-csv-import").addEventListener("click", () => {
   byId("external-source-rights").checked = false;
 });
 renderPersonalLibrary();
-mountTechTemplates(byId("tech-template-list"), {validate:validCabinet,add:addCabinet});
+mountTechTemplates(byId("tech-template-list"), {validate:validCabinet,add:proposeCabinet});
+changeWizard = createChangeWizard(document, {
+  apply: applyWizard,
+  cancel: cancelWizard,
+  setField: (name, value) => {
+    wizardSession.values = { ...wizardSession.values, [name]: value };
+    refreshWizard();
+  },
+  setChoice: (partId, recalculate) => {
+    if (recalculate) wizardSession.chosen.add(partId);
+    else wizardSession.chosen.delete(partId);
+    refreshWizard();
+  },
+});
+sidebar.prepend(changeWizard.root);
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || !wizardSession) return;
+  event.preventDefault();
+  cancelWizard();
+});
 byId("assembly-add-panel").addEventListener("click", () => {
   const product = selectedProduct();
   if (!product || product.type !== "cabinet") {
@@ -8247,8 +9430,7 @@ byId("assembly-add-panel").addEventListener("click", () => {
     return;
   }
   const part = newPanel(product.id);
-  product.customParts.push(part);
-  selectItem(product.id, part.id);
+  if (editProduct(product.id, (target) => { target.customParts.push(part); })) selectItem(product.id, part.id);
 });
 byId("assembly-duplicate").addEventListener("click", () => {
   const product = selectedProduct();
@@ -8257,8 +9439,7 @@ byId("assembly-duplicate").addEventListener("click", () => {
     const component = product.hardwareComponents?.find((item) => item.id === selected.hardwareComponentId);
     if (!component) return;
     const copy = { ...structuredClone(component), id: `hardware-${++serial}`, model: `${component.model} · копия` };
-    product.hardwareComponents.push(copy);
-    selectItem(product.id, null, null, copy.id);
+    if (editProduct(product.id, (target) => { target.hardwareComponents.push(copy); })) selectItem(product.id, null, null, copy.id);
     return;
   }
   if (selected.connectionId) {
@@ -8272,10 +9453,10 @@ byId("assembly-duplicate").addEventListener("click", () => {
     };
     const sourceComponents = (product.hardwareComponents || [])
       .filter((component) => connection.componentIds?.includes(component.id));
-    for (const component of sourceComponents) {
+    const components = sourceComponents.map((component) => {
       const id = `hardware-${++serial}`;
       copy.componentIds.push(id);
-      product.hardwareComponents.push({
+      return {
         ...structuredClone(component),
         id,
         installationPoint: {
@@ -8283,21 +9464,24 @@ byId("assembly-duplicate").addEventListener("click", () => {
           partAId: copy.partA,
           partBId: copy.partB,
         },
-      });
-    }
-    product.connections.push(copy);
-    selectItem(product.id, null, copy.id);
+      };
+    });
+    const applied = editProduct(product.id, (target) => {
+      target.hardwareComponents.push(...components);
+      target.connections.push(copy);
+    });
+    if (applied) selectItem(product.id, null, copy.id);
     return;
   }
   if (selected.partId) {
     const chosen = selectedGeneratedOrCustom();
     if (!chosen?.value) return;
     const copy = chosen.kind === "custom"
-      ? { ...chosen.value, id: `detail-${++serial}`, name: `${chosen.value.name} копия`, x: chosen.value.x + 40 }
+      ? { ...chosen.value, id: newDetailId(), name: `${chosen.value.name} копия`, x: chosen.value.x + 40 }
       : (() => {
           const box = partBox(chosen.value, product);
           return {
-            id: `detail-${++serial}`,
+            id: newDetailId(),
             name: `${chosen.value.name} копия`,
             length: box.size[0],
             width: box.size[2],
@@ -8307,7 +9491,7 @@ byId("assembly-duplicate").addEventListener("click", () => {
             z: box.center[2] - product.z,
           };
         })();
-    product.customParts.push({
+    const added = {
       id: copy.id,
       name: copy.name,
       length: copy.length,
@@ -8317,8 +9501,8 @@ byId("assembly-duplicate").addEventListener("click", () => {
       y: copy.y,
       z: copy.z,
       material: product.parameters.color,
-    });
-    selectItem(product.id, copy.id);
+    };
+    if (editProduct(product.id, (target) => { target.customParts.push(added); })) selectItem(product.id, copy.id);
     return;
   }
   if (product.type !== "cabinet") return;
@@ -8328,9 +9512,9 @@ byId("assembly-duplicate").addEventListener("click", () => {
   clone.y = product.y || 0;
   clone.rotationY = product.rotationY || 0;
   clone.overrides = structuredClone(product.overrides);
-  const copiedDetailIds = new Map();
+  const copiedDetailIds = product.parameters.panelIdentity ? copyPanelIdentity(product, clone) : new Map();
   clone.customParts = product.customParts.map((part) => {
-    const id = `detail-${++serial}`;
+    const id = newDetailId();
     copiedDetailIds.set(part.id, id);
     return { ...part, id };
   });
@@ -8356,7 +9540,20 @@ byId("assembly-duplicate").addEventListener("click", () => {
     partB: copiedDetailIds.get(connection.partB) || connection.partB,
     componentIds: (connection.componentIds || []).map((id) => copiedComponentIds.get(id)).filter(Boolean),
   }));
-  products.push(clone);
+  const copiedOperations = copyProductOperations(projectResources.assemblyPlan.operations, product.id, clone.id,
+    copiedDetailIds, () => `operation-${Date.now()}-${++serial}`);
+  if (copiedOperations.length &&
+      !validAssemblyPlan({ operations: [...projectResources.assemblyPlan.operations, ...copiedOperations] })) {
+    displayGeometryIssues(["Изделие не скопировано: план сборки превысил бы ограничение в 500 операций."]);
+    return;
+  }
+  if (product.extensions) clone.extensions = structuredClone(product.extensions);
+  const applied = commitEdit((draft) => {
+    draft.products.push(clone);
+    draft.resources.assemblyPlan.operations.push(...copiedOperations);
+    draft.diagnostics.push(...externalDependencies(copiedOperations, product.id));
+  });
+  if (!applied) return;
   selectItem(clone.id);
   frameAssembly();
 });
@@ -8370,35 +9567,44 @@ byId("assembly-delete").addEventListener("click", () => {
     return;
   }
   if (selected.partId && product.type === "cabinet") {
-    const customIndex = product.customParts.findIndex((part) => part.id === selected.partId);
-    if (customIndex >= 0) {
-      product.customParts.splice(customIndex, 1);
-      product.connections = (product.connections || []).filter((connection) =>
-        connection.partA !== selected.partId && connection.partB !== selected.partId);
-      product.hardwareComponents = (product.hardwareComponents || []).filter((component) =>
-        component.installationPoint?.partId !== selected.partId &&
-        component.installationPoint?.partAId !== selected.partId &&
-        component.installationPoint?.partBId !== selected.partId);
-    }
-    else delete product.overrides[selected.partId];
+    const partId = selected.partId;
+    const applied = editProduct(product.id, (target) => {
+      const customIndex = target.customParts.findIndex((part) => part.id === partId);
+      if (customIndex < 0) {
+        delete target.overrides[partId];
+        return;
+      }
+      target.customParts.splice(customIndex, 1);
+      target.connections = (target.connections || []).filter((connection) =>
+        connection.partA !== partId && connection.partB !== partId);
+      target.hardwareComponents = (target.hardwareComponents || []).filter((component) =>
+        component.installationPoint?.partId !== partId &&
+        component.installationPoint?.partAId !== partId &&
+        component.installationPoint?.partBId !== partId);
+    });
+    if (!applied) return;
     selected.partId = null;
   } else if (selected.hardwareComponentId) {
-    product.hardwareComponents = (product.hardwareComponents || [])
-      .filter((component) => component.id !== selected.hardwareComponentId);
+    const componentId = selected.hardwareComponentId;
+    if (!editProduct(product.id, (target) => {
+      target.hardwareComponents = (target.hardwareComponents || []).filter((component) => component.id !== componentId);
+    })) return;
     selected.hardwareComponentId = null;
   } else if (selected.connectionId) {
-    const connection = product.connections.find((item) => item.id === selected.connectionId);
-    const removedComponentIds = new Set(connection?.componentIds || []);
-    product.hardwareComponents = (product.hardwareComponents || [])
-      .filter((component) => !removedComponentIds.has(component.id));
-    product.connections = (product.connections || []).filter((connection) => connection.id !== selected.connectionId);
+    const connectionId = selected.connectionId;
+    if (!editProduct(product.id, (target) => {
+      const connection = target.connections.find((item) => item.id === connectionId);
+      const removed = new Set(connection?.componentIds || []);
+      target.hardwareComponents = (target.hardwareComponents || []).filter((component) => !removed.has(component.id));
+      target.connections = (target.connections || []).filter((item) => item.id !== connectionId);
+    })) return;
     selected.connectionId = null;
   } else {
     if (products.length === 1) {
       displayGeometryIssues(["В проекте должно остаться хотя бы одно изделие."]);
       return;
     }
-    products.splice(products.indexOf(product), 1);
+    if (!commitEdit((draft) => { draft.products = draft.products.filter((item) => item.id !== product.id); })) return;
     selected = { productId: products[0].id, partId: null, connectionId: null, hardwareComponentId: null };
   }
   selectItem(selected.productId);
@@ -8449,27 +9655,49 @@ byId("furniture-set-controls").addEventListener("click", (event) => {
   }
 });
 
-byId("update").addEventListener("click", () => {
+function applyParameterForm({ preview }) {
   const product = selectedProduct();
   if (!product || product.type !== "cabinet") return;
   const parameters = readForm();
+  if (product.parameters.construction) parameters.construction = structuredClone(product.parameters.construction);
+  if (product.parameters.constructionOptions) parameters.constructionOptions = structuredClone(product.parameters.constructionOptions);
+  if (product.parameters.hardwareSystem) parameters.hardwareSystem = structuredClone(product.parameters.hardwareSystem);
+  if (product.parameters.hardwareRuleSet) parameters.hardwareRuleSet = structuredClone(product.parameters.hardwareRuleSet);
   if (!validCabinet(parameters)) {
     byId("errors").textContent = "Модель не обновлена: проверьте параметры. Ширина и высота 300–3000 мм, глубина 200–1200 мм, толщина 10–40 мм, полок 0–12, ящиков 0–4, дверей 0–2.";
     return;
   }
   byId("errors").textContent = "";
-  product.name = parameters.name;
-  product.parameters = {
-    ...parameters,
-    x: product.x,
-    z: product.z,
-    ...(product.parameters.layout ? { layout: product.parameters.layout } : {}),
+  const settings = readSheetSettings();
+  const change = {
+    productId: product.id,
+    title: `Изменение: ${product.name}`,
+    mutate: (draft) => {
+      draft.settings = settings ?? draft.settings;
+      const target = draft.products.find((item) => item.id === product.id);
+      target.name = parameters.name;
+      target.parameters = {
+        ...unknownParameters(target.parameters),
+        ...structuredClone(parameters),
+        x: target.x,
+        z: target.z,
+        ...(target.parameters.layout ? { layout: target.parameters.layout } : {}),
+        ...(target.parameters.panelIdentity ? { panelIdentity: target.parameters.panelIdentity } : {}),
+        ...(target.parameters.construction ? { construction: structuredClone(target.parameters.construction) } : {}),
+      };
+    },
+    refuse: () => { byId("errors").textContent = "Модель не обновлена: изменение нарушает целостность проекта."; },
+    after: () => {
+      syncInputs(product);
+      renderTree();
+      buildEditor();
+      renderModel();
+    },
   };
-  syncInputs(product);
-  renderTree();
-  buildEditor();
-  renderModel();
-});
+  if (preview) proposeChange(change);
+  else if (commitEdit(change.mutate, change.refuse)) change.after();
+}
+byId("update").addEventListener("click", () => applyParameterForm({ preview: true }));
 
 function downloadFile(name, data, type) {
   const url = URL.createObjectURL(new Blob([data], { type }));
@@ -8490,7 +9718,7 @@ function resolveImportedPartId(product, detailIds, id) {
   if (cleanedId.startsWith("part-")) {
     try {
       const decodedName = decodeURIComponent(cleanedId.slice(5));
-      const matchingPart = parts.find((part) => part.name === decodedName);
+      const matchingPart = parts.find((part) => !part.id.startsWith("p1:") && part.name === decodedName);
       if (matchingPart) return matchingPart.id;
     } catch (error) {
       if (!(error instanceof URIError)) throw error;
@@ -8499,15 +9727,52 @@ function resolveImportedPartId(product, detailIds, id) {
   return cleanedId;
 }
 
+function liveParts() {
+  return new Map(products.map((product) => [product.id, new Set(getProductParts(product).map((part) => part.id))]));
+}
+
+function projectDocument(snapshot = projectSnapshot()) {
+  const operations = projectResources.assemblyPlan.operations;
+  const extra = (list) => (list?.length ? { extensions: list } : {});
+  return {
+    format: "furnix.project",
+    version: 5,
+    projectId: projectResources.id,
+    revision: projectResources.revision,
+    history: projectResources.history,
+    resources: {
+      cutSettings: projectResources.cutSettings,
+      collisionSettings: projectResources.collisionSettings,
+      environmentZones: projectResources.environmentZones,
+      assemblyPlan: { ...projectResources.assemblyPlan, ...extra(projectResources.planExtensions) },
+      materials: projectResources.materials,
+      remnants: projectResources.remnants,
+      supplierProfile: projectResources.supplierProfile,
+      liftCalculations: projectResources.liftCalculations,
+      liftSpecificationItems: projectResources.liftSpecificationItems,
+      estimates: projectResources.estimates,
+      ...extra(projectResources.resourceExtensions),
+    },
+    activeProductId: selected.productId,
+    activeConnectionId: selected.connectionId,
+    settings: { ...snapshot.settings, ...extra(projectResources.settingsExtensions) },
+    products,
+    diagnostics: [...activeExternal(projectResources.diagnostics, operations), ...lostTargets(operations, liveParts())],
+    ...extra(projectResources.extensions),
+  };
+}
+
 byId("save").onclick = () => {
   try {
     const resources = readResourceForm();
     const collision = readCollisionForm();
-    projectResources.cutSettings = resources.cutSettings;
-    projectResources.materials = resources.materials;
-    projectResources.remnants = resources.remnants;
-    projectResources.collisionSettings = collision.collisionSettings;
-    projectResources.environmentZones = collision.environmentZones;
+    editResources((draft, whole) => {
+      Object.assign(draft, {
+        cutSettings: resources.cutSettings, materials: resources.materials, remnants: resources.remnants,
+        collisionSettings: collision.collisionSettings, environmentZones: collision.environmentZones,
+      });
+      whole.settings = readSheetSettings() ?? whole.settings;
+    });
     projectResources.revision++;
     const snapshot = projectSnapshot();
     projectResources.history.push({
@@ -8517,29 +9782,7 @@ byId("save").onclick = () => {
     });
     projectResources.history = projectResources.history.slice(-10);
     updateRevisionOptions();
-    downloadFile("furnix-project.json", JSON.stringify({
-      format: "furnix.project",
-      version: 4,
-      projectId: projectResources.id,
-      revision: projectResources.revision,
-      history: projectResources.history,
-      resources: {
-        cutSettings: projectResources.cutSettings,
-        collisionSettings: projectResources.collisionSettings,
-        environmentZones: projectResources.environmentZones,
-        assemblyPlan: projectResources.assemblyPlan,
-        materials: projectResources.materials,
-        remnants: projectResources.remnants,
-        supplierProfile: projectResources.supplierProfile,
-        liftCalculations: projectResources.liftCalculations,
-        liftSpecificationItems: projectResources.liftSpecificationItems,
-        estimates: projectResources.estimates,
-      },
-      activeProductId: selected.productId,
-      activeConnectionId: selected.connectionId,
-      settings: snapshot.settings,
-      products,
-    }, null, 2), "application/json");
+    downloadFile("furnix-project.json", JSON.stringify(projectDocument(snapshot), null, 2), "application/json");
     byId("resource-status").textContent = `Проект сохранён как редакция ${projectResources.revision}. В историю включён полный снимок состава и настроек.`;
   } catch (error) {
     byId("resource-status").textContent = error.message;
@@ -8557,7 +9800,7 @@ byId("file").onchange = async (event) => {
     const importedPartIds = new Map();
     const importedConnectionIds = new Map();
     if (data.format !== "furnix.project") throw new Error("Неизвестный формат проекта.");
-    if ([2, 3, 4].includes(data.version) && Array.isArray(data.products) && data.products.length) {
+    if ([2, 3, 4, 5].includes(data.version) && Array.isArray(data.products) && data.products.length) {
       if (data.settings !== undefined && (
         !["2800x2070", "2750x1830", "2440x1220"].includes(data.settings.sheet) ||
         !Number.isFinite(data.settings.kerf) || data.settings.kerf < 0 || data.settings.kerf > 12 ||
@@ -8566,7 +9809,7 @@ byId("file").onchange = async (event) => {
       const historyRevisions = Array.isArray(data.history)
         ? data.history.map((revision) => revision?.revision)
         : [];
-      if (data.version === 4 && (!validResourceBundle(data.resources) ||
+      if ([4, 5].includes(data.version) && (!validResourceBundle(data.resources) ||
           !Array.isArray(data.history) || data.history.length > 10 ||
           !Number.isInteger(data.revision) || data.revision < 0 ||
           new Set(historyRevisions).size !== historyRevisions.length ||
@@ -8597,10 +9840,12 @@ byId("file").onchange = async (event) => {
               throw new Error("В проекте повреждены правки базовых деталей.");
             }
             for (const [partId, value] of Object.entries(item.overrides)) {
-              if (!partId.startsWith("part-") || !validPart(value)) {
+              if (!/^(part-|p1:)/.test(partId) || !validPart(value)) {
                 throw new Error("В проекте есть правка детали с недопустимыми свойствами.");
               }
               overrides[partId] = {
+                ...overrideFinish(value),
+                ...withExtensions(value, KNOWN_KEYS.override, data.version),
                 name: value.name.trim().slice(0, 80),
                 length: value.length,
                 width: value.width,
@@ -8613,9 +9858,10 @@ byId("file").onchange = async (event) => {
           }
           const detailIds = new Map();
           const customParts = (item.customParts || []).map((part) => {
-            const id = `detail-${++serial}`;
-            detailIds.set(part.id, id);
+            const id = importedDetailId(part.id, new Set(detailIds.values()));
+            detailIds.set(part.id ?? id, id);
             return {
+              ...withExtensions(part, KNOWN_KEYS.part, data.version),
               id,
               name: part.name.trim().slice(0, 80),
               length: part.length,
@@ -8631,6 +9877,7 @@ byId("file").onchange = async (event) => {
           const id = `product-${++serial}`;
           importedIds.set(item.id, id);
           const importedProduct = {
+            ...withExtensions(item, KNOWN_KEYS.product, data.version),
             id,
             type: "cabinet",
             name: String(item.name || "Изделие").slice(0, 80),
@@ -8645,6 +9892,8 @@ byId("file").onchange = async (event) => {
             hardwareComponents: [],
             ...(item.sourceInfo ? { sourceInfo: structuredClone(item.sourceInfo) } : {}),
           };
+          // Derived BOM from the file is never trusted: rebuild from validated selection/rules.
+          if (typeof syncHardwareBom === "function") syncHardwareBom(importedProduct);
           const partIdMap = new Map();
           importedPartIds.set(item.id, partIdMap);
           for (const sourcePart of [...generatedParts(item), ...(item.customParts || [])]) {
@@ -8654,7 +9903,7 @@ byId("file").onchange = async (event) => {
             if (targetPart) partIdMap.set(sourcePart.id, targetPart.id);
           }
           const hardwareIds = new Map();
-          if ([3, 4].includes(data.version)) {
+          if ([3, 4, 5].includes(data.version)) {
             if (!Array.isArray(item.hardwareComponents) || item.hardwareComponents.length > 2000 ||
                 !item.hardwareComponents.every(validHardwareComponent)) {
               throw new Error("Список компонентов крепежа повреждён или слишком велик.");
@@ -8683,10 +9932,11 @@ byId("file").onchange = async (event) => {
           }
           importedProduct.connections = (item.connections || []).map((connection) => {
             const isLegacyConnection = data.version === 2 && connection?.type === "confirmat-6.4x50";
-            if (!isLegacyConnection && (![3, 4].includes(data.version) || connection?.type !== "confirmat-joint")) {
+            if (!isLegacyConnection && (![3, 4, 5].includes(data.version) || connection?.type !== "confirmat-joint")) {
               throw new Error("В проекте есть неподдерживаемый тип соединения.");
             }
             const candidate = {
+              ...withExtensions(connection, KNOWN_KEYS.connection, data.version),
               id: `connection-${++serial}`,
               name: "Конфирмат 6,4×50",
               type: "confirmat-joint",
@@ -8727,8 +9977,7 @@ byId("file").onchange = async (event) => {
                 throw new Error("У компонентов соединения повреждены точки установки.");
               }
             }
-            const validation = connectionPositions(importedProduct, candidate);
-            if (validation.error) throw new Error(`Невозможно восстановить соединение: ${validation.error}`);
+            // A joint that no longer fits its panels is kept: the project check reports it and blocks production.
             importedConnectionIds.set(connection.id, candidate.id);
             return candidate;
           });
@@ -8752,13 +10001,29 @@ byId("file").onchange = async (event) => {
     } else {
       throw new Error("Версия файла не поддерживается.");
     }
+    const identities = imported.map((product) => product.parameters.panelIdentity).filter(Boolean);
+    if (new Set(identities.map((identity) => identity.productKey)).size !== identities.length ||
+        imported.some((product) => product.parameters.panelIdentity &&
+          !identityMatchesParameters(product.parameters))) {
+      throw new Error("В проекте повреждены устойчивые идентификаторы панелей.");
+    }
+    if (data.version === 5 && !validDiagnostics(data.diagnostics)) {
+      throw new Error("В проекте повреждён список диагностики.");
+    }
+    // Collected before anything is assigned: a malformed value rejects the whole file.
+    const preserved = {
+      extensions: collectExtensions(data, KNOWN_KEYS.project, data.version),
+      resourceExtensions: collectExtensions(data.resources, KNOWN_KEYS.resources, data.version),
+      planExtensions: collectExtensions(data.resources?.assemblyPlan, KNOWN_KEYS.plan, data.version),
+      settingsExtensions: collectExtensions(data.settings, KNOWN_KEYS.settings, data.version),
+    };
     products.splice(0, products.length, ...imported);
-    if ([2, 3, 4].includes(data.version) && data.settings) {
+    if ([2, 3, 4, 5].includes(data.version) && data.settings) {
       byId("sheet").value = data.settings.sheet;
       byId("kerf").value = data.settings.kerf;
       byId("edgeThickness").value = data.settings.edgeThickness;
     }
-    if (data.version === 4) {
+    if ([4, 5].includes(data.version)) {
       projectResources = {
         id: typeof data.projectId === "string" && data.projectId ? data.projectId : `project-${Date.now()}`,
         revision: Number.isInteger(data.revision) && data.revision >= 0 ? data.revision : 0,
@@ -8767,13 +10032,14 @@ byId("file").onchange = async (event) => {
         collisionSettings: structuredClone(data.resources.collisionSettings || defaultCollisionSettings()),
         environmentZones: structuredClone(data.resources.environmentZones || []),
         assemblyPlan: structuredClone(data.resources.assemblyPlan || defaultAssemblyPlan()),
-        materials: structuredClone(data.resources.materials),
+        materials: withRequiredMaterials(structuredClone(data.resources.materials), defaultMaterialCatalog()),
         remnants: structuredClone(data.resources.remnants),
         supplierProfile: structuredClone(data.resources.supplierProfile || defaultSupplierProfile()),
         estimates: structuredClone(data.resources.estimates || []),
         liftCalculations: structuredClone(data.resources.liftCalculations || []),
         liftSpecificationItems: structuredClone(data.resources.liftSpecificationItems || []),
       };
+      projectResources.assemblyPlan = { operations: projectResources.assemblyPlan.operations };
       projectResources.assemblyPlan.operations = projectResources.assemblyPlan.operations.map((operation) => ({
         ...operation,
         productId: importedIds.get(operation.productId) || operation.productId,
@@ -8796,6 +10062,11 @@ byId("file").onchange = async (event) => {
         materials: defaultMaterialCatalog(),
       };
     }
+    Object.assign(projectResources, preserved, {
+      diagnostics: (data.version === 5 ? data.diagnostics : [])
+        .filter((item) => item.code === "EXTERNAL_DEPENDENCY")
+        .map((item) => ({ ...item, productId: importedIds.get(item.productId) || item.productId })),
+    });
     selected = {
       productId: importedIds.get(data.activeProductId) || products[0].id,
       partId: null,
@@ -8810,10 +10081,11 @@ byId("file").onchange = async (event) => {
     renderResourceControls();
     liftControls.refreshStorage();
     syncInputs(selectedProduct());
-    byId("update").click();
+    applyParameterForm({ preview: false });
     renderTree();
     buildEditor();
     frameAssembly();
+    projectResources.sheetSettings = readSheetSettings();
     undoHistory.reset();
     renderUndoControls();
   } catch (error) {
@@ -8893,7 +10165,11 @@ byId("project-self-check").addEventListener("click", () => {
   }
 });
 
-byId("assembly-spec-csv").onclick = () => {
+byId("assembly-spec-csv").onclick = async () => {
+  if (products.some(product => /^3860-[12]SB$/.test(product.parameters?.construction?.id))) {
+    try { await precisionPanel.ensureSources(); }
+    catch(error) { byId("errors").textContent=error.message;return; }
+  }
   downloadFile("furnix-full-specification.csv", csvText(specificationRows()), "text/csv;charset=utf-8");
 };
 byId("viyar-export-csv").addEventListener("click", () => {
@@ -8930,12 +10206,42 @@ byId("assembly-dxf").onclick = () => {
   downloadFile("furnix-part-outlines.dxf", dxfDocument(), "application/dxf;charset=utf-8");
 };
 
-byId("csv").onclick = () => {
-  const rows = [["Изделие", "Деталь", "Длина_X_мм", "Ширина_Z_мм", "Толщина_Y_мм", "Материал"]];
+byId("csv").onclick = async () => {
+  try {
+    if (products.some(product => /^3860-[12]SB$/.test(product.parameters?.construction?.id))) {
+      await precisionPanel.ensureSources();
+    }
+  } catch (error) {
+    byId("errors").textContent = error.message;
+    return;
+  }
+  const rows = [["Изделие", "Деталь", "Длина_X_мм", "Ширина_Z_мм", "Толщина_Y_мм", "Материал",
+    "Количество", "Позиция", "Кромка_L1", "Кромка_L2", "Кромка_W1", "Кромка_W2", "Текстура", "Статус", "Источник"]];
   for (const product of products) {
     if (product.type !== "cabinet") continue;
-    for (const part of [...generatedParts(product), ...product.customParts]) {
-      rows.push([product.name, part.name, Math.round(part.length), Math.round(part.width), Math.round(part.thickness), part.material || product.parameters.color]);
+    const precision = /^3860-[12]SB$/.test(product.parameters?.construction?.id);
+    if (precision) {
+      const bom = buildPrecisionBom([product], getProductParts, projectResources.materials, precisionPanel.getMountingSource(product));
+      for (const part of bom.panels) {
+        const edgeNames = ["L1", "L2", "W1", "W2"];
+        const edgeThickness = part.edgeBands.map((band, index) => band ? `${edgeNames[index]}:${band.thickness ?? "не подтверждена"}мм` : "");
+        const material = projectResources.materials.find(item => item.code === part.material);
+        rows.push([product.name, part.name, part.length, part.width, part.thickness, part.material,
+          part.quantity, part.position, ...edgeThickness, material?.grain || "не задано", part.status,
+          part.source?.assembly || "контрольный профиль"]);
+      }
+      continue;
+    }
+    for (const part of [...getProductParts(product), ...product.customParts]) {
+      const material = projectResources.materials.find(item => item.code === (part.material || product.parameters.color));
+      const edgeNames = ["L1", "L2", "W1", "W2"];
+      const edgeThickness = (part.edges || [false, false, false, false]).map((on, index) => on
+        ? `${edgeNames[index]}:не подтверждена`
+        : "");
+      rows.push([product.name, part.name, part.length, part.width, part.thickness,
+        part.material || product.parameters.color, part.quantity || 1, part.position || part.id,
+        ...edgeThickness, material?.grain || "directional", part.verification || "UNVERIFIED",
+        part.source || "параметрическая генерация"]);
     }
     for (const connection of product.connections || []) {
       for (const component of (product.hardwareComponents || [])
@@ -8955,7 +10261,65 @@ byId("csv").onclick = () => {
   downloadFile("furnix-project-parts.csv", `\ufeff${csv}`, "text/csv;charset=utf-8");
 };
 
-byId("hardware-csv").onclick = () => {
+byId("hardware-csv").textContent = "CSV Hardware BOM";
+byId("hardware-csv").onclick = () => hardwareBomPanel.exportHardware();
+const drillOperationsCsv = document.createElement("button");
+drillOperationsCsv.id = "drill-operations-csv";
+drillOperationsCsv.textContent = "CSV Drill Operations";
+drillOperationsCsv.type = "button";
+byId("hardware-csv").parentElement.append(drillOperationsCsv);
+drillOperationsCsv.onclick = async () => {
+  try {
+    if (products.some(product => /^3860-[12]SB$/.test(product.parameters?.construction?.id))) {
+      await precisionPanel.ensureSources();
+    }
+  } catch (error) {
+    byId("errors").textContent = error.message;
+    return;
+  }
+  const rows = [["Изделие", "Деталь", "Экземпляр", "№", "Тип", "Сторона", "Привязка",
+    "X_мм", "Y_мм", "Диаметр_мм", "Глубина_мм", "Примечание", "Источник", "Статус"]];
+  const skipped = [];
+  for (const product of products) {
+    if (product.type === "cabinet" && product.parameters?.constructionOptions?.hinges?.article) {
+      const installation = getHingeInstallation(product);
+      if (installation.reason) skipped.push(`${product.name}: ${installation.reason}`);
+      installation.operations.forEach((op, index) => {
+        rows.push([product.name, op.partId, op.instance, index + 1, "drilling", op.face, op.anchor,
+          op.x, op.y, op.diameter, op.depth, op.kind,
+          op.source.document + " · " + op.source.version + " · " + op.source.locator, op.status]);
+      });
+    }
+    if (!/^3860-[12]SB$/.test(product.parameters?.construction?.id)) continue;
+    const bom = buildPrecisionBom([product], getProductParts, projectResources.materials, precisionPanel.getMountingSource(product));
+    for (const operation of bom.operations) {
+      rows.push([product.name, operation.part_id, operation.instance ?? "", operation.number ?? "",
+        operation.type, operation.face_source || operation.face || "", operation.anchor_source || "",
+        operation.x_mm ?? "", operation.y_mm ?? "", operation.diameter_mm ?? "",
+        operation.depth_source_mm ?? operation.depth_mm ?? "", operation.note_source || "",
+        operation.sourceVersion || operation.source || "контрольный профиль", operation.status || "UNVERIFIED"]);
+    }
+    for (const operation of bom.derivedOperations) {
+      rows.push([product.name, operation.partId, "", "", operation.type, "", "",
+        "", "", "", operation.depth_mm ?? "", operation.basis || "", "выведено из размеров",
+        operation.status || "UNVERIFIED"]);
+    }
+  }
+  const csv = rows.map((row) => row.map((value) =>
+    `"${String(value ?? "").replaceAll('"', '""')}"`).join(";")).join("\r\n");
+  if (rows.length === 1) {
+    byId("errors").textContent = ["Нет операций сверления для экспорта.", ...skipped].join(" ");
+    return;
+  }
+  if (skipped.length) byId("errors").textContent = skipped.join(" ");
+  downloadFile("furnix-drill-operations.csv", `\ufeff${csv}`, "text/csv;charset=utf-8");
+};
+const manualHardwareCsv = document.createElement("button");
+manualHardwareCsv.id = "manual-hardware-csv";
+manualHardwareCsv.textContent = "CSV ручного кріплення";
+manualHardwareCsv.type = "button";
+byId("hardware-csv").parentElement.append(manualHardwareCsv);
+manualHardwareCsv.onclick = () => {
   const rows = [[
     "Изделие", "Группа", "Тип", "Модель", "Длина_мм", "Диаметр_мм", "Ширина_мм", "Высота_мм",
     "Ссылка_на_установку", "Деталь_A", "Деталь_B", "Отступ_мм", "Позиция", "Позиций_в_наборе",
@@ -8989,6 +10353,138 @@ byId("hardware-csv").onclick = () => {
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 let sketchMode = null;
+let cornerDrag = null;
+const cornerHandles = cabinetCornerSigns.map(signs => {
+  const handle = document.createElement("button");
+  handle.type = "button";
+  handle.className = "resize-corner";
+  handle.hidden = true;
+  handle.tabIndex = -1;
+  handle.title = "Перетащите угол: ширина и высота. Shift: глубина и высота.";
+  handle.setAttribute("aria-label", "Изменить размеры за угол корпуса");
+  handle.addEventListener("pointerdown", event => beginCornerDrag(event, handle, signs));
+  handle.addEventListener("pointermove", queueCornerResize);
+  handle.addEventListener("pointerup", event => finishCornerDrag(event));
+  handle.addEventListener("pointercancel", event => finishCornerDrag(event, true));
+  handle.addEventListener("lostpointercapture", event => finishCornerDrag(event, true));
+  viewport.append(handle);
+  return { handle, signs };
+});
+
+function projectResizePoint(product, local, width, height) {
+  const point = new THREE.Vector3(...cabinetLocalToWorldPoint(product, local)).multiplyScalar(0.001).project(activeCamera);
+  return { x: (point.x + 1) * width / 2, y: (1 - point.y) * height / 2, depth: point.z };
+}
+
+function positionCornerHandles() {
+  const product = selectedProduct();
+  const visible = activeView === "3d" && product?.type === "cabinet" && !sketchMode?.isDrawing();
+  const width = viewport.clientWidth, height = viewport.clientHeight;
+  const shown = cornerDrag?.preview && cornerDrag.product === product ? { ...product, ...cornerDrag.preview } : product;
+  for (const { handle, signs } of cornerHandles) {
+    const point = visible ? projectResizePoint(shown, cabinetCorner(shown.parameters, signs), width, height) : null;
+    handle.hidden = !point || point.depth < -1 || point.depth > 1 || point.x < 0 || point.x > width || point.y < 0 || point.y > height;
+    if (!handle.hidden) {
+      handle.style.left = `${point.x}px`;
+      handle.style.top = `${point.y}px`;
+    }
+  }
+}
+
+function beginCornerDrag(event, handle, signs) {
+  const product = selectedProduct();
+  if (event.button !== 0 || cornerDrag || activeView !== "3d" || product?.type !== "cabinet" || sketchMode?.isDrawing()) return;
+  event.preventDefault();
+  const before = { parameters: product.parameters, x: product.x, y: product.y, z: product.z };
+  const start = cabinetCorner(before.parameters, signs);
+  const width = viewport.clientWidth, height = viewport.clientHeight;
+  const projected = projectResizePoint(product, start, width, height);
+  const screenAxis = axis => {
+    const end = [...start];
+    end[axis] += 100;
+    const point = projectResizePoint(product, end, width, height);
+    return [(point.x - projected.x) / 100, (point.y - projected.y) / 100];
+  };
+  const horizontalAxis = event.shiftKey ? 2 : 0;
+  cornerDrag = {
+    product, before, signs, handle, horizontalAxis, pointerId: event.pointerId,
+    horizontal: screenAxis(horizontalAxis), vertical: screenAxis(1),
+    startX: event.clientX, startY: event.clientY, controlsEnabled: controls.enabled,
+    frame: null, pending: null,
+  };
+  handle.setPointerCapture(event.pointerId);
+  controls.enabled = false;
+}
+
+function applyCornerResize(drag, event) {
+  if (selectedProduct() !== drag.product) return;
+  const offset = [event.clientX - drag.startX, event.clientY - drag.startY];
+  const [horizontal, vertical] = projectedResizeDelta(offset, drag.horizontal, drag.vertical);
+  const delta = [0, vertical, 0];
+  delta[drag.horizontalAxis] = horizontal;
+  const base = drag.before.parameters;
+  const dividers = cabinetDividerCount(base);
+  const minimumWidth = Math.max(300, (dividers + 2) * base.thickness + (dividers + 1) * 100);
+  const { dimensions, shift } = resizeFromCorner(base, drag.signs, delta, minimumWidth);
+  const shown = drag.preview ?? drag.before;
+  if (Object.entries(dimensions).every(([key, value]) => shown.parameters[key] === value)) return;
+  const [x, y, z] = cabinetLocalToWorldPoint({ ...drag.before, rotationY: drag.product.rotationY }, shift);
+  const parameters = { ...base, ...dimensions, x, z };
+  if (!validCabinet(parameters) || !validCabinetPlacement({ x, y, z, rotationY: drag.product.rotationY })) return;
+  drag.preview = { parameters, x, y, z };
+  drawPreview(drag);
+}
+
+// Shows a draft cabinet without keeping it in the project: it is put in place only while drawing.
+function drawPreview(drag) {
+  const { parameters, x, y, z } = drag.product;
+  Object.assign(drag.product, drag.preview);
+  try {
+    drawModel();
+  } finally {
+    Object.assign(drag.product, { parameters, x, y, z });
+  }
+}
+
+function queueCornerResize(event) {
+  const drag = cornerDrag;
+  if (!drag || drag.pointerId !== event.pointerId) return;
+  drag.pending = event;
+  if (drag.frame !== null) return;
+  drag.frame = requestAnimationFrame(() => {
+    drag.frame = null;
+    applyCornerResize(drag, drag.pending);
+  });
+}
+
+function finishCornerDrag(event, cancelled = false) {
+  const drag = cornerDrag;
+  if (!drag || (event && drag.pointerId !== event.pointerId)) return;
+  if (drag.frame !== null) cancelAnimationFrame(drag.frame);
+  if (!cancelled) applyCornerResize(drag, event);
+  cornerDrag = null;
+  controls.enabled = drag.controlsEnabled;
+  if (drag.handle.hasPointerCapture(drag.pointerId)) drag.handle.releasePointerCapture(drag.pointerId);
+  let refusal = null;
+  if (!cancelled && drag.preview) commitEdit((draft) => {
+    Object.assign(draft.products.find((item) => item.id === drag.product.id), structuredClone(drag.preview));
+  }, (errors) => { refusal = errors; });
+  // An accepted drag is one undo step; a cancelled or refused one only redraws the unchanged project.
+  if (drag.preview) renderModel();
+  if (selectedProduct() === drag.product) {
+    syncInputs(drag.product);
+    renderTree();
+    buildEditor();
+  }
+  if (refusal) displayGeometryIssues(refusal.map((error) => `Изменение не применено. ${error.message}`));
+  renderUndoControls();
+}
+
+document.addEventListener("keydown", event => {
+  if (!cornerDrag || event.key !== "Escape") return;
+  event.preventDefault();
+  finishCornerDrag(null, true);
+});
 renderer.domElement.addEventListener("pointerdown", (event) => {
   if (sketchMode?.isDrawing()) return;
   const rect = renderer.domElement.getBoundingClientRect();
@@ -9010,6 +10506,7 @@ new ResizeObserver(resize).observe(viewport);
 function animate() {
   controls.update();
   renderer.render(scene, activeCamera);
+  positionCornerHandles();
   requestAnimationFrame(animate);
 }
 
@@ -9019,11 +10516,10 @@ byId("resource-save").addEventListener("click", () => {
   try {
     const resources = readResourceForm();
     const collision = readCollisionForm();
-    projectResources.cutSettings = resources.cutSettings;
-    projectResources.materials = resources.materials;
-    projectResources.remnants = resources.remnants;
-    projectResources.collisionSettings = collision.collisionSettings;
-    projectResources.environmentZones = collision.environmentZones;
+    editResources((draft) => Object.assign(draft, {
+      cutSettings: resources.cutSettings, materials: resources.materials, remnants: resources.remnants,
+      collisionSettings: collision.collisionSettings, environmentZones: collision.environmentZones,
+    }));
     refreshMaterialSelects();
     buildEditor();
     renderModel();
@@ -9073,8 +10569,9 @@ document.querySelectorAll("[data-collision-setting]").forEach((input) => {
   input.addEventListener("change", () => {
     try {
       const collision = readCollisionForm();
-      projectResources.collisionSettings = collision.collisionSettings;
-      projectResources.environmentZones = collision.environmentZones;
+      editResources((resources) => Object.assign(resources, {
+        collisionSettings: collision.collisionSettings, environmentZones: collision.environmentZones,
+      }));
       renderModel();
     } catch (error) {
       byId("collision-report").className = "error";
@@ -9107,7 +10604,7 @@ byId("environment-zone-form").addEventListener("submit", (event) => {
     byId("collision-report").textContent = "В проекте разрешено не более 200 объёмных зон.";
     return;
   }
-  projectResources.environmentZones.push(zone);
+  if (!commitEdit((draft) => { draft.resources.environmentZones.push(zone); })) return;
   form.reset();
   renderCollisionControls();
   renderModel();
@@ -9115,16 +10612,18 @@ byId("environment-zone-form").addEventListener("submit", (event) => {
 byId("environment-zone-list").addEventListener("click", (event) => {
   const remove = event.target.closest("[data-remove-zone]");
   if (!remove) return;
-  projectResources.environmentZones = projectResources.environmentZones
-    .filter((zone) => zone.id !== remove.dataset.removeZone);
+  if (!commitEdit((draft) => {
+    draft.resources.environmentZones = draft.resources.environmentZones.filter((zone) => zone.id !== remove.dataset.removeZone);
+  })) return;
   renderCollisionControls();
   renderModel();
 });
 byId("collision-check").addEventListener("click", () => {
   try {
     const collision = readCollisionForm();
-    projectResources.collisionSettings = collision.collisionSettings;
-    projectResources.environmentZones = collision.environmentZones;
+    editResources((resources) => Object.assign(resources, {
+      collisionSettings: collision.collisionSettings, environmentZones: collision.environmentZones,
+    }));
     renderModel();
   } catch (error) {
     byId("collision-report").className = "error";
@@ -9167,21 +10666,30 @@ byId("assembly-plan-operations").addEventListener("click", (event) => {
         throw new Error("Проверьте параметры операции и выбранную деталь.");
       }
       const operations = projectResources.assemblyPlan.operations.map((operation) =>
-        operation.id === updated.id ? updated : operation);
+        operation.id === updated.id ? { ...operation, ...updated } : operation);
       const nextPlan = { operations };
       if (!validAssemblyPlan(nextPlan)) {
         throw new Error("Операция содержит повторяющиеся или недопустимые зависимости.");
       }
-      projectResources.assemblyPlan = nextPlan;
+      let map = new Map();
+      commitEdit((draft) => {
+        draft.resources.assemblyPlan = structuredClone(nextPlan);
+        draft.diagnostics = draft.diagnostics.filter((item) => item.operationId !== updated.id);
+        map = bindInDraft(draft, updated);
+      }, refuseByThrowing);
+      followPanelKeys(map);
+      renderTree();
       renderModel();
     } else if (remove) {
       const removedId = remove.dataset.removeOperation;
-      projectResources.assemblyPlan.operations = projectResources.assemblyPlan.operations
-        .filter((operation) => operation.id !== removedId)
-        .map((operation) => ({
-          ...operation,
-          dependsOn: operation.dependsOn.filter((dependencyId) => dependencyId !== removedId),
-        }));
+      commitEdit((draft) => {
+        draft.resources.assemblyPlan.operations = draft.resources.assemblyPlan.operations
+          .filter((operation) => operation.id !== removedId)
+          .map((operation) => ({
+            ...operation,
+            dependsOn: operation.dependsOn.filter((dependencyId) => dependencyId !== removedId),
+          }));
+      }, refuseByThrowing);
       renderModel();
     }
   } catch (error) {
@@ -9329,30 +10837,38 @@ byId("resource-restore").addEventListener("click", () => {
     byId("resource-status").textContent = "Выбранная редакция отсутствует или повреждена.";
     return;
   }
-  products.splice(0, products.length, ...structuredClone(snapshot.products).map((product) => ({
-    ...product,
-    y: product.y ?? 0,
-    rotationY: product.rotationY ?? 0,
-  })));
-  projectResources.cutSettings = structuredClone(snapshot.resources.cutSettings);
-  projectResources.collisionSettings = structuredClone(snapshot.resources.collisionSettings || defaultCollisionSettings());
-  projectResources.environmentZones = structuredClone(snapshot.resources.environmentZones || []);
-  projectResources.assemblyPlan = structuredClone(snapshot.resources.assemblyPlan || defaultAssemblyPlan());
-  projectResources.materials = structuredClone(snapshot.resources.materials);
-  projectResources.remnants = structuredClone(snapshot.resources.remnants);
-  projectResources.supplierProfile = structuredClone(snapshot.resources.supplierProfile || defaultSupplierProfile());
-  projectResources.liftCalculations = structuredClone(snapshot.resources.liftCalculations || []);
-  projectResources.liftSpecificationItems = structuredClone(snapshot.resources.liftSpecificationItems || []);
+  const restored = commitEdit((draft) => {
+    draft.products = structuredClone(snapshot.products).map((product) => ({
+      ...product,
+      y: product.y ?? 0,
+      rotationY: product.rotationY ?? 0,
+    }));
+    const saved = structuredClone(snapshot.resources);
+    Object.assign(draft.resources, {
+      cutSettings: saved.cutSettings,
+      collisionSettings: saved.collisionSettings || defaultCollisionSettings(),
+      environmentZones: saved.environmentZones || [],
+      assemblyPlan: saved.assemblyPlan || defaultAssemblyPlan(),
+      materials: withRequiredMaterials(saved.materials, defaultMaterialCatalog()),
+      remnants: saved.remnants,
+      supplierProfile: saved.supplierProfile || defaultSupplierProfile(),
+      liftCalculations: saved.liftCalculations || [],
+      liftSpecificationItems: saved.liftSpecificationItems || [],
+    });
+    draft.diagnostics = [];
+    draft.settings = structuredClone(snapshot.settings);
+  }, (errors) => {
+    byId("resource-status").className = "error";
+    byId("resource-status").textContent = `Редакция не восстановлена. ${errors.map((error) => error.message).join(" ")}`;
+  });
+  if (!restored) return;
   projectResources.revision = Math.max(projectResources.revision, revision);
   const numericIds = products.flatMap((product) => [
     product.id, ...product.customParts.map((part) => part.id),
     ...product.connections.map((connection) => connection.id),
     ...product.hardwareComponents.map((component) => component.id),
-  ]).map((id) => Number(id.match(/-(\d+)$/)?.[1]) || 0);
+  ]).map((id) => Number(id.match(/^[a-z]+-(\d+)$/)?.[1]) || 0);
   serial = Math.max(serial, ...numericIds);
-  byId("sheet").value = snapshot.settings.sheet;
-  byId("kerf").value = snapshot.settings.kerf;
-  byId("edgeThickness").value = snapshot.settings.edgeThickness;
   selected = { productId: products[0].id, partId: null, connectionId: null, hardwareComponentId: null };
   cutPlanResult = [];
   cutPlanSignature = "";
@@ -9364,8 +10880,6 @@ byId("resource-restore").addEventListener("click", () => {
   buildEditor();
   renderModel();
   frameAssembly();
-  undoHistory.reset();
-  renderUndoControls();
   byId("resource-status").className = "note";
   byId("resource-status").textContent = `Восстановлена редакция ${revision}. Проект можно редактировать и сохранить новой редакцией.`;
 });
@@ -9432,8 +10946,12 @@ sketchMode = mountSketchMode(sketchHost, {
       shelves: 0, divider: false, doors: 0, drawers: 0, layout: newLayout(),
     });
   },
+  // A refusal is thrown so the sketch mode reports it instead of a success message.
   applyLayout: (product, layout) => {
-    product.parameters = { ...product.parameters, layout };
+    commitEdit((draft) => {
+      const target = draft.products.find((item) => item.id === product.id);
+      target.parameters = { ...target.parameters, layout };
+    }, refuseByThrowing);
     renderTree();
     buildEditor();
     renderModel();
@@ -9445,8 +10963,7 @@ sketchMode = mountSketchMode(sketchHost, {
   formDefaults: () => ({ width: byId("width").value, height: byId("height").value, depth: byId("depth").value }),
   resizeCabinet: (product, size) => {
     const next = { ...product.parameters, ...size };
-    if (!validCabinet(next)) return false;
-    product.parameters = next;
+    if (!validCabinet(next) || !editProduct(product.id, (target) => { target.parameters = next; })) return false;
     syncInputs(product);
     renderTree();
     buildEditor();
@@ -9458,12 +10975,13 @@ sketchMode = mountSketchMode(sketchHost, {
   speechAllowed: () => !!byId("voice-speech-consent")?.checked,
 });
 
-for (const bar of [menuBar, toolbar]) {
-  bar.addEventListener("click", (event) => {
-    const view = event.target.closest("button[data-view]");
-    if (view) setView(view.dataset.view);
-  });
-}
+menuBar.addEventListener("click", (event) => {
+  const view = event.target.closest("button[data-view]");
+  if (!view) return;
+  closeCalculatorPanels();
+  setView(view.dataset.view);
+  byId("view-menu-summary").focus();
+});
 byId("undo").onclick = () => stepUndoHistory(-1);
 byId("redo").onclick = () => stepUndoHistory(1);
 document.addEventListener("keydown", (event) => {
@@ -9484,6 +11002,9 @@ syncInputs(initialProduct);
 renderTree();
 buildEditor();
 renderModel();
+projectResources.sheetSettings = readSheetSettings();
+undoHistory.reset();
+renderUndoControls();
 frameAssembly();
 resize();
 animate();

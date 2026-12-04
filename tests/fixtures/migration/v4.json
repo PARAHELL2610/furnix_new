@@ -1,0 +1,150 @@
+{
+  "format": "furnix.project",
+  "version": 4,
+  "projectId": "fixture-v4",
+  "revision": 0,
+  "history": [],
+  "resources": {
+    "cutSettings": {
+      "trim": 10,
+      "minRemnant": 300,
+      "machineLength": 0,
+      "machineWidth": 0
+    },
+    "materials": [
+      {
+        "code": "white",
+        "name": "Білий ЛДСП",
+        "thickness": 18,
+        "unit": "м²",
+        "currency": "UAH",
+        "supplier": "",
+        "grain": "none",
+        "price": ""
+      },
+      {
+        "code": "hdf",
+        "name": "ХДФ 3 мм",
+        "thickness": 3,
+        "unit": "м²",
+        "currency": "UAH",
+        "supplier": "",
+        "grain": "none",
+        "price": ""
+      }
+    ],
+    "remnants": [],
+    "assemblyPlan": {
+      "operations": [
+        {
+          "id": "operation-1",
+          "name": "Живая цель",
+          "kind": "install",
+          "productId": "legacy-a",
+          "targetPartId": "part-%D0%9F%D0%BE%D0%BB%D0%BA%D0%B0%201",
+          "approach": "front",
+          "travel": 150,
+          "accessWidth": 100,
+          "accessHeight": 100,
+          "dependsOn": []
+        },
+        {
+          "id": "operation-2",
+          "name": "Удалённая полка",
+          "kind": "install",
+          "productId": "legacy-c",
+          "targetPartId": "p1:fixture-product:shelf:shelf-b",
+          "approach": "front",
+          "travel": 150,
+          "accessWidth": 100,
+          "accessHeight": 100,
+          "dependsOn": []
+        },
+        {
+          "id": "operation-3",
+          "name": "Нет детали",
+          "kind": "install",
+          "productId": "legacy-a",
+          "targetPartId": "part-%D0%9F%D0%BE%D0%BB%D0%BA%D0%B0%209",
+          "approach": "front",
+          "travel": 150,
+          "accessWidth": 100,
+          "accessHeight": 100,
+          "dependsOn": []
+        }
+      ]
+    }
+  },
+  "settings": {
+    "sheet": "2750x1830",
+    "kerf": 3,
+    "edgeThickness": 0.4
+  },
+  "activeProductId": "legacy-a",
+  "products": [
+    {
+      "id": "legacy-a",
+      "type": "cabinet",
+      "name": "Корпус А",
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "rotationY": 0,
+      "parameters": {
+        "name": "Корпус А",
+        "width": 600,
+        "height": 720,
+        "depth": 560,
+        "thickness": 18,
+        "shelves": 1,
+        "divider": false,
+        "back": true,
+        "color": "white",
+        "doors": 0,
+        "drawers": 0,
+        "x": 0,
+        "z": 0
+      },
+      "overrides": {},
+      "customParts": [],
+      "connections": [],
+      "hardwareComponents": []
+    },
+    {
+      "id": "legacy-c",
+      "type": "cabinet",
+      "name": "Корпус В",
+      "x": -1200,
+      "y": 0,
+      "z": 0,
+      "rotationY": 0,
+      "parameters": {
+        "name": "Корпус В",
+        "width": 600,
+        "height": 720,
+        "depth": 560,
+        "thickness": 18,
+        "shelves": 2,
+        "divider": false,
+        "back": true,
+        "color": "white",
+        "doors": 0,
+        "drawers": 0,
+        "x": -1200,
+        "z": 0,
+        "panelIdentity": {
+          "version": 1,
+          "productKey": "fixture-product",
+          "shelves": [
+            "shelf-a",
+            "shelf-c"
+          ]
+        }
+      },
+      "overrides": {},
+      "customParts": [],
+      "connections": [],
+      "hardwareComponents": []
+    }
+  ]
+}
