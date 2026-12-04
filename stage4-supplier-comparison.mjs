@@ -139,9 +139,17 @@ export function validStage4Supplier(supplier) {
 }
 
 export function findPrice(prices, article, category) {
-  return (prices?.items || []).find(item =>
-    String(item.article).toLocaleLowerCase() === String(article).toLocaleLowerCase() &&
-    (!category || !item.category || item.category === category)) || null;
+  const normalizedArticle = String(article || '').toLocaleLowerCase();
+  const exact = (prices?.items || []).find(item =>
+    String(item.article).toLocaleLowerCase() === normalizedArticle &&
+    (!category || !item.category || item.category === category));
+  if (exact) return exact;
+  return (prices?.items || []).find(item => {
+    if (category && item.category && item.category !== category) return false;
+    const name = String(article || '').toLocaleLowerCase();
+    const itemName = String(item.name || '').toLocaleLowerCase();
+    return name.length >= 3 && itemName.includes(name);
+  }) || null;
 }
 
 export function compareSupplierCosts({ specification = [], suppliers = [], prices = {}, exchange = {} }) {

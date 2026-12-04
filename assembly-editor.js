@@ -21,6 +21,7 @@ import {
   applyHardwareTemplate, createHardwareTemplate, compareSupplierCosts,
   previewHardwareTemplate, previewPriceCsv, importPriceCsv, validStage4Supplier,
 } from './stage4-supplier-comparison.mjs';
+import {createStage7DrawerSelection} from './stage7-hafele-drawer.mjs';
 import { hardwareKinds, hardwareCatalogItems, hardwareCatalogSources, hardwareItemKey } from './hardware-catalog.mjs';
 import { mountTechTemplates } from './tech-data/assembly-adapter.mjs';
 import { mountDrawerSystems } from './drawer-systems-ui.mjs';
@@ -149,11 +150,13 @@ let projectResources = {
   estimates: [],
   liftCalculations: [],
   liftSpecificationItems: [],
+  drawerSelections: [],
   remnants: [],
   materials: defaultMaterialCatalog(),
   supplierProfiles: [],
   importedPrices: {},
   hardwareTemplates: [],
+  drawerSelections: [],
 };
 
 const styles = document.createElement("style");
@@ -993,8 +996,14 @@ techLibraryLink.target = '_blank';
 techLibraryLink.rel = 'noopener';
 techLibraryLink.textContent = 'Технічна бібліотека ↗';
 byId("library-menu-items").append(techLibraryLink);
-mountDrawerSystems(byId("drawer-page"));
+mountDrawerSystems(byId("drawer-page"), {
+  getSelectedProduct: selectedProduct,
+  applyDrawerSelection: (product, result) => applyStage7DrawerSelection(product, result),
+  removeDrawerSelection: (product) => removeStage7DrawerSelection(product),
+  invalidateDrawerSelection: (product) => removeStage7DrawerSelection(product),
+});
 const liftPage = byId("lift-page");
+byId("shelf-page").parentElement.addEventListener("toggle", renderShelfPanel);
 main.setAttribute("aria-label", "Проєктування");
 const liftControls = mountLiftCalculator(liftPage, {
   getCalculations: () => projectResources.liftCalculations,
@@ -3598,6 +3607,19 @@ function updateProjectSpecification() {
       groups.set(component.article, row);
     }
   }
+  const stage7Resources = typeof projectResources === "undefined" ? {} : projectResources;
+  for (const item of (stage7Resources.drawerSelections || []).filter(selection => selection.productId === product.id)) {
+    for (const article of item.articles || []) {
+      const row = groups.get(article.article) || {name: article.name || article.article, size: `${item.nominalLengthMm || "—"} мм`, quantity: 0};
+      row.quantity += article.quantity || 1;
+      groups.set(article.article, row);
+    }
+  }
+  for (const item of (stage7Resources.liftSpecificationItems || []).filter(spec => spec.productId === product.id)) {
+    const row = groups.get(item.article || item.modelName) || {name: `${item.systemName} / ${item.modelName}`, size: "—", quantity: 0};
+    row.quantity += item.quantity || 1;
+    groups.set(item.article || item.modelName, row);
+  }
   byId("parts").innerHTML = [...groups.values()]
     .map((row) => `<tr><td>${escapeHtmlText(partLabel(row.name))}</td><td>${row.size}</td><td>${row.quantity}</td></tr>`)
     .join("");
@@ -3689,6 +3711,14 @@ function manufacturingSource() {
     }
     if (product.parameters?.construction?.id) note("спеціальний профіль: повнота виробничих операцій не перевірена", "Звірте операції з технічним джерелом.", "drilling", "Профіль");
     if (product.sliding_system || product.slidingSystem || product.parameters?.slidingSystem) note("експорт розсувних систем не підтримується", "Виключіть виріб із пакета.");
+    for (const selection of (projectResources.drawerSelections || []).filter(item => item.productId === product.id)) {
+      note("GIFF PRIME Clip 3D: карта присадки не завантажена", "Передайте отвори окремим завданням після звірки монтажного креслення.", "drilling", "Шухляда");
+    }
+    for (const item of (projectResources.liftSpecificationItems || []).filter(spec => spec.productId === product.id)) {
+      if (item.system === "hafele-free-space") {
+        note("Häfele Free Space 1.11: повна карта присадки не завантажена", "Передайте монтажні отвори окремим завданням або завантажте перевірене креслення.", "drilling", item.modelName);
+      }
+    }
     for (const item of product.hardwareComponents || []) {
       addHardware(product.id, item, item.name || item.model || item.type, JSON.stringify([product.id, item.id ?? item.name]));
     }
@@ -3716,6 +3746,13 @@ function manufacturingSource() {
   });
   for (const item of projectResources.liftSpecificationItems || []) {
     addHardware(item.productId || null, item, `${item.systemName} / ${item.modelName}`, JSON.stringify(["lift", item.id ?? item.article]));
+  }
+  for (const selection of projectResources.drawerSelections || []) {
+    for (const article of selection.articles || []) {
+      addHardware(selection.productId, {article: article.article, quantity: article.quantity || 1, unit: article.unit || "компл."},
+        article.name || `${selection.seriesName} · ${article.article}`,
+        JSON.stringify(["drawer", selection.series, article.article]));
+    }
   }
   const liveIds = new Set(products.map((product) => product.id));
   const issues = (projectResources.assemblyPlan?.operations || [])
@@ -3829,8 +3866,11 @@ function storeLiftCalculation(record) {
 function addLiftSpecificationItem(record, calculationId = null) {
   const candidate = record.candidate || record.candidates?.[0];
   if (!candidate || !record.eligible || !Number.isInteger(candidate.quantity) || candidate.quantity < 1) return;
+  const product = selectedProduct();
   const item = {
     id: `lift-item-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    productId: product?.id || null,
+    facadeId: record.inputs?.frontPartId || record.inputs?.doorId || null,
     calculationId,
     system: record.system,
     systemName: record.systemName,
@@ -3855,6 +3895,37 @@ function removeLiftSpecificationItem(id) {
   editResources((resources) => {
     resources.liftSpecificationItems = resources.liftSpecificationItems.filter((item) => item.id !== id);
   });
+}
+
+function removeIncompatibleLiftSelection(system) {
+  const product = selectedProduct();
+  if (!product) return;
+  editResources((resources) => {
+    resources.liftSpecificationItems = (resources.liftSpecificationItems || []).filter(item =>
+      !(item.productId === product.id && item.system === system));
+  });
+  updateProjectSpecification();
+  renderModel();
+}
+
+function applyStage7DrawerSelection(product, result) {
+  const selection = createStage7DrawerSelection(product, result);
+  editResources((resources) => {
+    resources.drawerSelections = [
+      ...(resources.drawerSelections || []).filter(item => item.productId !== product.id),
+      selection,
+    ];
+  });
+  updateProjectSpecification();
+  renderModel();
+}
+
+function removeStage7DrawerSelection(product) {
+  editResources((resources) => {
+    resources.drawerSelections = (resources.drawerSelections || []).filter(item => item.productId !== product.id);
+  });
+  updateProjectSpecification();
+  renderModel();
 }
 
 function specificationRows() {
@@ -4272,16 +4343,33 @@ function loadImportedStage4State() {
 loadImportedStage4State();
 
 byId("compare-suppliers").addEventListener("click", () => {
-  const specification = getProductParts(selectedProduct()).map(part => ({
-    article: part.article || part.id,
-    name: part.name,
-    category: "Плити",
-    quantity: part.count || 1,
-  }));
-  const suppliers = [
-    { id: "Тестовий постачальник А", name: "Тестовий постачальник А" },
-    { id: "Тестовий постачальник Б", name: "Тестовий постачальник Б" },
+  const product = selectedProduct();
+  const parts = product ? getProductParts(product) : [];
+  const bom = product ? calculateHardwareBom(product) : {components: [], status: "UNVERIFIED"};
+  const specification = [
+    ...parts.map(part => ({
+      article: part.article || part.name,
+      name: part.name,
+      category: "Плити",
+      quantity: part.count || 1,
+    })),
+    ...bom.components.map(item => ({
+      article: item.article || item.model || item.name,
+      name: item.name || item.article || item.model,
+      category: "Фурнітура",
+      quantity: item.quantity || 1,
+    })),
+    {
+      article: "Послуга свердління",
+      name: "Сверління для фасадів і планок",
+      category: "Свердління",
+      quantity: 30,
+    },
   ];
+  const suppliers = Object.keys(projectResources.importedPrices || {}).map(id => ({
+    id,
+    name: id,
+  }));
   const comparison = compareSupplierCosts({
     specification,
     suppliers,
@@ -4705,6 +4793,7 @@ function projectSnapshot() {
       supplierProfile: projectResources.supplierProfile,
       liftCalculations: projectResources.liftCalculations,
       liftSpecificationItems: projectResources.liftSpecificationItems,
+      drawerSelections: projectResources.drawerSelections,
       supplierProfiles: projectResources.supplierProfiles,
       importedPrices: projectResources.importedPrices,
       hardwareTemplates: projectResources.hardwareTemplates,
@@ -10409,7 +10498,10 @@ function downloadFile(name, data, type) {
   const anchor = document.createElement("a");
   anchor.href = url;
   anchor.download = name;
+  anchor.hidden = true;
+  document.body.append(anchor);
   anchor.click();
+  anchor.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
@@ -10455,6 +10547,7 @@ function projectDocument(snapshot = projectSnapshot()) {
       supplierProfile: projectResources.supplierProfile,
       liftCalculations: projectResources.liftCalculations,
       liftSpecificationItems: projectResources.liftSpecificationItems,
+      drawerSelections: projectResources.drawerSelections,
       estimates: projectResources.estimates,
       supplierProfiles: projectResources.supplierProfiles,
       importedPrices: projectResources.importedPrices,
@@ -10747,7 +10840,14 @@ byId("file").onchange = async (event) => {
         supplierProfile: structuredClone(data.resources.supplierProfile || defaultSupplierProfile()),
         estimates: structuredClone(data.resources.estimates || []),
         liftCalculations: structuredClone(data.resources.liftCalculations || []),
-        liftSpecificationItems: structuredClone(data.resources.liftSpecificationItems || []),
+        liftSpecificationItems: (data.resources.liftSpecificationItems || []).map(item => ({
+          ...structuredClone(item),
+          productId: importedIds.get(item.productId) || item.productId,
+        })),
+        drawerSelections: (data.resources.drawerSelections || []).map(selection => ({
+          ...structuredClone(selection),
+          productId: importedIds.get(selection.productId) || selection.productId,
+        })),
         supplierProfiles: structuredClone(data.resources.supplierProfiles || []),
         importedPrices: structuredClone(data.resources.importedPrices || {}),
         hardwareTemplates: structuredClone(data.resources.hardwareTemplates || []),
@@ -11611,6 +11711,7 @@ byId("resource-restore").addEventListener("click", () => {
       supplierProfile: saved.supplierProfile || defaultSupplierProfile(),
       liftCalculations: saved.liftCalculations || [],
       liftSpecificationItems: saved.liftSpecificationItems || [],
+      drawerSelections: saved.drawerSelections || [],
     });
     draft.diagnostics = [];
     draft.settings = structuredClone(snapshot.settings);

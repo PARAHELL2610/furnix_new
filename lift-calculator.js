@@ -140,6 +140,7 @@ export function mountLiftCalculator(host, liftStorage = {}) {
           <label>Кут відкривання<select id="hafele-angle"><option value="107">107°</option><option value="90">90° (обмежений)</option></select></label>
           <label>Фасад<select id="hafele-front-type"><option value="solid">Суцільний</option><option value="frame">Рамковий</option></select></label>
         </div>
+        <button type="button" id="hafele-select-d">Обрати Free Space 1.11 D · 372.27.502</button>
         <div id="hafele-dimension-result" class="lift-result" role="status" aria-live="polite">Укажіть товщину фасаду та верхньої панелі для довідки X/Y.</div>
         <div id="hafele-result" class="lift-result" role="status" aria-live="polite">Введіть висоту корпуса KH і масу для підбору</div>
         <details class="lift-method"><summary>Таблиці підбору, монтаж і методика</summary>
@@ -343,6 +344,10 @@ export function mountLiftCalculator(host, liftStorage = {}) {
       selectionMassKg:selectionMass,
       color:hafeleInput("hafele-color").value,
     });
+    if (["no-match","out-of-range","no-exact-row","invalid"].includes(value.status)) {
+      liftStorage.removeIncompatibleLift?.("hafele-free-space");
+      renderStorage();
+    }
     setCurrentCalculation(value.status === "matched" ? {
       system: "hafele-free-space", systemName: "Häfele Free Space", status: value.status, eligible: true,
       title: `Free Space ${value.series === "1.11" ? "1.11" : "1.8 push"}`,
@@ -441,6 +446,16 @@ export function mountLiftCalculator(host, liftStorage = {}) {
     input.addEventListener("input", renderHafele);
     input.addEventListener("change", renderHafele);
   }
+  host.querySelector("#hafele-select-d").addEventListener("click", () => {
+    const options = [...candidateSelect.options];
+    const index = options.findIndex(option => option.textContent.includes("D") || option.textContent.includes("372.27.502"));
+    if (index >= 0) {
+      candidateSelect.value = String(index);
+      storageStatus.textContent = "Обрано модель D 372.27.502. Повна монтажна присадка не підтверджена.";
+    } else {
+      storageStatus.textContent = "Модель D 372.27.502 не входить у поточний діапазон підбору.";
+    }
+  });
   renderSystem();
   return { calculate: render, calculateHafele: renderHafele, refreshStorage: renderStorage };
 }

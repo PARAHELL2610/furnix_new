@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   applyHardwareTemplate, createHardwareTemplate, importPriceCsv, previewHardwareTemplate,
   previewPriceCsv, compareSupplierCosts,
+  findPrice,
 } from '../stage4-supplier-comparison.mjs';
 
 test('Stage 4 hardware template previews articles and refuses incompatibility', () => {
@@ -38,4 +39,12 @@ test('Stage 4 successful signed test prices produce complete and partial compari
   assert.equal(result[1].status, 'partial');
   assert.equal(result[1].total, null);
   assert.equal(result[1].missing[0].article, 'EDGE-22');
+});
+
+test('Stage 4 comparison finds a test price by article or named fallback', () => {
+  const prices = {items:[
+    {article:'PANEL-18',name:'Плитна деталь ЛДСП',price:500,unit:'лист',category:'Плити'},
+  ]};
+  assert.equal(findPrice(prices, 'PANEL-18', 'Плити')?.price, 500);
+  assert.equal(findPrice(prices, 'Плитна деталь', 'Плити')?.article, 'PANEL-18');
 });

@@ -4,7 +4,7 @@ import { legacyPanelId, layoutPanelObjects, panelSlots } from './panel-identity.
 const keys = text => new Set(text.split(' '));
 export const KNOWN_KEYS = Object.freeze({
   project: keys('format version projectId revision history resources activeProductId activeConnectionId settings products parameters diagnostics'),
-  resources: keys('cutSettings collisionSettings environmentZones assemblyPlan materials remnants supplierProfile liftCalculations liftSpecificationItems estimates supplierProfiles importedPrices hardwareTemplates'),
+  resources: keys('cutSettings collisionSettings environmentZones assemblyPlan materials remnants supplierProfile liftCalculations liftSpecificationItems estimates supplierProfiles importedPrices hardwareTemplates drawerSelections'),
   plan: keys('operations'),
   settings: keys('sheet kerf edgeThickness'),
   product: keys('id type name x y z rotationY parameters overrides customParts connections hardwareComponents sourceInfo hardwareBom'),
