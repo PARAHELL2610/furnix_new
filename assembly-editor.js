@@ -746,6 +746,10 @@ windowStyle.textContent = `
   .calculator-menu>summary{cursor:pointer;border:1px solid #40526c;border-radius:4px;padding:5px 12px;background:#1b3249;color:#eef;font-size:12px;font-weight:600;white-space:nowrap}
   .calculator-menu[open]>summary{background:#31524b;border-color:#79d3c0}
   .calculator-popup{position:absolute;top:100%;left:12px;width:min(760px,calc(100vw - 24px));max-height:calc(100dvh - 190px);overflow:auto;border:1px solid #53646a;border-radius:6px;background:#172126;box-shadow:0 8px 20px #0008}
+  #shelf-page{box-sizing:border-box;width:min(520px,calc(100vw - 24px));padding:12px}
+  #shelf-page .shelf-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 0;border-top:1px solid #35434a}
+  #shelf-page .shelf-row>span{flex:1}
+  #shelf-page .shelf-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:0 8px}
   .lift-card{max-width:980px;margin:0 auto;border:1px solid #435950;border-radius:12px;background:#202c32;padding:24px;color:#e8edf0}
   .lift-card [hidden]{display:none!important}
   .hafele-candidate{border-top:1px solid #42534b;padding:8px 0}.hafele-candidate h3{color:#9ce2c4;margin:4px 0}.lift-card h2{color:#a8d7c8;margin:10px 0}
@@ -977,6 +981,10 @@ appTabs.innerHTML = `
   <details class="calculator-menu" name="furnix-calculators">
     <summary id="tab-drawers" aria-controls="drawer-page">Шухляди</summary>
     <section class="calculator-popup" id="drawer-page" aria-labelledby="tab-drawers"></section>
+  </details>
+  <details class="calculator-menu" name="furnix-calculators">
+    <summary id="tab-shelves" aria-controls="shelf-page">Полиці</summary>
+    <section class="calculator-popup" id="shelf-page" aria-labelledby="tab-shelves"></section>
   </details>`;
 toolbar.insertAdjacentElement("afterend", appTabs);
 const techLibraryLink = document.createElement('a');
@@ -999,6 +1007,7 @@ const liftControls = mountLiftCalculator(liftPage, {
   },
   removeCalculation: removeLiftCalculation,
   removeSpecificationItem: removeLiftSpecificationItem,
+  removeIncompatibleLift: (system) => removeIncompatibleLiftSelection(system),
 });
 function closeCalculatorPanels() {
   appTabs.querySelectorAll(".calculator-menu[open]").forEach(menu => { menu.open = false; });
@@ -7266,12 +7275,12 @@ function editResources(mutate) {
 }
 
 // An edit of one cabinet; `mutate` receives its draft copy and the whole draft.
-function editProduct(productId, mutate) {
+function editProduct(productId, mutate, refuse) {
   return commitEdit((draft) => {
     const target = draft.products.find((item) => item.id === productId);
     if (!target) throw new Error("Виріб не знайдений.");
     mutate(target, draft);
-  });
+  }, refuse);
 }
 
 // Parameter changes coming from the precision and hardware panels; a refusal is thrown to the panel.
@@ -7612,7 +7621,7 @@ function shelfIndexOf(product, partId) {
     (_, i) => identity ? shelfKey(identity, i) : legacyShelfId(i)).indexOf(partId);
 }
 
-function changeShelf(product, index, action) {
+function changeShelf(product, index, action, refuse) {
   let partId = null;
   const applied = editProduct(product.id, (target, draft) => {
     activateInDraft(target, draft);
@@ -7623,7 +7632,7 @@ function changeShelf(product, index, action) {
     } else {
       partId = insertShelf(target, index);
     }
-  });
+  }, refuse);
   if (!applied) return;
   selected = { productId: product.id, partId, connectionId: null, hardwareComponentId: null };
   syncInputs(product);
@@ -7647,8 +7656,159 @@ function buildShelfActions(editor, product, index) {
   editor.append(row);
 }
 
+function shelfButton(label, action) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = label;
+  button.addEventListener("click", action);
+  return button;
+}
+
+function updateShelf(product, part, sectionIndex, form) {
+  const data = new FormData(form);
+  const y = Number(data.get("y"));
+  if (!data.get("y")?.trim() || !Number.isFinite(y)) throw new Error("Вкажіть висоту встановлення полиці.");
+  if (product.parameters.layout) {
+    applySketchLayout(product, movePanel(product.parameters, part.sketchName, y), { partId: part.id, y });
+    return;
+  }
+  const next = Object.fromEntries(["length", "width", "thickness", "x", "y", "z"].map(key =>
+    [key, data.get(key)?.trim() ? Number(data.get(key)) : NaN]));
+  const name = String(data.get("name") || "").trim().slice(0, 80);
+  if (!name || !Object.values(next).every(Number.isFinite) || [next.length, next.width, next.thickness].some(value => value <= 0)) {
+    throw new Error("Вкажіть назву, положення та додатні розміри полиці.");
+  }
+  const p = product.parameters;
+  const { left, right } = cabinetSections(p)[sectionIndex];
+  const drawers = drawerLayout(p);
+  const bottom = drawers?.sectionIndex === sectionIndex ? drawers.zoneTop : p.thickness;
+  const fits = (position, size, min, max) => position - size / 2 >= min - 1e-6 && position + size / 2 <= max + 1e-6;
+  if (!fits(next.y, next.thickness, bottom, p.height - p.thickness)) {
+    throw new Error(drawers?.sectionIndex === sectionIndex
+      ? "Полиця виходить за межі вільної висоти секції над шухлядами."
+      : "Полиця виходить за межі внутрішньої висоти корпусу.");
+  }
+  if (!fits(next.x, next.length, left, right) || !fits(next.z, next.width, 0, p.depth)) {
+    throw new Error("Полиця виходить за межі секції за шириною або глибиною.");
+  }
+  editProduct(product.id, target => {
+    target.overrides[part.id] = { ...target.overrides[part.id], ...next, name: name === partLabel(part.name) ? part.name : name };
+  }, refuseByThrowing);
+  selectItem(product.id, part.id);
+}
+
+function renderShelfPanel() {
+  const panel = byId("shelf-page");
+  if (!panel?.parentElement?.open) return;
+  panel.replaceChildren();
+  const product = selectedProduct();
+  const context = document.createElement("p");
+  panel.append(context);
+  if (product?.type !== "cabinet") {
+    context.textContent = "Оберіть корпус";
+    return;
+  }
+  context.textContent = `Корпус: ${product.name}`;
+  if (!panelIdentityEligible(product)) {
+    const note = document.createElement("p");
+    note.textContent = "Полиці цього корпусу задає контрольний профіль.";
+    panel.append(note);
+    return;
+  }
+  const p = product.parameters;
+  const parts = generatedParts(product);
+  const partsById = new Map(parts.map(part => [part.id, part]));
+  const status = document.createElement("p");
+  status.className = "error";
+  status.setAttribute("role", "alert");
+  const attempt = action => () => {
+    status.textContent = "";
+    try { action(); } catch (error) { status.textContent = error.message; }
+  };
+  const sketch = p.layout && resolveLayout(p.layout, cabinetInterior(p), p.thickness);
+  const shelfEntries = [];
+  let openingSelect;
+  if (sketch) {
+    const openingField = createSelect("Проріз для нової полиці", "opening", sketch.openings.length === 1 ? sketch.openings[0].id : "", [
+      ["", "Оберіть проріз"],
+      ...sketch.openings.map(({ id, box }) => [id, `${id} · X ${Math.round(box.x0)}–${Math.round(box.x1)} · Y ${Math.round(box.y0)}–${Math.round(box.y1)} мм`]),
+    ]);
+    openingSelect = openingField.firstElementChild;
+    panel.append(openingField);
+    for (const { name, axis } of sketch.panels) {
+      if (axis !== "y") continue;
+      const id = (p.panelIdentity && panelIdForName(p.panelIdentity, name, p.layout)) || `part-${encodeURIComponent(name)}`;
+      const part = partsById.get(id);
+      if (part) shelfEntries.push({ part: { ...part, sketchName: name } });
+    }
+  } else {
+    const sections = cabinetSections(p);
+    shelfLevels(p).forEach(({ sectionIndex }, index) => {
+      const id = p.panelIdentity ? shelfKey(p.panelIdentity, index) : legacyShelfId(index);
+      const part = partsById.get(id);
+      if (!part) return;
+      const actualSection = sections.findIndex(({ left, right }) => part.x >= left && part.x <= right);
+      shelfEntries.push({ part, index, sectionIndex: actualSection < 0 ? sectionIndex : actualSection });
+    });
+  }
+  const add = shelfButton("Додати полицю", attempt(() => {
+    if (!sketch) {
+      changeShelf(product, p.shelves, "insert", refuseByThrowing);
+      return;
+    }
+    const opening = sketch.openings.find(item => item.id === openingSelect.value);
+    if (!opening) throw new Error("Оберіть проріз для нової полиці.");
+    const { layout } = insertPanel(p, opening.id, "y", (opening.box.y0 + opening.box.y1) / 2);
+    applySketchLayout(product, layout);
+  }));
+  add.disabled = !sketch && p.shelves >= MAX_SHELVES;
+  panel.append(add, status);
+  const form = document.createElement("form");
+  form.hidden = true;
+  form.noValidate = true;
+  const fields = document.createElement("div");
+  fields.className = "shelf-fields";
+  const save = document.createElement("button");
+  save.type = "submit";
+  save.textContent = "Зберегти зміни";
+  form.append(fields, save);
+  for (const { part, index, sectionIndex } of shelfEntries) {
+    const row = document.createElement("div");
+    row.className = "shelf-row";
+    const description = document.createElement("span");
+    const section = !sketch && cabinetDividerCount(p) ? ` · секція ${sectionIndex + 1}` : "";
+    description.textContent = `${partLabel(part.name)}${section} · Y ${Number(part.y.toFixed(3))} мм`;
+    const edit = shelfButton("Редагувати", () => {
+      status.textContent = "";
+      fields.replaceChildren(createField("Висота центра від низу корпусу, мм", "y", part.y));
+      if (!sketch) fields.append(
+        createField("Назва", "name", partLabel(part.name), { type: "text" }),
+        createField("Довжина X, мм", "length", part.length),
+        createField("Глибина Z, мм", "width", part.width),
+        createField("Товщина, мм", "thickness", part.thickness),
+        createField("Координата центра X, мм", "x", part.x),
+        createField("Координата центра Z, мм", "z", part.z),
+      );
+      form.onsubmit = event => {
+        event.preventDefault();
+        attempt(() => updateShelf(product, part, sectionIndex, form))();
+      };
+      row.after(form);
+      form.hidden = false;
+      form.elements.namedItem("y").focus();
+    });
+    const remove = shelfButton("Видалити", attempt(() => {
+      if (sketch) applySketchLayout(product, removePanel(p, part.sketchName));
+      else changeShelf(product, index, "remove", refuseByThrowing);
+    }));
+    row.append(description, edit, remove);
+    panel.append(row);
+  }
+}
+
 function renderTree() {
   if (typeof syncPanelIdentities === "function") syncPanelIdentities();
+  if (typeof renderShelfPanel === "function") renderShelfPanel();
   renderViyarExportGroups();
   const tree = byId("assembly-tree");
   tree.replaceChildren();
@@ -11530,6 +11690,16 @@ function sketchMmPerPixel() {
 }
 const sketchHost = document.createElement("div");
 byId("assembly-editor").before(sketchHost);
+function applySketchLayout(product, layout, movedShelf) {
+  commitEdit((draft) => {
+    const target = draft.products.find((item) => item.id === product.id);
+    target.parameters = { ...target.parameters, layout };
+    if (movedShelf && target.overrides[movedShelf.partId]) target.overrides[movedShelf.partId].y = movedShelf.y;
+  }, refuseByThrowing);
+  renderTree();
+  buildEditor();
+  renderModel();
+}
 sketchMode = mountSketchMode(sketchHost, {
   canvas: renderer.domElement,
   selectedCabinet: () => {
@@ -11544,15 +11714,7 @@ sketchMode = mountSketchMode(sketchHost, {
     });
   },
   // A refusal is thrown so the sketch mode reports it instead of a success message.
-  applyLayout: (product, layout) => {
-    commitEdit((draft) => {
-      const target = draft.products.find((item) => item.id === product.id);
-      target.parameters = { ...target.parameters, layout };
-    }, refuseByThrowing);
-    renderTree();
-    buildEditor();
-    renderModel();
-  },
+  applyLayout: applySketchLayout,
   setView,
   pointerToCabinet,
   mmPerPixel: sketchMmPerPixel,
