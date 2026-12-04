@@ -23,6 +23,9 @@ import {
 } from './stage4-supplier-comparison.mjs';
 import {createStage7DrawerSelection} from './stage7-hafele-drawer.mjs';
 import { hardwareKinds, hardwareCatalogItems, hardwareCatalogSources, hardwareItemKey } from './hardware-catalog.mjs';
+import { calculateShelfInstallation, shelfSupport } from './shelf-installation.mjs';
+import { calculateWallShelf, validWallShelfParameters, wallShelfBases } from './wall-shelf.mjs';
+import { aventosSeries, validAventosSetup, planAventos, calculateAventosInstallation } from './aventos-installation.mjs';
 import { mountTechTemplates } from './tech-data/assembly-adapter.mjs';
 import { mountDrawerSystems } from './drawer-systems-ui.mjs';
 import { cabinetCorner, cabinetCornerSigns, projectedResizeDelta, resizeFromCorner } from './cabinet-resize.mjs';
@@ -748,10 +751,18 @@ windowStyle.textContent = `
   .calculator-menu>summary{cursor:pointer;border:1px solid #40526c;border-radius:4px;padding:5px 12px;background:#1b3249;color:#eef;font-size:12px;font-weight:600;white-space:nowrap}
   .calculator-menu[open]>summary{background:#31524b;border-color:#79d3c0}
   .calculator-popup{position:absolute;top:100%;left:12px;width:min(760px,calc(100vw - 24px));max-height:calc(100dvh - 190px);overflow:auto;border:1px solid #53646a;border-radius:6px;background:#172126;box-shadow:0 8px 20px #0008}
+  .aventos-planner{padding:10px}
+  .aventos-planner .aventos-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 8px}
+  .aventos-planner fieldset{margin:8px 0}
+  .aventos-planner [hidden]{display:none}
+  .aventos-elevation{position:relative;max-width:210px;border:1px solid #7691a8;background:#182329;margin:6px 0}
+  .aventos-elevation>span{position:absolute;box-sizing:border-box;border:1px solid #79d3c0;background:#31524b}
   #shelf-page{box-sizing:border-box;width:min(520px,calc(100vw - 24px));padding:12px}
   #shelf-page .shelf-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 0;border-top:1px solid #35434a}
   #shelf-page .shelf-row>span{flex:1}
   #shelf-page .shelf-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:0 8px}
+  #shelf-page [hidden]{display:none}
+  #shelf-page details[data-shelf-supports]{margin:0 0 8px 8px}
   .lift-card{max-width:980px;margin:0 auto;border:1px solid #435950;border-radius:12px;background:#202c32;padding:24px;color:#e8edf0}
   .lift-card [hidden]{display:none!important}
   .hafele-candidate{border-top:1px solid #42534b;padding:8px 0}.hafele-candidate h3{color:#9ce2c4;margin:4px 0}.lift-card h2{color:#a8d7c8;margin:10px 0}
@@ -1017,6 +1028,7 @@ const liftControls = mountLiftCalculator(liftPage, {
   removeSpecificationItem: removeLiftSpecificationItem,
   removeIncompatibleLift: (system) => removeIncompatibleLiftSelection(system),
 });
+mountAventosPlanner(liftPage);
 function closeCalculatorPanels() {
   appTabs.querySelectorAll(".calculator-menu[open]").forEach(menu => { menu.open = false; });
 }
@@ -1180,9 +1192,11 @@ const hingePanel = createHingePanel(document, {
   },
 });
 byId("construction-options").prepend(hingePanel.section);
+const aventosHardwarePanel = mountAventosPlanner(byId("construction-options"));
 document.body.append(hingePanel.drilling);
 refreshHingeUi = () => {
   hingePanel.section.hidden = byId("construction-hardware-kind").value !== "hinges";
+  aventosHardwarePanel.hidden = byId("construction-hardware-kind").value !== "lifts";
   hingePanel.refresh();
 };
 byId("blum-installation-apply").onclick = () => {
@@ -1433,6 +1447,7 @@ const hardwareBomPanel = createHardwareBomPanel(document, {
   getSelected: selectedProduct,
   getProducts: () => products,
   getHingeInstallation,
+  getShelfInstallation,
   getPartName: (productId, partId) => {
     const product = products.find(item => item.id === productId);
     return product && findPartById(getProductParts(product), partId)?.name;
@@ -1618,6 +1633,7 @@ function readForm() {
 }
 
 function validCabinet(p) {
+  if (p.constructionOptions?.wallShelf) return validWallShelfParameters(p);
   const dividerCount = Number.isInteger(p.dividerCount) ? p.dividerCount : (p.divider === true || p.divider === "yes" ? 1 : 0);
   return (
     Number.isFinite(p.width) &&
@@ -1649,6 +1665,7 @@ function validCabinet(p) {
     (p.panelIdentity === undefined || validPanelIdentity(p.panelIdentity)) &&
     (p.construction === undefined || validPrecisionConstruction(p)) &&
     (p.hardwareSystem === undefined || validHardwareSelection(p.hardwareSystem)) &&
+    (p.constructionOptions?.aventos === undefined || validAventosSetup(p.constructionOptions.aventos)) &&
     (p.hardwareRuleSet === undefined || validateHardwareRules(p.hardwareRuleSet).length === 0)
   );
 }
@@ -1954,6 +1971,10 @@ function generatedParts(product) {
   const p = product.parameters;
   const { width: W, height: H, depth: D, thickness: T, divider: V, back: B } = p;
   const list = [];
+  if (p.constructionOptions?.wallShelf) {
+    addGeneratedPart(product, list, "Настінна полиця", W, D, T, W / 2, T / 2, D / 2, p.color);
+    return list;
+  }
   const inside = W - 2 * T;
   addGeneratedPart(product, list, "Боковина левая", H, D, T, T / 2, H / 2, D / 2, "ЛДСП", "vertical");
   addGeneratedPart(product, list, "Боковина правая", H, D, T, W - T / 2, H / 2, D / 2, "ЛДСП", "vertical");
@@ -1986,7 +2007,15 @@ function generatedParts(product) {
     );
   });
   if (B) addGeneratedPart(product, list, "Задняя стенка", W, H, 3, W / 2, H / 2, -1.5, "ХДФ", "back");
-  if (p.doors) {
+  if (p.constructionOptions?.aventos) {
+    const plan = planAventos(p, p.constructionOptions.aventos);
+    for (const [index, front] of plan.fronts.entries()) {
+      if (front.height <= 0 || front.width <= 0) continue;
+      addGeneratedPart(product, list, `Фасад ${index + 1}`, front.height, front.width, front.thickness,
+        front.x, front.y, front.z, "ЛДСП", "front");
+      list.at(-1).aventosRole = front.role;
+    }
+  } else if (p.doors) {
     const gap = 3;
     const frontGap = p.constructionOptions?.hinges?.installation ? hingeFrontGap(p) : 2;
     const doorWidth = (W - (p.doors + 1) * gap) / p.doors;
@@ -2453,7 +2482,7 @@ function orientedBoxesIntersect(a, b, clearance = 0) {
 
 function getMotionAssemblies(product, settings = projectResources.collisionSettings) {
   const parts = getProductParts(product);
-  const doors = parts.filter((part) => part.orientation === "front" && /^Фасад \d+$/.test(part.name));
+  const doors = parts.filter((part) => !part.aventosRole && part.orientation === "front" && /^Фасад \d+$/.test(part.name));
   const motions = doors.map((part, index) => {
     const number = Number(part.name.match(/\d+$/)?.[0]) || index + 1;
     const assigned = product.parameters?.constructionOptions?.hinges?.installation?.pairs
@@ -3211,6 +3240,271 @@ function getHingeInstallation(product, parts = generatedParts(product)) {
   return calculateHingeInstallation(product, parts, panel => partLocalBox(panel, product).center);
 }
 
+function getAventosInstallation(product, parts = generatedParts(product), checkOther = true) {
+  const options = product.parameters.constructionOptions;
+  if (!options?.aventos) return null;
+  const existing = checkOther && options.shelfSupports ? getShelfInstallation(product, parts, []).operations : [];
+  return calculateAventosInstallation(product, parts, part => partLocalBox(part, product).center, existing);
+}
+
+function aventosParameters(product, setup, doors) {
+  const { hinges, hardware, ...options } = product.parameters.constructionOptions || {};
+  const { lifts, ...otherHardware } = hardware || {};
+  return { ...product.parameters, doors, constructionOptions:{ ...options, hardware:otherHardware, aventos:setup } };
+}
+
+function applyAventos(product, setup) {
+  const plan = planAventos(product.parameters, setup);
+  if (plan.errors.length) throw new Error(plan.errors.join(" "));
+  const oldFronts = generatedParts(product).filter(part => part.orientation === "front" && /^Фасад \d+$/.test(part.name));
+  editProduct(product.id, target => {
+    target.parameters = aventosParameters(target, { ...setup, mode:"derive" }, plan.fronts.length);
+    for (const part of oldFronts) delete target.overrides[part.id];
+  }, refuseByThrowing);
+  selectItem(product.id);
+}
+
+function mountAventosPlanner(host) {
+  const panel = document.createElement("details");
+  panel.className = "aventos-planner";
+  const title = document.createElement("summary");
+  title.textContent = "Розрахунок фасадів Blum AVENTOS";
+  const body = document.createElement("div");
+  panel.append(title, body);
+  host.append(panel);
+  panel.addEventListener("toggle", () => { if (panel.open) renderAventosPlanner(body); });
+  const parent = host.closest("details");
+  parent?.addEventListener("toggle", event => {
+    if (event.target === parent && parent.open && panel.open) renderAventosPlanner(body);
+  });
+  return panel;
+}
+
+function renderAventosPlanner(body, productId = selectedProduct()?.id) {
+  body.replaceChildren();
+  const cabinets = products.filter(product => panelIdentityEligible(product));
+  const product = cabinets.find(item => item.id === productId);
+  const cabinet = createSelect("Верхній корпус", "cabinet", product?.id || "", [
+    ["","Оберіть корпус або секцію"], ...cabinets.map(item => [item.id,item.name]),
+  ]);
+  cabinet.addEventListener("change", () => renderAventosPlanner(body, cabinet.firstElementChild.value));
+  body.append(cabinet);
+  if (!product) return;
+  const p = product.parameters;
+  const saved = p.constructionOptions?.aventos;
+  const dims = document.createElement("p");
+  dims.textContent = `Корпус зовні ${p.width} × ${p.height} × ${p.depth} мм. Проріз ${p.width-2*p.thickness} × ${p.height-2*p.thickness} мм. Панелі ${p.thickness} мм. Фасад: ${materialLabel(p.color)}. Маси вводяться вручну.`;
+  const form = document.createElement("form");
+  form.className = "aventos-fields";
+  const fields = [
+    ["left","Зазор ліворуч, мм",3], ["right","Зазор праворуч, мм",3], ["top","Зазор зверху, мм",3],
+    ["bottom","Зазор знизу, мм",3], ["middle","Між стулками, мм",3], ["faceThickness","Товщина фасаду, мм",p.thickness],
+    ["upperHeight","Висота верхньої стулки (порожньо — порівну), мм"], ["upperMass","Маса верхнього або цільного фасаду без ручки, кг",0],
+    ["lowerMass","Маса нижньої стулки без ручки, кг",0], ["handleMass","Маса ручки, кг",0],
+    ["hingeInset","Відступ осі чашки від бічної крайки за проєктом, мм"],
+    ["ceiling","До стелі над корпусом, мм"], ["cornice","Виступ карниза чи кришки, мм"], ["neighbour","До стіни або сусіднього фасаду, мм"],
+    ["existingWidth","Наявна ширина фасаду, мм"], ["existingHeight","Наявна висота верхнього або цільного фасаду, мм"],
+    ["existingLowerHeight","Наявна висота нижнього фасаду, мм"],
+  ];
+  const series = createSelect("Серія й покоління", "series", saved?.series || "hkTop",
+    Object.entries(aventosSeries).map(([id,item]) => [id, `${item.name} · ${item.generation}`]));
+  const mode = createSelect("Режим", "mode", "derive", [["derive","Розрахувати розміри"],["check","Перевірити наявні фасади"]]);
+  const mounting = createSelect("Тип монтажу", "mounting", saved?.mounting || "overlay", [["overlay","Накладний"],["inset","Вкладний"]]);
+  const frontParts = generatedParts(product).filter(part => part.orientation === "front" && /^Фасад \d+$/.test(part.name));
+  const initial = { existingWidth:frontParts[0]?.width, existingHeight:frontParts[0]?.length, existingLowerHeight:frontParts[1]?.length };
+  form.append(series, mode, mounting, ...fields.map(([id,label,value]) =>
+    createField(label,id,saved?.[id] ?? initial[id] ?? value ?? "",{min:0})));
+  const result = document.createElement("div");
+  const status = document.createElement("p");
+  status.className = "error";
+  status.setAttribute("role","alert");
+  const redraw = () => {
+    result.replaceChildren();
+    status.textContent = "";
+    const data = new FormData(form);
+    const setup = Object.fromEntries(fields.map(([key]) => [key, data.get(key) === "" ? null : Number(data.get(key))]));
+    Object.assign(setup, {series:data.get("series"),mode:data.get("mode"),mounting:data.get("mounting")});
+    for (const key of ["middle","upperHeight","lowerMass","hingeInset","existingLowerHeight"]) {
+      form.elements.namedItem(key).parentElement.hidden = setup.series !== "hfTop" || key === "existingLowerHeight" && setup.mode !== "check";
+    }
+    for (const key of ["existingWidth","existingHeight"]) form.elements.namedItem(key).parentElement.hidden = setup.mode !== "check";
+    const plan = planAventos(product.parameters, setup);
+    const section = (name, lines) => {
+      const field = document.createElement("fieldset");
+      const label = document.createElement("legend");
+      label.textContent = name;
+      field.append(label);
+      for (const line of lines) {
+        const row = document.createElement("p");
+        row.textContent = line;
+        field.append(row);
+      }
+      result.append(field);
+      return field;
+    };
+    const fmt = number => Number.isFinite(number) ? +number.toFixed(2) : "—";
+    const dimensions = section("Розміри фасадів", plan.fronts.map(front =>
+      `${front.role}: ${fmt(front.width)} × ${fmt(front.height)} × ${front.thickness} мм · ${front.mass} кг без ручки`));
+    if (plan.fronts.length && plan.fronts.every(front => front.width > 0 && front.height > 0)) {
+      const elevation = document.createElement("div");
+      elevation.className = "aventos-elevation";
+      elevation.setAttribute("role","img");
+      elevation.setAttribute("aria-label","Попередній вигляд фасадів у закритому положенні");
+      elevation.style.aspectRatio = `${p.width} / ${p.height}`;
+      for (const front of plan.fronts) {
+        const face = document.createElement("span");
+        face.title = front.role;
+        Object.assign(face.style,{left:`${(front.x-front.width/2)/p.width*100}%`,
+          bottom:`${(front.y-front.height/2)/p.height*100}%`,
+          width:`${front.width/p.width*100}%`,height:`${front.height/p.height*100}%`});
+        elevation.append(face);
+      }
+      dimensions.append(elevation);
+    }
+    section("Зазори та відкривання", [
+      ...(plan.gaps || []).map(gap => `${gap.label}: проєкт ${gap.value} мм${gap.min == null ? "" : `, мінімум ${gap.min} мм`}`),
+      ...(plan.overlay ? [`Накладання від крайок прорізу: ліве ${plan.overlay.left}, праве ${plan.overlay.right}, верхнє ${plan.overlay.top}, нижнє ${plan.overlay.bottom} мм.`] : []),
+      ...(plan.movement ? [`Рух не перевірено. Потрібно над корпусом ${fmt(plan.minAbove)} мм. ${plan.movement.join(" ")}`] : []),
+    ]);
+    const kit = section("Комплект фурнітури", [
+      ...(plan.factor == null ? [] : [`LF = ${fmt(plan.factorHeight)} мм × ${fmt(plan.factorMass)} кг = ${fmt(plan.factor)}${plan.match ? ` · діапазон ${plan.match[0]}–${plan.match[1]}` : ""}.`,
+        plan.folded ? "Маса обох стулок + одна маса ручки. Для нерівних стулок TKH = 2 × висота верхньої + зазори." : "Маса фасаду + дві маси ручки. Висота — зовнішня KH."]),
+      ...plan.kit.map(item => `${item.article} · ${item.label} · ${item.quantity}`),
+      ...plan.errors,
+    ]);
+    const source = document.createElement("a");
+    source.href = plan.series.source?.url || plan.series.url;
+    source.target = "_blank";
+    source.rel = "noopener";
+    source.textContent = "Документація Blum ↗";
+    kit.append(source);
+    const applied = selectedProduct()?.id === product.id && saved && fields.every(([key]) => key.startsWith("existing") || (saved[key] ?? null) === setup[key])
+      && saved.series === setup.series && saved.mounting === setup.mounting && setup.mode === "derive";
+    const draft = { ...product, overrides:{}, parameters:aventosParameters(product, setup, plan.fronts.length) };
+    const drilling = plan.errors.length ? null : getAventosInstallation(applied ? product : draft);
+    const title = section("Присадка", []);
+    const map = document.createElement("details");
+    const mapLabel = document.createElement("summary");
+    mapLabel.textContent = "Показати присадку";
+    map.append(mapLabel);
+    title.append(map);
+    for (const op of drilling?.unverified || []) {
+      const row = document.createElement("p");
+      row.textContent = `${op.article || ""}${op.x == null ? "" : ` X ${fmt(op.x)}, Y ${fmt(op.y)} · `}${op.reason}`;
+      map.append(row);
+    }
+    for (const op of drilling?.operations || []) {
+      const name = generatedParts(applied ? product : draft).find(part => part.id === op.partId)?.name || op.partId;
+      const button = shelfButton(`${partLabel(name)} · ${op.face} · X ${fmt(op.x)}, Y ${fmt(op.y)} · Ø${op.diameter} × ${op.depth} мм · U/V/N ${op.local.map(fmt).join("/")} · вісь ${op.axis.join("/")}${op.reason ? ` · ${op.reason}` : ""}`, () => {
+        enableXray?.();
+        focusedDrilling = { productId:product.id, partId:op.partId, id:op.id };
+        selectItem(product.id, op.partId);
+      });
+      button.disabled = !applied;
+      map.append(button);
+    }
+    const apply = shelfButton("Застосувати до фасадів", () => {
+      try { applyAventos(product, setup); renderAventosPlanner(body, product.id); }
+      catch (error) { status.textContent = error.message; }
+    });
+    apply.disabled = plan.errors.length > 0;
+    result.append(apply);
+  };
+  form.addEventListener("input", redraw);
+  form.addEventListener("submit", event => event.preventDefault());
+  body.append(dims, form, result, status);
+  redraw();
+}
+
+function addAventosPreview(product, parts) {
+  const result = getAventosInstallation(product, parts);
+  if (!result) return;
+  for (const op of result.operations) {
+    const [dx,,dz] = op.direction;
+    const box = {
+      center: op.point.map((value, i) => value + op.direction[i] * op.depth / 2),
+      size: [op.diameter,op.diameter,op.depth], axes: [[dz,0,-dx],[0,1,0],op.direction],
+    };
+    addBox(transformCabinetBox(box, product), op.reason ? 0xff6945 : 0x4fe6b5,
+      {productId:product.id, partId:op.partId, xrayRole:"holes"}, `aventos:${op.id}`, false, "cup");
+    if (focusedDrilling?.id === op.id && focusedDrilling.productId === product.id && selected.partId === op.partId) {
+      addDrillingFocus(transformCabinetBox({ ...box, size:[14,14,op.depth+2] }, product));
+    }
+  }
+}
+function getShelfInstallation(product, parts = generatedParts(product), existing) {
+  const options = product.parameters.constructionOptions;
+  const prior = existing ?? (options?.shelfSupports && options?.hinges?.installation
+    ? getHingeInstallation(product, parts).operations : options?.shelfSupports && options?.aventos
+      ? getAventosInstallation(product, parts, false).operations : []);
+  return calculateShelfInstallation(product, parts, part => partLocalBox(part, product).center, prior);
+}
+
+function getWallShelfInstallation(product, parts = generatedParts(product)) {
+  const part = parts[0];
+  return product.parameters.constructionOptions?.wallShelf && part
+    ? calculateWallShelf(product, part, partLocalBox(part, product).center) : null;
+}
+
+function addWallShelfPreview(product, parts) {
+  const result = getWallShelfInstallation(product, parts);
+  if (!result) return;
+  const { width, depth, thickness } = product.parameters;
+  const concealed = result.setup.kind === "concealed";
+  for (const [index, u] of result.holders.entries()) {
+    const arm = concealed ? 100 : depth === 300 ? 220 : 180;
+    const holder = {
+      center: [u - width / 2, concealed ? thickness / 2 : -10, -depth / 2 + arm / 2],
+      size: [concealed ? 10 : 30, concealed ? 10 : 20, arm],
+    };
+    addBox(transformCabinetBox(holder, product), 0x9ca5ac,
+      { productId: product.id, partId: parts[0].id, xrayRole: "hardware" }, `wall-holder:${product.id}:${index}`, false);
+    if (!concealed) {
+      const vertical = depth === 300 ? 180 : 220;
+      addBox(transformCabinetBox({ center: [u - width / 2, -vertical / 2, -depth / 2 + 10],
+        size: [30, vertical, 20] }, product), 0x9ca5ac,
+      { productId: product.id, partId: parts[0].id, xrayRole: "hardware" }, `wall-bracket:${product.id}:${index}`, false);
+    }
+  }
+  for (const op of result.operations) {
+    const routing = op.type === "routing";
+    const box = {
+      center: op.point.map((value, i) => value + op.direction[i] * op.depth / 2),
+      size: [op.diameter || op.length, op.diameter || op.height, op.depth],
+      axes: [[1, 0, 0], op.direction[1] ? [0, 0, -1] : [0, 1, 0], op.direction],
+    };
+    addBox(transformCabinetBox(box, product), 0x4fe6b5,
+      { productId: product.id, partId: op.partId, xrayRole: "holes" }, `wall-operation:${op.id}`, false, routing ? undefined : "cup");
+    if (focusedDrilling?.productId === product.id && selected.partId === op.partId && focusedDrilling.id === op.id) {
+      addDrillingFocus(transformCabinetBox({ ...box, size: [14, 14, op.depth + 2] }, product));
+    }
+  }
+}
+function addShelfHardwarePreview(product, parts) {
+  if (!product.parameters.constructionOptions?.shelfSupports) return;
+  const { operations, reused } = getShelfInstallation(product, parts);
+  for (const op of [...operations, ...reused]) {
+    const [sign] = op.direction;
+    const selectedHole = focusedDrilling?.productId === product.id && selected.partId === op.partId && focusedDrilling.id === op.id;
+    const box = {
+      center: [op.point[0] + sign * op.depth / 2, op.point[1], op.point[2]],
+      size: [op.diameter, op.diameter, op.depth],
+      axes: [[0, 0, -sign], [0, 1, 0], op.direction],
+    };
+    if (!op.reused) addBox(transformCabinetBox(box, product), op.reason ? 0xff6945 : 0x4fe6b5,
+      { productId: product.id, partId: op.partId, xrayRole: "holes" }, `shelf-hole:${op.id}`, false, "cup");
+    if (!op.reason) {
+      const holder = {
+        center: [op.point[0] - sign * shelfSupport.seatReach / 2, op.point[1] + shelfSupport.seatAboveAxis - 0.5, op.point[2]],
+        size: [shelfSupport.seatReach, 1, 9],
+      };
+      addBox(transformCabinetBox(holder, product), 0xc3ccd4,
+        { productId: product.id, partId: op.partId, xrayRole: "hardware" }, `shelf-holder:${op.id}`, false);
+    }
+    if (selectedHole) addDrillingFocus(transformCabinetBox({ ...box, size: [14, 14, op.depth + 2] }, product));
+  }
+}
+
 function referenceHingeParameters(product) {
   const hinges = assignReferenceHinges(product, (parameters) => generatedParts({ ...product, parameters }),
     (panel) => partLocalBox(panel, product).center);
@@ -3241,6 +3535,7 @@ function addDrillingFocus(box) {
 
 function addFacadeHardwarePreview(product, parts) {
   const options = product.parameters.constructionOptions;
+  if (options?.aventos) return;
   if (!options?.hinges && !options?.hardware?.lifts) return;
   const doors = parts.filter(part => part.orientation === "front" && /^Фасад \d+$/.test(part.name));
   const targets = doors.map((part, index) => ({
@@ -3362,6 +3657,9 @@ function drawModel(parts = new Map()) {
         { productId: product.id, partId: part.id, xrayRole: part.orientation === "front" ? "facades" : part.orientation === "back" ? "back" : /полк|перегород|шухляда/i.test(part.name) ? "interior" : "cabinet" }, `${product.id}:${part.id}`, isSelected);
     }
     addFacadeHardwarePreview(product, generated);
+    addAventosPreview(product, generated);
+    addShelfHardwarePreview(product, generated);
+    addWallShelfPreview(product, generated);
     for (const part of product.customParts) {
       const isSelected = selected.productId === product.id && selected.partId === part.id;
       const baseColor = materialDisplayColor(part.material, cabinetColor);
@@ -3606,6 +3904,24 @@ function updateProjectSpecification() {
       groups.set(component.article, row);
     }
   }
+  if (product.parameters.constructionOptions?.shelfSupports) {
+    const shelves = getShelfInstallation(product);
+    for (const item of shelves.components) groups.set(item.article, { name: item.name, size: "—", quantity: item.quantity });
+    const pending = shelves.entries.filter(entry => entry.article && entry.reasons.length).length;
+    if (pending) groups.set("planned-shelf-supports", {
+      name: `Полицетримач ${shelfSupport.manufacturer} ${shelfSupport.article} (потребує перевірки)`,
+      size: "—", quantity: pending * shelfSupport.quantity,
+    });
+  }
+  const wallShelf = getWallShelfInstallation(product, items);
+  if (wallShelf?.holders.length) groups.set(wallShelf.rule.article, {
+    name: `${wallShelf.rule.name} ${wallShelf.rule.article} (кріплення до стіни потребує перевірки)`,
+    size: "—", quantity: wallShelf.holders.length,
+  });
+  const aventos = getAventosInstallation(product, items);
+  if (aventos && !aventos.errors.length) for (const item of aventos.kit) {
+    groups.set(item.article, { name:`Blum ${item.article} · ${item.label}`, size:"—", quantity:item.quantity });
+  }
   const stage7Resources = typeof projectResources === "undefined" ? {} : projectResources;
   for (const item of (stage7Resources.drawerSelections || []).filter(selection => selection.productId === product.id)) {
     for (const article of item.articles || []) {
@@ -3646,7 +3962,7 @@ function escapeHtmlText(value) {
 function manufacturingSource() {
   const cabinets = products.filter((product) => product.type === "cabinet");
   // The same calculation as the hardware BOM and the specification; copies keep the project untouched.
-  const bom = projectHardwareBom(cabinets.map((product) => ({ ...product })), undefined, getHingeInstallation);
+  const bom = projectHardwareBom(cabinets.map((product) => ({ ...product })), undefined, getHingeInstallation, getShelfInstallation);
   const hardware = [];
   const addHardware = (productId, item, name, key) => {
     const row = hardware.find((entry) => entry.productId === productId && entry.key === key);
@@ -3671,6 +3987,33 @@ function manufacturingSource() {
     }
     if (product.type !== "cabinet") note("тип виробу ще не підтримується", "Виключіть виріб із пакета.");
     const construction = product.parameters?.constructionOptions;
+    const aventos = getAventosInstallation(product, parts);
+    if (aventos) {
+      const action = "Перевірте «Фасади → Розрахунок фасадів Blum AVENTOS» та монтажну карту виробника.";
+      operations.push(...aventos.operations.filter(op => op.status !== verification.CONFLICT));
+      if (!aventos.errors.length) for (const item of aventos.kit) {
+        addHardware(product.id, { ...item, unit:"pcs" }, `Blum ${item.article} · ${item.label}`, JSON.stringify(["Blum",item.article]));
+      }
+      for (const reason of aventos.errors) note(reason, action, "drilling", "AVENTOS");
+      for (const op of [...aventos.unverified, ...aventos.operations.filter(op => op.status === verification.CONFLICT)]) {
+        drillingGaps.push({productId:product.id, partId:op.partId, operation:`AVENTOS ${op.article || ""}`,
+          reason:op.reason, x:op.x,y:op.y,status:op.status || verification.UNVERIFIED, action});
+      }
+      if (aventos.movement?.length) note(`Рух не перевірено. ${aventos.movement.join(" ")}`, action, "drilling", "AVENTOS");
+    }
+    const wallShelf = getWallShelfInstallation(product, parts);
+    if (wallShelf) {
+      const action = "Перевірте «Полиці → На стіні» та узгодьте обробку з постачальником.";
+      for (const issue of wallShelf.errors) note(issue, action, "drilling", "Настінна полиця");
+      for (const op of wallShelf.operations) {
+        if (op.type === "drilling" && op.status === verification.VALIDATED) operations.push(op);
+        else drillingGaps.push({ productId: product.id, partId: op.partId, operation: op.kind,
+          reason: op.type === "routing" ? "Профіль не підтверджує вибірку з задньої крайки." : "Конфлікт з іншою обробкою.",
+          action, x: op.x, y: op.y, depth: op.depth, status: op.status === verification.CONFLICT ? op.status : verification.UNVERIFIED,
+          geometry: { type: op.type, article: op.article, side: op.side, local: op.local, axis: op.axis,
+            diameter: op.diameter, length: op.length, height: op.height, radius: op.radius, source: op.source } });
+      }
+    }
     const installed = Boolean(construction?.hinges?.installation);
     const installation = installed ? getHingeInstallation(product) : null;
     if (installation) {
@@ -3686,7 +4029,25 @@ function manufacturingSource() {
         for (const op of pair.rejected) gap(op.partId, `${op.kind}: операцію відхилено`, op.reason, op);
       }
     }
-    for (const part of parts.filter(isDoorPanel)) {
+    if (construction?.shelfSupports) {
+      const shelves = getShelfInstallation(product, undefined, installation?.operations || aventos?.operations || []);
+      operations.push(...shelves.operations.filter(op => !op.reason));
+      const reported = new Set();
+      for (const entry of shelves.entries) for (const reason of entry.reasons) {
+        const rejected = entry.operations.filter(op => op.reason === reason);
+        const action = "Перевірте параметри у «Полиці → Полицетримачі».";
+        if (!rejected.length) note(reason, action, "drilling", partLabel(entry.shelf.name));
+        for (const op of rejected) {
+          if (reported.has(op.id)) continue;
+          reported.add(op.id);
+          drillingGaps.push({
+            productId: product.id, partId: op.partId, operation: op.kind, reason, action,
+            x: op.x, y: op.y, diameter: op.diameter, depth: op.depth, status: op.status,
+          });
+        }
+      }
+    }
+    for (const part of parts.filter(part => isDoorPanel(part) && !part.aventosRole)) {
       if (installation?.pairs.some((pair) => pair.doorId === part.id)) continue;
       note("фасад без призначених петель: присадка для нього не розрахована", "Призначте петлі у «Фурнітура → Петлі».", "drilling", partLabel(part.name));
     }
@@ -7684,7 +8045,7 @@ function createExportV4Panel() {
 }
 
 function panelIdentityEligible(product) {
-  return product?.type === "cabinet" && !product.parameters.construction;
+  return product?.type === "cabinet" && !product.parameters.construction && !product.parameters.constructionOptions?.wallShelf;
 }
 
 function syncPanelIdentities() {
@@ -7714,7 +8075,7 @@ function shelfIndexOf(product, partId) {
     (_, i) => identity ? shelfKey(identity, i) : legacyShelfId(i)).indexOf(partId);
 }
 
-function changeShelf(product, index, action, refuse) {
+function changeShelf(product, index, action, refuse, setup) {
   let partId = null;
   const applied = editProduct(product.id, (target, draft) => {
     activateInDraft(target, draft);
@@ -7724,6 +8085,7 @@ function changeShelf(product, index, action, refuse) {
       partId = index < identity.shelves.length ? shelfKey(identity, index) : null;
     } else {
       partId = insertShelf(target, index);
+      if (setup) setShelfSupportSetup(target, partId, setup);
     }
   }, refuse);
   if (!applied) return;
@@ -7755,6 +8117,106 @@ function shelfButton(label, action) {
   button.textContent = label;
   button.addEventListener("click", action);
   return button;
+}
+
+function setShelfSupportSetup(product, partId, setup) {
+  const options = product.parameters.constructionOptions || {};
+  product.parameters.constructionOptions = {
+    ...options,
+    shelfSupports: { ...options.shelfSupports, [partId]: setup },
+  };
+}
+
+function shelfSupportDetails(product, part, entry, expanded, attempt) {
+  const details = document.createElement("details");
+  details.dataset.shelfSupports = part.id;
+  details.open = expanded;
+  const summary = document.createElement("summary");
+  summary.textContent = "Полицетримачі";
+  details.append(summary);
+  const setup = entry?.settings || {};
+  if (entry?.article) {
+    const source = document.createElement("a");
+    source.href = shelfSupport.source.url;
+    source.target = "_blank";
+    source.rel = "noopener";
+    source.textContent = `${shelfSupport.manufacturer} ${entry.article} · 4 шт. · креслення та характеристики ↗`;
+    const explanation = document.createElement("p");
+    explanation.textContent = "Для знімної полиці з деревинної плити, дві опори на бік. До 50 кг на чотири опори за даними Häfele.";
+    details.append(source, explanation);
+  }
+  if (entry?.reasons.length) {
+    const note = document.createElement("p");
+    note.className = "error";
+    note.textContent = `${setup.kind === "fixed" ? "" : "Потрібно підібрати полицетримачі. "}${entry.reasons.map(partLabel).join(" ")}`;
+    details.append(note);
+  }
+  if (entry?.supports.length) {
+    const targets = document.createElement("p");
+    targets.textContent = entry.supports.map(({ panel, sign }) =>
+      `${sign < 0 ? "Зліва" : "Справа"}: ${partLabel(panel.name)} (${panel.thickness} мм)`).join(" · ");
+    details.append(targets);
+  }
+  const form = document.createElement("form");
+  const kind = createSelect("Тип полиці", "kind", setup.kind || "removable", [["removable", "Знімна"], ["fixed", "Нерухома"]]);
+  const params = document.createElement("div");
+  params.className = "shelf-fields";
+  const fields = [
+    ["front", "Передній відступ від крайки полиці, мм"],
+    ["rear", "Задній відступ від крайки полиці, мм"],
+    ["depth", "Глибина глухого отвору, мм"],
+    ["load", "Повне навантаження з полицею, кг"],
+  ];
+  params.append(...fields.map(([id, label]) => createField(label, id, setup[id] ?? "", { min: 0 })));
+  const note = document.createElement("p");
+  note.className = "note";
+  note.textContent = "Відступи й глибина задані проєктом. Штифт 8 мм, отвір Ø5 мм, опорна площина на 1 мм вище осі за кресленням Häfele.";
+  const refresh = () => { params.hidden = note.hidden = kind.firstElementChild.value === "fixed"; };
+  kind.addEventListener("change", refresh);
+  refresh();
+  const save = document.createElement("button");
+  save.type = "submit";
+  save.textContent = "Зберегти параметри полицетримачів";
+  form.append(kind, params, note, save);
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    attempt(() => {
+      const data = new FormData(form);
+      const next = Object.fromEntries(fields.map(([key]) => [key, data.get(key) === "" ? null : Number(data.get(key))]));
+      applyPanelParameters(product, { ...product.parameters, constructionOptions: {
+        ...product.parameters.constructionOptions,
+        shelfSupports: { ...product.parameters.constructionOptions?.shelfSupports, [part.id]: { ...next, kind: data.get("kind") } },
+      } });
+    })();
+  });
+  details.append(form);
+  if (entry?.operations.length) {
+    const drilling = document.createElement("details");
+    drilling.open = entry.operations.some(op => op.id === focusedDrilling?.id && product.id === focusedDrilling?.productId);
+    const label = document.createElement("summary");
+    label.textContent = "Показати присадку";
+    const datum = document.createElement("p");
+    datum.textContent = "X від передньої крайки опори, Y від нижньої. Усі розміри в мм.";
+    drilling.append(label, datum);
+    drilling.addEventListener("toggle", () => { if (drilling.open && !xrayState.enabled) enableXray?.(); });
+    const holes = document.createElement("ol");
+    for (const op of entry.operations) {
+      const row = document.createElement("li");
+      const button = shelfButton(
+        `${partLabel(op.partName)} · ${op.face} · X ${+op.x.toFixed(3)}, Y ${+op.y.toFixed(3)} · Ø${op.diameter} × ${op.depth}${op.reused ? " · наявний отвір" : ""}`,
+        () => {
+          if (!xrayState.enabled) enableXray?.();
+          focusedDrilling = { productId: product.id, partId: op.partId, id: op.id };
+          selectItem(product.id, op.partId);
+        });
+      if (op.reason) button.title = partLabel(op.reason);
+      row.append(button);
+      holes.append(row);
+    }
+    drilling.append(holes);
+    details.append(drilling);
+  }
+  return details;
 }
 
 function updateShelf(product, part, sectionIndex, form) {
@@ -7790,14 +8252,167 @@ function updateShelf(product, part, sectionIndex, form) {
   selectItem(product.id, part.id);
 }
 
+function saveWallShelf(product, values, setup) {
+  const { width, depth, thickness, color } = values;
+  const x = setup.left + width / 2;
+  const z = depth / 2;
+  const parameters = {
+    width, depth, thickness, height: thickness, color, x, z,
+    shelves: 0, divider: false, dividerCount: 0, back: false, doors: 0, drawers: 0,
+    constructionOptions: { wallShelf: setup },
+  };
+  if (!validWallShelfParameters(parameters)) throw new Error("Перевірте розміри, матеріал і числові параметри настінної полиці.");
+  let id = product?.id;
+  commitEdit(draft => {
+    const target = id ? draft.products.find(item => item.id === id) : newCabinet({ ...parameters, name: "Настінна полиця" }, x, z);
+    if (!id) {
+      draft.products.push(target);
+      id = target.id;
+    }
+    Object.assign(target, { parameters, x, y: setup.bottom, z, rotationY: 0 });
+  }, refuseByThrowing);
+  selectItem(id);
+}
+
+function renderWallShelfEditor(panel, product) {
+  const parameters = product?.parameters;
+  const setup = parameters?.constructionOptions.wallShelf || {};
+  const form = document.createElement("form");
+  const fields = document.createElement("div");
+  fields.className = "shelf-fields";
+  const kind = createSelect("Кріплення", "kind", setup.kind || "concealed", [
+    ["open", "Відкриті кронштейни"], ["concealed", "Приховані штифтові полицетримачі"],
+  ]);
+  const dims = [["width", "Довжина, мм", 600], ["depth", "Глибина, мм", 200], ["thickness", "Товщина, мм", 24]];
+  const settings = [
+    ["left", "X лівого краю від точки відліку, мм", product ? 0 : nextPlacement(600, 200).x - 300],
+    ["bottom", "Y низу від точки відліку, мм", 1400],
+    ["payload", "Корисне навантаження, кг"], ["density", "Густина матеріалу, кг/м³"],
+  ];
+  const openFields = [
+    ["span", "Відстань між крайніми кронштейнами, мм"], ["wallUpper", "Верхня точка на стіні від низу полиці, мм"],
+    ["wallLower", "Нижня точка на стіні від низу полиці, мм"],
+    ["topFix", "Шуруп у зачіп від задньої крайки, мм"], ["bottomFix", "Стопорний шуруп від задньої крайки, мм"],
+    ["pilotDiameter", "Діаметр напрямного отвору, мм"], ["pilotDepth", "Глибина напрямного отвору, мм"],
+  ];
+  const color = parameters?.color || selectedProduct()?.parameters?.color || "oak";
+  fields.append(kind,
+    ...dims.map(([key, label, initial]) => createField(label, key, parameters?.[key] ?? initial)),
+    createSelect("Матеріал", "color", color, caseMaterialOptions(color)),
+    createSelect("Тип стіни", "base", setup.base || "unknown", wallShelfBases),
+    ...settings.map(([key, label, initial]) => createField(label, key, setup[key] ?? initial ?? "", { min: -100000, max: 100000 })),
+  );
+  const bracket = document.createElement("fieldset");
+  const legend = document.createElement("legend");
+  legend.textContent = "Розміри з фактичного кронштейна та обраного кріплення";
+  bracket.append(legend, ...openFields.map(([key, label]) => createField(label, key, setup[key] ?? "", { min: 0 })));
+  const updateVariant = () => { bracket.hidden = kind.firstElementChild.value !== "open"; };
+  kind.addEventListener("change", updateVariant);
+  updateVariant();
+  const submit = document.createElement("button");
+  submit.type = "submit";
+  submit.textContent = product ? "Зберегти настінну полицю" : "Додати настінну полицю";
+  const message = document.createElement("p");
+  message.className = "error";
+  message.setAttribute("role", "alert");
+  form.noValidate = true;
+  form.append(fields, bracket, submit, message);
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    const data = new FormData(form);
+    const number = key => data.get(key)?.trim() ? Number(data.get(key)) : null;
+    const inputs = Object.fromEntries([...settings, ...openFields].map(([key]) => [key, number(key)]));
+    try {
+      panel.dataset.newWallShelf = "";
+      saveWallShelf(product, { width: number("width"), depth: number("depth"), thickness: number("thickness"), color: data.get("color") },
+        { ...inputs, kind: data.get("kind"), base: data.get("base") });
+    } catch (error) {
+      message.textContent = error.message;
+    }
+  });
+  panel.append(form);
+  if (!product) return;
+  panel.append(
+    shelfButton("Нова настінна полиця", () => { panel.dataset.newWallShelf = "yes"; renderShelfPanel(); }),
+    shelfButton("Видалити настінну полицю", () => {
+      if (!commitEdit(draft => { draft.products = draft.products.filter(item => item.id !== product.id); })) return;
+      panel.dataset.newWallShelf = "yes";
+      selectItem(null);
+    }),
+  );
+  const result = getWallShelfInstallation(product);
+  if (!result) return;
+  const intro = document.createElement("p");
+  const source = document.createElement("a");
+  source.href = result.rule.source.url;
+  source.target = "_blank";
+  source.rel = "noopener";
+  source.textContent = `${result.rule.name} ${result.rule.article} · ${result.holders.length} шт.`;
+  intro.append(source, ` · Маса полиці: ${result.mass == null ? "не визначена" : `${+result.mass.toFixed(2)} кг`}`);
+  if (result.maxTotal != null) intro.append(` · Межа повної маси за схемою Hettich: ${result.maxTotal} кг`);
+  panel.append(intro);
+
+  const machining = document.createElement("details");
+  machining.open = true;
+  const machiningTitle = document.createElement("summary");
+  machiningTitle.textContent = "Обробка полиці";
+  const machiningStatus = document.createElement("p");
+  machiningStatus.textContent = result.errors.length ? result.errors.join(" ") : "Обробку полиці розраховано.";
+  machining.append(machiningTitle, machiningStatus);
+  if (result.operations.some(op => op.side === "v-max")) {
+    const warning = document.createElement("p");
+    warning.textContent = "Доступні профілі не підтверджують поздовжнє свердління та вибірку із задньої крайки. Доступна діагностика.";
+    machining.append(warning);
+  }
+  for (const op of result.operations) {
+    const description = op.type === "routing"
+      ? `${op.length} × ${op.height} мм, R${op.radius}, глибина ${op.depth} мм` : `Ø${op.diameter} × ${op.depth} мм`;
+    const button = shelfButton(`${op.face} · X ${op.x}, Y ${op.y} · ${description} · ${op.anchor}`, () => {
+      enableXray?.();
+      focusedDrilling = { productId: product.id, partId: op.partId, id: op.id };
+      selectItem(product.id, op.partId);
+    });
+    machining.append(button);
+  }
+  const wall = document.createElement("details");
+  const wallTitle = document.createElement("summary");
+  wallTitle.textContent = "Розмітка стіни";
+  const wallStatus = document.createElement("p");
+  wallStatus.textContent = `Кріплення до стіни потребує перевірки. ${result.wallIssues.join(" ")}`;
+  const points = document.createElement("ul");
+  const mark = text => {
+    const item = document.createElement("li");
+    item.textContent = text;
+    points.append(item);
+  };
+  for (const [index, u] of result.holders.entries()) mark(`Опора ${index + 1}: X ${setup.left + u} мм від точки відліку.`);
+  for (const point of result.wallMarks) mark(`Опора ${point.holder}: точка кріплення X ${point.x}, Y ${point.y} мм від точки відліку.`);
+  wall.append(wallTitle, wallStatus, points);
+  panel.append(machining, wall);
+}
+
 function renderShelfPanel() {
   const panel = byId("shelf-page");
   if (!panel?.parentElement?.open) return;
+  const expanded = new Set([...panel.querySelectorAll("details[data-shelf-supports][open]")].map(node => node.dataset.shelfSupports));
   panel.replaceChildren();
   const product = selectedProduct();
+  const onWall = !!product?.parameters?.constructionOptions?.wallShelf;
+  const mode = panel.dataset.installation || (onWall ? "wall" : "cabinet");
+  const choice = createSelect("Місце встановлення", "installation", mode, [["cabinet", "У корпусі"], ["wall", "На стіні"]]);
+  choice.addEventListener("change", () => {
+    panel.dataset.installation = choice.firstElementChild.value;
+    panel.dataset.newWallShelf = "";
+    renderShelfPanel();
+  });
+  panel.append(choice);
+  if (mode === "wall") {
+    renderWallShelfEditor(panel, onWall && !panel.dataset.newWallShelf ? product : null);
+    return;
+  }
   const context = document.createElement("p");
   panel.append(context);
-  if (product?.type !== "cabinet") {
+  if (product?.type !== "cabinet" || onWall) {
     context.textContent = "Оберіть корпус";
     return;
   }
@@ -7811,6 +8426,7 @@ function renderShelfPanel() {
   const p = product.parameters;
   const parts = generatedParts(product);
   const partsById = new Map(parts.map(part => [part.id, part]));
+  const installations = new Map(getShelfInstallation(product, parts).entries.map(entry => [entry.shelf.id, entry]));
   const status = document.createElement("p");
   status.className = "error";
   status.setAttribute("role", "alert");
@@ -7844,15 +8460,18 @@ function renderShelfPanel() {
       shelfEntries.push({ part, index, sectionIndex: actualSection < 0 ? sectionIndex : actualSection });
     });
   }
+  const type = createSelect("Тип нової полиці", "shelf-kind", "removable", [["removable", "Знімна"], ["fixed", "Нерухома"]]);
+  panel.append(type);
   const add = shelfButton("Додати полицю", attempt(() => {
+    const setup = { kind: type.firstElementChild.value };
     if (!sketch) {
-      changeShelf(product, p.shelves, "insert", refuseByThrowing);
+      changeShelf(product, p.shelves, "insert", refuseByThrowing, setup);
       return;
     }
     const opening = sketch.openings.find(item => item.id === openingSelect.value);
     if (!opening) throw new Error("Оберіть проріз для нової полиці.");
-    const { layout } = insertPanel(p, opening.id, "y", (opening.box.y0 + opening.box.y1) / 2);
-    applySketchLayout(product, layout);
+    const { layout, name } = insertPanel(p, opening.id, "y", (opening.box.y0 + opening.box.y1) / 2);
+    applySketchLayout(product, layout, { name, setup });
   }));
   add.disabled = !sketch && p.shelves >= MAX_SHELVES;
   panel.append(add, status);
@@ -7895,7 +8514,8 @@ function renderShelfPanel() {
       else changeShelf(product, index, "remove", refuseByThrowing);
     }));
     row.append(description, edit, remove);
-    panel.append(row);
+    panel.append(row, shelfSupportDetails(product, part, installations.get(part.id), expanded.has(part.id) ||
+      selected.partId === part.id && installations.has(part.id), attempt));
   }
 }
 
@@ -10454,6 +11074,11 @@ byId("furniture-set-controls").addEventListener("click", (event) => {
 function applyParameterForm({ preview }) {
   const product = selectedProduct();
   if (!product || product.type !== "cabinet") return false;
+  if (product.parameters.constructionOptions?.wallShelf) {
+    syncInputs(product);
+    renderModel();
+    return true;
+  }
   const parameters = readForm();
   if (product.parameters.construction) parameters.construction = structuredClone(product.parameters.construction);
   if (product.parameters.constructionOptions) parameters.constructionOptions = structuredClone(product.parameters.constructionOptions);
@@ -11108,6 +11733,43 @@ drillOperationsCsv.onclick = async () => {
         rows.push([product.name, partLabel(groove.partName), "", "", "drawer-bottom-groove", "внутрішня",
           "від нижньої кромки", groove.valid ? 0 : "", groove.valid ? groove.offset : "", "",
           groove.valid ? groove.depth : "", describeGroove(groove), "параметрична генерація", "UNVERIFIED"]);
+      }
+      const wallShelf = getWallShelfInstallation(product);
+      if (wallShelf) {
+        for (const [index, op] of wallShelf.operations.entries()) {
+          rows.push([product.name, op.partId, op.instance, index + 1, op.type, `${op.face} · ${op.side}`, op.anchor,
+            op.x, op.y, op.diameter, op.depth,
+            `${op.kind} ${op.article} · U/V/N ${op.local.join(" / ")} · вісь ${op.axis.join(" / ")}` +
+              (op.type === "routing" ? ` · ${op.length} × ${op.height} мм · R${op.radius}` : ""),
+            `${op.source.document} · ${op.source.version} · ${op.source.locator}`, op.status]);
+        }
+        skipped.push(...wallShelf.errors.map(reason => `${product.name}: ${reason}`));
+      }
+      const aventos = getAventosInstallation(product);
+      if (aventos) {
+        const parts = generatedParts(product);
+        for (const [index, op] of aventos.operations.entries()) {
+          rows.push([product.name, op.partId, op.instance, index + 1, "drilling", `${op.face} · ${op.side}`,
+            parts.find(part => part.id === op.partId)?.aventosRole ? "X від лівої, Y від верхньої крайки" : "X від передньої, Y від верхньої крайки",
+            op.x, op.y, op.diameter, op.depth, `${op.kind} ${op.article} · U/V/N ${op.local.join("/")} · вісь ${op.axis.join("/")}`,
+            `${op.source.document} · ${op.source.version} · ${op.source.locator}`, op.status]);
+        }
+        for (const item of aventos.unverified) rows.push([product.name,item.partId,"AVENTOS","","drilling","",
+          "X від лівої, Y від верхньої крайки",item.x,item.y,"","",
+          `${item.article || ""} · ${item.reason}`,aventos.series?.source?.locator || "",verification.UNVERIFIED]);
+        skipped.push(...aventos.errors.map(reason => `${product.name}: ${reason}`));
+      }
+      if (product.parameters.constructionOptions?.shelfSupports) {
+        const shelves = getShelfInstallation(product);
+        for (const [index, op] of shelves.operations.entries()) {
+          rows.push([product.name, op.partId, op.shelfIds.join(" / "), index + 1, "drilling", `${op.face} · ${op.side}`, op.anchor,
+            op.x, op.y, op.diameter, op.depth,
+            `${op.kind} ${op.article} · U/V/N ${op.local.join(" / ")} · ${op.reason || "відступи й глибина: параметри проєкту"}`,
+            `${op.source.document} · ${op.source.version} · ${op.source.locator}`, op.status]);
+        }
+        for (const entry of shelves.entries) if (!entry.operations.length) {
+          skipped.push(...entry.reasons.map(reason => `${product.name} · ${partLabel(entry.shelf.name)}: ${partLabel(reason)}`));
+        }
       }
     }
     if (product.type === "cabinet" && product.parameters?.constructionOptions?.hinges?.article) {
@@ -11796,11 +12458,22 @@ function sketchMmPerPixel() {
 const sketchHost = document.createElement("div");
 byId("assembly-editor").before(sketchHost);
 function applySketchLayout(product, layout, movedShelf) {
+  let newShelfId;
   commitEdit((draft) => {
     const target = draft.products.find((item) => item.id === product.id);
     target.parameters = { ...target.parameters, layout };
-    if (movedShelf && target.overrides[movedShelf.partId]) target.overrides[movedShelf.partId].y = movedShelf.y;
+    if (movedShelf?.setup) {
+      activateInDraft(target, draft);
+      reconcilePanels(target);
+      newShelfId = panelIdForName(target.parameters.panelIdentity, movedShelf.name, target.parameters.layout);
+      if (!newShelfId) throw new Error("Не вдалося визначити нову полицю в ескізі.");
+      setShelfSupportSetup(target, newShelfId, movedShelf.setup);
+    } else if (movedShelf && target.overrides[movedShelf.partId]) target.overrides[movedShelf.partId].y = movedShelf.y;
   }, refuseByThrowing);
+  if (newShelfId) {
+    selectItem(product.id, newShelfId);
+    return;
+  }
   renderTree();
   buildEditor();
   renderModel();

@@ -89,7 +89,7 @@ export function syncHardwareBom(product, ruleDocument) {
   return product.hardwareBom;
 }
 
-export function projectHardwareBom(products, ruleDocument, getHingeInstallation) {
+export function projectHardwareBom(products, ruleDocument, getHingeInstallation, getShelfInstallation) {
   const cabinets = products.filter(p => p.type === 'cabinet');
   const results = cabinets.map(p => syncHardwareBom(p,ruleDocument));
   const issues = results.filter(r => r.status !== 'PASS').flatMap(r => r.issues.map(message => ({productId:r.productId,message})));
@@ -105,6 +105,10 @@ export function projectHardwareBom(products, ruleDocument, getHingeInstallation)
     })), { label: 'Система шухляд' });
   }
   for (const product of cabinets) {
+    if (product.parameters.constructionOptions?.shelfSupports) {
+      const shelves = getShelfInstallation?.(product)?.components;
+      if (shelves?.length) addInstallation(product, shelves, { label: 'Полицетримачі' });
+    }
     const installed = getHingeInstallation?.(product)?.components;
     if (installed?.length) {
       for (const side of new Set(installed.map(component => component.side))) {

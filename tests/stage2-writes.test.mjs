@@ -17,6 +17,7 @@ const ALLOWED = {
   writeProjectInputs: 'writes an accepted or restored state',
   writeSheetSettings: 'writes accepted sheet settings',
   addCabinets: 'prepares new objects for one transaction',
+  saveWallShelf: 'creates or updates the wall shelf in one transaction',
   buildVoiceSetCabinets: 'builds new objects',
   confirmVoiceSetDraft: 'changes the draft inside a transaction',
   '#assembly-duplicate click': 'builds copies for a transaction',

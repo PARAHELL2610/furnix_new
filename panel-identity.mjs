@@ -264,6 +264,11 @@ function rekeyReferences(product, map) {
     pair.sideId = next(pair.sideId);
   }
   product.overrides = Object.fromEntries(Object.entries(product.overrides || {}).map(([id, value]) => [next(id), value]));
+  const options = product.parameters.constructionOptions;
+  if (options?.shelfSupports) product.parameters.constructionOptions = {
+    ...options,
+    shelfSupports: Object.fromEntries(Object.entries(options.shelfSupports).map(([id, value]) => [next(id), value])),
+  };
   for (const connection of product.connections || []) {
     connection.partA = next(connection.partA);
     connection.partB = next(connection.partB);
@@ -279,6 +284,13 @@ function rekeyReferences(product, map) {
 // Joints and fasteners cannot exist without their panel. Assembly operations are kept elsewhere.
 function dropReferences(product, keys) {
   for (const key of keys) delete product.overrides?.[key];
+  const options = product.parameters.constructionOptions;
+  if (options?.shelfSupports && [...keys].some(key => Object.hasOwn(options.shelfSupports, key))) {
+    product.parameters.constructionOptions = {
+      ...options,
+      shelfSupports: Object.fromEntries(Object.entries(options.shelfSupports).filter(([id]) => !keys.has(id))),
+    };
+  }
   const lost = (product.connections || []).filter(item => keys.has(item.partA) || keys.has(item.partB));
   const components = new Set(lost.flatMap(item => item.componentIds || []));
   product.connections = (product.connections || []).filter(item => !lost.includes(item));
@@ -329,6 +341,7 @@ function reconcileLayout(product, uuid) {
   if (missing) product.parameters = { ...product.parameters, layout: tokenizedLayout(layout, uuid) };
   const live = new Set(panelSlots(identity, product.parameters.layout).map(slot => slot.key));
   const referenced = [...Object.keys(product.overrides || {}),
+    ...Object.keys(product.parameters.constructionOptions?.shelfSupports || {}),
     ...(product.connections || []).flatMap(item => [item.partA, item.partB]),
     ...(product.hardwareComponents || []).flatMap(item => Object.values(item.installationPoint || {}))];
   const dangling = new Set(referenced.filter(id => {

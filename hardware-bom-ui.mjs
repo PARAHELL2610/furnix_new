@@ -30,7 +30,7 @@ export function createHardwareBomPanel(document, api) {
   const debug=el('button','Звіт Hardware BOM JSON');debug.type='button';
   function selected(){const p=api.getSelected();if(!p || p.type!=='cabinet')throw new Error('Виберіть корпус');return p;}
   function fail(e){status.textContent=e.message;exportButton.disabled=true;}
-  function result(){return projectHardwareBom(api.getProducts(), undefined, api.getHingeInstallation);}
+  function result(){return projectHardwareBom(api.getProducts(), undefined, api.getHingeInstallation, api.getShelfInstallation);}
   let visibleRows = new Map();
   const expandedRows = new Set();
   function showLocation(location, parent) {

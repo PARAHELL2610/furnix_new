@@ -88,6 +88,10 @@ function describeOperations(model) {
       product: product?.name ?? 'Невідомий виріб', part: part ? partLabel(part.name) : op.partId, partId: op.partId,
       kind: op.kind ?? 'свердління', face: op.face ?? '', anchor: op.anchor ?? '',
       x: op.x ?? null, y: op.y ?? null, diameter: op.diameter, depth: op.depth, status: op.status ?? 'UNVERIFIED',
+      ...(op.shelfIds ? { shelfIds: op.shelfIds, article: op.article, side: op.side, local: op.local, axis: op.axis,
+        projectParameters: op.projectParameters } : {}),
+      ...(op.wallShelf ? { wallShelf: true, article: op.article, side: op.side, local: op.local, axis: op.axis } : {}),
+      ...(op.aventos ? { aventos: true, article: op.article, side: op.side, local: op.local, axis: op.axis } : {}),
       note: op.discrepancy
         ? `пробна глибина ${mm(op.depth)} мм; ${op.discrepancy.document}, ${op.discrepancy.locator}: ${mm(op.discrepancy.depth)} мм` : '',
       source: [op.source?.document, op.source?.version, op.source?.locator].filter(Boolean).join(' · '),
@@ -95,7 +99,9 @@ function describeOperations(model) {
   });
 }
 
-const drillingReason = 'формат KRONAS у FURNIX не передає присадку петель: сторони деталі та система координат внутрішньої площини не підтверджені постачальником';
+const drillingReason = op => op.wallShelf && op.side === 'v-max'
+  ? 'Профіль KRONAS не підтримує поздовжнє свердління із задньої крайки настінної полиці'
+  : `формат KRONAS у FURNIX не передає присадку ${op.aventos ? 'AVENTOS' : op.wallShelf ? 'настінної полиці' : op.shelfIds ? 'полицетримачів' : 'петель'}: сторони деталі та система координат внутрішньої площини не підтверджені постачальником`;
 const drillingAction = 'Виберіть пакет «Тільки розкрій і крайка» та передайте присадку окремим завданням після пробної присадки.';
 
 function operationGroups(operations) {
@@ -111,7 +117,7 @@ function operationGroups(operations) {
     return {
       product: first.product,
       target: `${first.part} · ${first.kind}, Ø${mm(first.diameter)} × ${mm(first.depth)} мм × ${list.length}${heights}`,
-      status: first.status, note: first.note,
+      status: first.status, note: first.note, operation: first,
     };
   });
 }
@@ -262,11 +268,11 @@ export function preparePackage({source, productIds, profileId = 'kronas', packag
   for (const op of operations) {
     notTransferred.push({product: op.product, part: op.part, operation: op.kind, face: op.face, anchor: op.anchor,
       x: op.x, y: op.y, diameter: op.diameter, depth: op.depth, status: op.status, note: op.note, source: op.source,
-      reason: packageType.drilling ? drillingReason : 'пакет «тільки розкрій» не містить свердління'});
+      reason: packageType.drilling ? drillingReason(op) : 'пакет «тільки розкрій» не містить свердління'});
   }
   for (const group of operationGroups(operations)) {
     add(drillingLevel, group.product, group.target,
-      `${packageType.drilling ? drillingReason : 'свердління не входить у пакет «тільки розкрій»'}. Статус розрахунку: ${group.status}${group.note ? `; ${group.note}` : ''}. Виробничу готовність не підтверджено`,
+      `${packageType.drilling ? drillingReason(group.operation) : 'свердління не входить у пакет «тільки розкрій»'}. Статус розрахунку: ${group.status}${group.note ? `; ${group.note}` : ''}. Виробничу готовність не підтверджено`,
       packageType.drilling ? drillingAction : 'Передайте ці отвори виробництву окремим завданням.');
   }
   const partName = (productId, partId) => {
@@ -279,6 +285,7 @@ export function preparePackage({source, productIds, profileId = 'kronas', packag
     const part = item.partId ? partName(item.productId, item.partId) : item.target ?? 'Виріб';
     notTransferred.push({product, part, operation: item.operation, face: '', anchor: '', x: item.x ?? null, y: item.y ?? null,
       diameter: item.diameter ?? null, depth: item.depth ?? null, status: item.status ?? 'UNVERIFIED', note: item.reason, source: '',
+      ...(item.geometry ? {partId: item.partId, geometry: item.geometry} : {}),
       reason: item.reason});
     add(drillingLevel, product, `${part} · ${item.operation}`, `${item.reason}${notIncluded}`, item.action);
   }
@@ -344,7 +351,8 @@ export function preparePackage({source, productIds, profileId = 'kronas', packag
       diagnostic: true, production_ready: false, supplier: profile.id, package: packageType.id, data_version: version,
       errors: errors.map(item => `${item.product}${item.target ? ` / ${item.target}` : ''}: ${item.reason}`),
       findings: findings.map(({field, ...item}) => item), missing_for_production: [...profile.missing, ...profile.drillingMissing],
-      drilling_operations: operations.map(({partId, ...op}) => op), not_transferred: notTransferred, payload: data,
+      drilling_operations: operations.map(({partId, ...op}) => op.shelfIds || op.wallShelf || op.aventos ? {...op, partId} : op),
+      not_transferred: notTransferred, payload: data,
     }, null, 2),
   };
   return result;

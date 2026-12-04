@@ -331,7 +331,7 @@ export function createManufacturingPanel(document, getSource, download, parseCsv
       table(host, ['Фурнітура', 'Кількість', 'Одиниця', 'Артикул постачальника'],
         counts.hardware.map(item => [item.name, item.count, item.measure ?? '—', item.mappedArticle ?? 'не зіставлено']));
     }
-    element('p', host, `Операцій свердління в пакеті: ${counts.drillingIncluded}. У проєкті за розрахунком петель: ${result.operations.length}` +
+    element('p', host, `Операцій свердління в пакеті: ${counts.drillingIncluded}. Розраховано в проєкті: ${result.operations.length}` +
       `${counts.drillingByKind.length ? ` (${counts.drillingByKind.map(([kind, count]) => `${kind}: ${count}`).join('; ')})` : ''}.`);
     const block = element('details', host);
     block.open = result.notTransferred.length > 0;
