@@ -25,7 +25,8 @@ const functions = [...source.matchAll(/^(?:async )?function \w+\([^]*?^\}/gm)].m
 // Top-level constants that evaluate without a document are taken as they are.
 const constants = [...source.matchAll(/^const \w+ = (?:.*;|.*[[{(]\n[^]*?^[\]})]+;)$/gm)].map(match => match[0]);
 
-export function createEditor() {
+// `without` names constants to leave undeclared, for tests that run the real drawing over their own stubs.
+export function createEditor({ without = [] } = {}) {
   const nodes = new Map();
   const byId = id => {
     if (!nodes.has(id)) nodes.set(id, { value: '', textContent: '', replaceChildren() {}, click() {} });
@@ -39,6 +40,7 @@ export function createEditor() {
   vm.runInContext('const products=[];let selected={productId:null,partId:null,connectionId:null,hardwareComponentId:null};' +
     'let serial=0,jointDraft=false,hardwareDraft=false,cutPlanResult=[],cutPlanSignature="",voiceSetPreviewBoxes=[],latestAssemblyAnalysis={issues:[],ranks:new Map()};', context);
   for (const declaration of constants) {
+    if (without.includes(declaration.split(' ')[1])) continue;
     // A constant that fails half-way would leave its name unusable, so stubbed names are skipped.
     if (/^const (byId|products|liftControls|undoHistory|controls)\b/.test(declaration)) continue;
     try { vm.runInContext(declaration, context); } catch { /* needs a document */ }

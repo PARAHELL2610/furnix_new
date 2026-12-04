@@ -24,6 +24,7 @@ const ALLOWED = {
   drawPreview: 'places a draft only while drawing and restores it',
   withDraftState: 'places a draft only while calculating and restores it',
   wizardMutation: 'adds a new cabinet to a draft',
+  putReplacement: 'swaps a cabinet inside a draft',
   '#save onclick': 'file revision and saved history are not project inputs',
   '#resource-restore click': 'file revision is not a project input',
   '#file onchange': 'loading replaces the project',

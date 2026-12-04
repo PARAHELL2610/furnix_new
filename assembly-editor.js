@@ -78,6 +78,7 @@ let changeWizard = null;
 let wizardSession = null;
 let availableConstructionChanges = [];
 let constructionChangeNotice = "";
+let refreshTechTemplates = null;
 const libraryStorageKey = "furnix.personal-module-library.v1";
 // Catalog codes: the legacy oak/white/graphite/hdf plus any user code of Latin letters, digits, "-" and "_".
 // Back panels always use "hdf"; thickness 0 means "not set", color is the 3D display color.
@@ -3257,7 +3258,7 @@ function drawModel(parts = new Map()) {
         ? new THREE.Color(baseColor).lerp(new THREE.Color(0x35c9ff), 0.22).getHex()
         : baseColor;
       addBox(box, isSelected ? 0x35c9ff : productColor,
-        { productId: product.id, partId: part.id, xrayRole: part.orientation === "front" ? "facades" : part.orientation === "back" ? "back" : /полк|перегород|шухляда/i.test(part.name) ? "interior" : "cabinet" }, `${product.id}:${part.id}`);
+        { productId: product.id, partId: part.id, xrayRole: part.orientation === "front" ? "facades" : part.orientation === "back" ? "back" : /полк|перегород|шухляда/i.test(part.name) ? "interior" : "cabinet" }, `${product.id}:${part.id}`, isSelected);
     }
     addFacadeHardwarePreview(product, generated);
     for (const part of product.customParts) {
@@ -3267,7 +3268,7 @@ function drawModel(parts = new Map()) {
         ? new THREE.Color(baseColor).lerp(new THREE.Color(0x35c9ff), 0.22).getHex()
         : baseColor;
       addBox(panelBox(part, product), isSelected ? 0x35c9ff : productColor,
-        { productId: product.id, partId: part.id, xrayRole: /фасад/i.test(part.name) ? "facades" : /задн/i.test(part.name) ? "back" : "interior" }, `${product.id}:${part.id}`);
+        { productId: product.id, partId: part.id, xrayRole: /фасад/i.test(part.name) ? "facades" : /задн/i.test(part.name) ? "back" : "interior" }, `${product.id}:${part.id}`, isSelected);
     }
     for (const connection of product.connections || []) {
       const layout = connectionPositions(product, connection);
@@ -3328,6 +3329,7 @@ function drawModel(parts = new Map()) {
 function renderModel({ checks = true } = {}) {
   if (typeof wizardSession !== "undefined" && wizardSession) closeWizard();
   normalizeProject();
+  reconcileSelection();
   let parts;
   if (checks) {
     const snapshot = computeSnapshot();
@@ -3339,6 +3341,24 @@ function renderModel({ checks = true } = {}) {
   sketchMode?.refresh();
   if (typeof precisionPanel !== "undefined") precisionPanel.refreshPrecision();
   if (typeof hardwareBomPanel !== "undefined") hardwareBomPanel.refreshHardware();
+  if (typeof refreshTechTemplates === "function") refreshTechTemplates();
+}
+
+// Keeps the selection on objects the project still has. A missing cabinet hands the selection to the
+// one now standing at `position`; a missing detail, joint or component leaves its cabinet selected.
+function reconcileSelection(position = 0) {
+  const product = products.find((item) => item.id === selected.productId);
+  if (!product) {
+    const next = products[Math.max(0, Math.min(position, products.length - 1))];
+    selected = { productId: next?.id ?? null, partId: null, connectionId: null, hardwareComponentId: null };
+    return;
+  }
+  const missing = (id, list) => !!id && !list().some((item) => item.id === id);
+  if (missing(selected.partId, () => getProductParts(product))) selected = { ...selected, partId: null };
+  if (missing(selected.connectionId, () => product.connections || [])) selected = { ...selected, connectionId: null };
+  if (missing(selected.hardwareComponentId, () => product.hardwareComponents || [])) {
+    selected = { ...selected, hardwareComponentId: null };
+  }
 }
 
 // Undo covers the products (cabinets, parts, connections, hardware, sketch layouts);
@@ -3359,14 +3379,10 @@ function renderUndoControls() {
 }
 
 function stepUndoHistory(direction) {
+  const position = products.findIndex((item) => item.id === selected.productId);
   const changed = direction < 0 ? undoHistory.undo() : undoHistory.redo();
   if (!changed) return false;
-  const product = products.find((item) => item.id === selected.productId);
-  if (!product) {
-    selected = { productId: products[0]?.id ?? null, partId: null, connectionId: null, hardwareComponentId: null };
-  } else if (selected.partId && !getProductParts(product).some((part) => part.id === selected.partId)) {
-    selected = { ...selected, partId: null };
-  }
+  reconcileSelection(position);
   if (selectedProduct()) syncInputs(selectedProduct());
   renderResourceControls();
   refreshMaterialSelects();
@@ -3448,8 +3464,14 @@ dot.userData.xrayRole = "hardware";
 
 function updateProjectSpecification() {
   const product = selectedProduct();
-  if (!product || product.type !== "cabinet") return;
-  byId("specification-product").textContent = product.name;
+  if (!product || product.type !== "cabinet") {
+    byId("specification-product").textContent = "Корпус не вибрано.";
+    byId("parts").innerHTML = "";
+    for (const id of ["count", "area", "edge", "dims"]) byId(id).textContent = "—";
+    return;
+  }
+  const preview = typeof wizardSession !== "undefined" && wizardSession ? " · попередній перегляд, зміну ще не застосовано" : "";
+  byId("specification-product").textContent = `Корпус: ${product.name}${preview}`;
   const items = [...generatedParts(product), ...product.customParts];
   const groups = new Map();
   for (const part of items) {
@@ -6382,7 +6404,14 @@ function syncInputs(product) {
     drawers: p.drawers,
   };
   refreshMaterialSelects(p.color);
+  // A thickness outside the list (from an opened file) must not leave the field empty.
+  const thickness = byId("thickness");
+  if (thickness?.options && ![...thickness.options].some((option) => option.value === String(p.thickness))) {
+    thickness.append(new Option(String(p.thickness), String(p.thickness)));
+  }
   for (const [id, value] of Object.entries(values)) if (byId(id)) byId(id).value = value;
+  // The title above the toolbar repeats the name field, so it must not keep a replaced cabinet's name.
+  if (typeof syncDocumentTitle === "function") syncDocumentTitle();
 }
 
 function selectedProduct() {
@@ -6955,6 +6984,51 @@ function proposeCabinet(parameters, sourceInfo = undefined) {
   return null;
 }
 
+// The cabinet a library template would replace: the selected one, also when its detail is selected.
+function replacementTarget() {
+  const product = selectedProduct();
+  if (!product) return { id: null, reason: "не вибрано виріб. Виберіть корпус у дереві або в 3D." };
+  if (product.type !== "cabinet") return { id: null, reason: "вибраний виріб не є корпусом." };
+  const part = selected.partId ? getProductParts(product).find((item) => item.id === selected.partId) : null;
+  return { id: product.id, name: product.name, partName: part ? partLabel(part.name) : null, reason: "" };
+}
+
+// Puts a new cabinet where the replaced one stood: same place in the list, same position and rotation.
+function putReplacement(draft, targetId, product) {
+  const index = draft.products.findIndex((item) => item.id === targetId);
+  if (index < 0) throw new Error("Виробу, який треба замінити, уже немає в проєкті.");
+  const old = draft.products[index];
+  Object.assign(product, { x: old.x, z: old.z, y: old.y || 0, rotationY: old.rotationY || 0 });
+  Object.assign(product.parameters, { x: old.x, z: old.z });
+  draft.products[index] = product;
+}
+
+function replaceCabinet(targetId, parameters, sourceInfo = undefined) {
+  if (!validCabinet(parameters)) {
+    displayGeometryIssues(["Неможливо замінити виріб: перевірте габарити та параметри."]);
+    return null;
+  }
+  const product = newCabinet(parameters);
+  if (sourceInfo) product.sourceInfo = structuredClone(sourceInfo);
+  if (!commitEdit((draft) => putReplacement(draft, targetId, product))) return null;
+  selectItem(product.id);
+  frameAssembly();
+  return products.find((item) => item.id === product.id);
+}
+
+// A replacement from the library is shown first, naming the cabinet that will go.
+function proposeReplacement(targetId, parameters, sourceInfo = undefined) {
+  if (typeof changeWizard === "undefined" || !changeWizard) return replaceCabinet(targetId, parameters, sourceInfo);
+  const target = products.find((item) => item.id === targetId);
+  if (!target) {
+    displayGeometryIssues(["Виробу, який треба замінити, уже немає в проєкті."]);
+    return null;
+  }
+  openWizard({ kind: "replace", targetId, targetName: target.name,
+    title: `Заміна: «${target.name}» → «${parameters.name}»`, values: structuredClone(parameters), sourceInfo });
+  return null;
+}
+
 function openWizard(session) {
   closeWizard();
   wizardSession = session;
@@ -6980,12 +7054,13 @@ function cancelWizard() {
 }
 
 function wizardMutation(session) {
-  if (session.kind === "create") {
+  if (session.kind === "create" || session.kind === "replace") {
     if (!validCabinet(session.values)) throw new Error("Перевірте габарити та параметри виробу.");
     const position = nextPlacement(session.values.width, session.values.depth);
     const product = newCabinet(session.values, position.x, position.z);
     if (session.sourceInfo) product.sourceInfo = structuredClone(session.sourceInfo);
     session.productId = product.id;
+    if (session.kind === "replace") return (draft) => putReplacement(draft, session.targetId, product);
     return (draft) => { draft.products.push(product); };
   }
   return (draft) => {
@@ -7009,10 +7084,15 @@ function refreshWizard() {
       const base = projectInputs();
       // Manual edits are listed from the draft without the recalculation choices, so they stay visible.
       const plain = session.kind === "change" ? buildCandidate(session.mutate).state : null;
-      view.description = session.kind === "create"
+      view.description = session.kind !== "change"
         ? describeNewCabinet(base, candidate.state, session.productId, previewRules())
         : { ...describeChange(base, candidate.state, session.productId, previewRules()),
           manualEdits: describeChange(base, plain, session.productId, previewRules()).manualEdits };
+      if (session.kind === "replace") {
+        view.description.replaced = session.targetName;
+        view.description.lostOperations = base.resources.assemblyPlan.operations
+          .filter((operation) => operation.productId === session.targetId).map((operation) => operation.name);
+      }
       withDraftState(candidate.state, () => {
         selected = { productId: session.productId, partId: null, connectionId: null, hardwareComponentId: null };
         drawModel();
@@ -7034,7 +7114,7 @@ function applyWizard() {
   }
   closeWizard();
   acceptCandidate(session.candidate);
-  if (session.kind === "create") {
+  if (session.kind !== "change") {
     selectItem(session.productId);
     frameAssembly();
   } else session.after();
@@ -7363,6 +7443,7 @@ function selectItem(productId, partId = null, connectionId = null, hardwareCompo
   selected = { productId, partId, connectionId, hardwareComponentId };
   hardwareDraft = false;
   jointDraft = false;
+  if (typeof reconcileSelection === "function" && products.length) reconcileSelection();
   const product = selectedProduct();
   if (product?.type === "cabinet") syncInputs(product);
   renderModel();
@@ -9438,7 +9519,8 @@ byId("external-csv-import").addEventListener("click", () => {
   byId("external-source-rights").checked = false;
 });
 renderPersonalLibrary();
-mountTechTemplates(byId("tech-template-list"), {validate:validCabinet,add:proposeCabinet});
+mountTechTemplates(byId("tech-template-list"), {validate:validCabinet, add:proposeCabinet, replace:proposeReplacement, replacement:replacementTarget})
+  .then((library) => { refreshTechTemplates = library?.refresh ?? null; });
 changeWizard = createChangeWizard(document, {
   apply: applyWizard,
   cancel: cancelWizard,
@@ -9692,7 +9774,7 @@ byId("furniture-set-controls").addEventListener("click", (event) => {
 
 function applyParameterForm({ preview }) {
   const product = selectedProduct();
-  if (!product || product.type !== "cabinet") return;
+  if (!product || product.type !== "cabinet") return false;
   const parameters = readForm();
   if (product.parameters.construction) parameters.construction = structuredClone(product.parameters.construction);
   if (product.parameters.constructionOptions) parameters.constructionOptions = structuredClone(product.parameters.constructionOptions);
@@ -9700,7 +9782,7 @@ function applyParameterForm({ preview }) {
   if (product.parameters.hardwareRuleSet) parameters.hardwareRuleSet = structuredClone(product.parameters.hardwareRuleSet);
   if (!validCabinet(parameters)) {
     byId("errors").textContent = "Модель не оновлена: перевірте параметри. Ширина та висота 300–3000 мм, глибина 200–1200 мм, товщина 10–40 мм, полиць 0–12, шухляд 0–4, дверей 0–2.";
-    return;
+    return false;
   }
   byId("errors").textContent = "";
   const settings = readSheetSettings();
@@ -9731,6 +9813,8 @@ function applyParameterForm({ preview }) {
   };
   if (preview) proposeChange(change);
   else if (commitEdit(change.mutate, change.refuse)) change.after();
+  else return false;
+  return true;
 }
 byId("update").addEventListener("click", () => applyParameterForm({ preview: true }));
 
@@ -10052,6 +10136,8 @@ byId("file").onchange = async (event) => {
       planExtensions: collectExtensions(data.resources?.assemblyPlan, KNOWN_KEYS.plan, data.version),
       settingsExtensions: collectExtensions(data.settings, KNOWN_KEYS.settings, data.version),
     };
+    // A preview of the previous project must not survive into the opened one.
+    if (typeof wizardSession !== "undefined") closeWizard();
     products.splice(0, products.length, ...imported);
     if ([2, 3, 4, 5].includes(data.version) && data.settings) {
       byId("sheet").value = data.settings.sheet;
@@ -10116,7 +10202,8 @@ byId("file").onchange = async (event) => {
     renderResourceControls();
     liftControls.refreshStorage();
     syncInputs(selectedProduct());
-    applyParameterForm({ preview: false });
+    // The scene is rebuilt even when the form cannot be applied, so nothing of the previous project stays.
+    if (!applyParameterForm({ preview: false })) renderModel();
     renderTree();
     buildEditor();
     frameAssembly();
@@ -10416,7 +10503,8 @@ function projectResizePoint(product, local, width, height) {
 
 function positionCornerHandles() {
   const product = selectedProduct();
-  const visible = activeView === "3d" && product?.type === "cabinet" && !sketchMode?.isDrawing();
+  // A preview shows a draft, so the handles of the cabinet still in the project are hidden.
+  const visible = activeView === "3d" && product?.type === "cabinet" && !sketchMode?.isDrawing() && !wizardSession;
   const width = viewport.clientWidth, height = viewport.clientHeight;
   const shown = cornerDrag?.preview && cornerDrag.product === product ? { ...product, ...cornerDrag.preview } : product;
   for (const { handle, signs } of cornerHandles) {
@@ -10523,14 +10611,41 @@ document.addEventListener("keydown", event => {
   event.preventDefault();
   finishCornerDrag(null, true);
 });
+// A click selects; a drag that turns or pans the camera does not.
+let scenePress = null;
 renderer.domElement.addEventListener("pointerdown", (event) => {
-  if (sketchMode?.isDrawing()) return;
+  scenePress = event.button === 0 && !sketchMode?.isDrawing()
+    ? { id: event.pointerId, x: event.clientX, y: event.clientY } : null;
+});
+renderer.domElement.addEventListener("pointercancel", () => { scenePress = null; });
+renderer.domElement.addEventListener("pointerup", (event) => {
+  const press = scenePress;
+  scenePress = null;
+  if (!press || press.id !== event.pointerId || Math.hypot(event.clientX - press.x, event.clientY - press.y) > 4) return;
   const rect = renderer.domElement.getBoundingClientRect();
   pointer.set((event.clientX - rect.left) / rect.width * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
   raycaster.setFromCamera(pointer, activeCamera);
-  const hit = raycaster.intersectObjects(modelGroup.children, false).find((item) => item.object.userData.selection);
-  if (hit) selectItem(hit.object.userData.selection.productId, hit.object.userData.selection.partId);
+  selectFromScene(pickSceneSelection(raycaster.intersectObjects(modelGroup.children, false)));
 });
+
+// The nearest visible object of a product. Layers hidden by X-Ray and overlays without an owner are skipped.
+function pickSceneSelection(hits) {
+  return hits.find((item) => item.object.visible !== false && item.object.userData.selection)?.object.userData.selection ?? null;
+}
+
+// While a draft is previewed the scene shows objects the project does not have, so clicks are ignored.
+function selectFromScene(selection) {
+  if (!selection || (typeof wizardSession !== "undefined" && wizardSession)) return false;
+  if (!products.some((product) => product.id === selection.productId)) return false;
+  selectItem(selection.productId, selection.partId ?? null, selection.connectionId ?? null);
+  if (typeof rightSidebar !== "undefined" && rightSidebar.classList.contains("is-hidden")) {
+    menuBar.querySelector('[data-panel="right"]').click();
+  }
+  // The tree is brought forward without changing which side panels are shown.
+  if (typeof workspaceNavigation !== "undefined") workspaceNavigation.select("project", false);
+  byId("assembly-tree").querySelector?.(".assembly-node.selected")?.scrollIntoView({ block: "nearest" });
+  return true;
+}
 
 function resize() {
   const width = Math.max(1, viewport.clientWidth);

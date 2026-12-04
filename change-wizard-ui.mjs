@@ -94,18 +94,22 @@ export function createChangeWizard(document, { apply, cancel, setField, setChoic
     show(view) {
       root.hidden = false;
       title.textContent = view.title;
-      confirm.textContent = view.kind === 'create' ? 'Створити' : 'Застосувати';
+      confirm.textContent = { create: 'Створити', replace: 'Замінити' }[view.kind] ?? 'Застосувати';
       confirm.disabled = !!view.errors.length;
       body.replaceChildren();
-      if (view.kind === 'create') showFields(view.values);
+      if (view.kind !== 'change') showFields(view.values);
       list('Зміна неможлива', view.errors, 'error');
       if (!view.description) return;
-      if (view.kind === 'create') {
-        const { count, area, neighbour, newIssues } = view.description;
+      if (view.kind !== 'change') {
+        const { count, area, neighbour, newIssues, replaced, lostOperations = [] } = view.description;
+        if (view.kind === 'replace') {
+          element('p', body, `Буде замінено корпус «${replaced}». Інші вироби залишаться.`);
+        }
         element('h4', body, 'Буде створено');
         element('p', body, `${count} деталей, ${area.toFixed(2)} м² плит`);
-        if (neighbour) element('p', body, `Місце: праворуч від «${neighbour}»`);
-        list('Потребує уваги', newIssues, 'error');
+        if (view.kind === 'replace') element('p', body, 'Місце: те саме, що в заміненого корпуса.');
+        else if (neighbour) element('p', body, `Місце: праворуч від «${neighbour}»`);
+        list('Потребує уваги', [...lostOperations.map(name => `Операція «${name}» втратить ціль.`), ...newIssues], 'error');
       } else {
         showChange(view.description);
         showEdits(view.description, view.chosen);

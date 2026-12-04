@@ -136,7 +136,7 @@ test('actual native save and reopen handlers retain construction rules, edge met
     const liftControls={refreshStorage(){}};const undoHistory={reset(){},observe(){}};`+functions,ctx);
   vm.runInContext(`readResourceForm=()=>resources;readCollisionForm=()=>resources;updateRevisionOptions=()=>{};
     downloadFile=capture;renderResourceControls=()=>{};syncInputs=()=>{};renderTree=()=>{};buildEditor=()=>{};
-    frameAssembly=()=>{};renderUndoControls=()=>{};`,ctx);
+    frameAssembly=()=>{};renderUndoControls=()=>{};renderModel=()=>{};`,ctx);
   function handler(start){const index=editor.indexOf(start);assert.ok(index>=0);return editor.slice(index,editor.indexOf('\n};',index)+4);}
   vm.runInContext(handler('byId("save").onclick ='),ctx);byId('save').onclick();
   assert.ok(saved,byId('resource-status').textContent);const data=JSON.parse(saved);

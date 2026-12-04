@@ -25,19 +25,44 @@ export async function loadAssemblyTemplates(validate, fetcher=fetch) {
  }
  return {templates,skipped:[...skipped,...loadErrors]};
 }
-export async function mountTechTemplates(host,{validate,add,fetcher=fetch}) {
- host.textContent='Загрузка шаблонов Tech Library…';
+// `add` puts a new cabinet into the project; `replace` swaps the cabinet named by `replacement()`.
+// The returned `refresh` must be called whenever the selection or the project changes.
+export async function mountTechTemplates(host,{validate,add,replace,replacement,fetcher=fetch}) {
+ host.textContent='Завантаження шаблонів Tech Library…';
  try {
   const {templates,skipped}=await loadAssemblyTemplates(validate,fetcher);
   host.replaceChildren();
-  const note=document.createElement('p');note.className='note';
-  note.textContent=templates.length+' шаблона Tech Library. Выбор добавляет отдельный корпус к проекту. Корпуса рассчитываются текущим редактором; ящики схематические. Размещение верхних шкафов по высоте задайте после добавления.'+(skipped.length?' Пропущено: '+skipped.length+'.':'');host.append(note);
-  const search=document.createElement('input');search.type='search';search.placeholder='Поиск шаблона';search.setAttribute('aria-label','Поиск шаблонов Tech Library');host.append(search);
-  const list=document.createElement('div');list.className='source-actions';host.append(list);
-  function render(){list.replaceChildren();const query=search.value.trim().toLowerCase();
-   for(const template of templates.filter(t=>t.name.toLowerCase().includes(query))){const button=document.createElement('button');button.type='button';button.textContent='Добавить: '+template.name+' · '+template.parameters.width+'×'+template.parameters.height+'×'+template.parameters.depth;
-    button.addEventListener('click',()=>add(structuredClone(template.parameters),{kind:'builtin-library',name:'Tech Library: '+template.name}));list.append(button);}
-   if(!list.childElementCount)list.textContent='Шаблоны не найдены';
-  }search.addEventListener('input',render);render();
- }catch(error){host.textContent='Tech Library: '+error.message+'. Основная библиотека доступна.';}
+  const doc=host.ownerDocument;
+  const element=(tag,parent,text,className)=>{const node=doc.createElement(tag);if(text!==undefined)node.textContent=text;if(className)node.className=className;parent.append(node);return node;};
+  element('p',host,'Шаблонів Tech Library: '+templates.length+'. Корпуси розраховує поточний редактор; шухляди схематичні. Висоту розміщення верхніх шаф задайте після додавання.'+(skipped.length?' Пропущено: '+skipped.length+'.':''),'note');
+  const status=element('p',host,undefined,'note');status.setAttribute('role','status');status.id='tech-replace-target';
+  const search=element('input',host);search.type='search';search.placeholder='Пошук шаблону';search.setAttribute('aria-label','Пошук шаблонів Tech Library');
+  const list=element('div',host);
+  let replaceButtons=[];
+  function refresh(){
+   const target=replacement();
+   status.textContent=target.id
+    ?'Буде замінено корпус «'+target.name+'»'+(target.partName?' (вибрана деталь «'+target.partName+'» належить йому)':'')+'.'
+    :'«Замінити вибраний виріб» недоступна: '+target.reason;
+   for(const button of replaceButtons){button.disabled=!target.id;button.title=status.textContent;}
+  }
+  function run(action){try{action();}catch(error){status.textContent='Шаблон не завантажено: '+error.message+' Проєкт не змінено.';}}
+  function render(){list.replaceChildren();replaceButtons=[];const query=search.value.trim().toLowerCase();
+   for(const template of templates.filter(t=>t.name.toLowerCase().includes(query))){
+    const card=element('div',list);card.dataset.template=template.id;
+    element('p',card,template.name+' · '+template.parameters.width+'×'+template.parameters.height+'×'+template.parameters.depth);
+    const actions=element('div',card,undefined,'source-actions');
+    const source=()=>({kind:'builtin-library',name:'Tech Library: '+template.name});
+    const addButton=element('button',actions,'Додати до проєкту');addButton.type='button';addButton.dataset.templateAction='add';
+    addButton.addEventListener('click',()=>run(()=>add(structuredClone(template.parameters),source())));
+    const replaceButton=element('button',actions,'Замінити вибраний виріб');replaceButton.type='button';replaceButton.dataset.templateAction='replace';
+    replaceButton.addEventListener('click',()=>run(()=>{const target=replacement();if(target.id)replace(target.id,structuredClone(template.parameters),source());else refresh();}));
+    replaceButtons.push(replaceButton);
+   }
+   if(!list.childElementCount)list.textContent='Шаблони не знайдені';
+   refresh();
+  }
+  search.addEventListener('input',render);render();
+  return {refresh};
+ }catch(error){host.textContent='Tech Library: '+error.message+'. Основна бібліотека доступна.';return null;}
 }

@@ -37,7 +37,7 @@ test('template adds a separate cabinet and selected specification has nine parts
   assert.equal(run('products[0].parameters.height'),2200);
   assert.equal(run('generatedParts(added).length'),9);
   assert.equal(nodes.get('count').textContent,9);
-  assert.equal(nodes.get('specification-product').textContent,template.name);
+  assert.equal(nodes.get('specification-product').textContent,`Корпус: ${template.name}`);
 });
 
 test('internal facade gap is accepted while real internal overlaps remain reported', () => {

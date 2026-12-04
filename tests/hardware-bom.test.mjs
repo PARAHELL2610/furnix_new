@@ -139,7 +139,7 @@ test('native project save/reopen retains system and rules, discards forged deriv
     const liftControls={refreshStorage(){}};const undoHistory={reset(){},observe(){}};`+functions,ctx);
   vm.runInContext(`readResourceForm=()=>resources;readCollisionForm=()=>resources;updateRevisionOptions=()=>{};
     downloadFile=capture;renderResourceControls=()=>{};syncInputs=()=>{};renderTree=()=>{};buildEditor=()=>{};
-    frameAssembly=()=>{};renderUndoControls=()=>{};`,ctx);
+    frameAssembly=()=>{};renderUndoControls=()=>{};renderModel=()=>{};`,ctx);
   function handler(start){const i=editor.indexOf(start);assert.ok(i>=0);return editor.slice(i,editor.indexOf('\n};',i)+4);}
   vm.runInContext(handler('byId("save").onclick ='),ctx);byId('save').onclick();assert.ok(saved);
   const data=JSON.parse(saved);assert.equal(data.products[0].hardwareBom.components[0].quantity,2);
