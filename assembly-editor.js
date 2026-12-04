@@ -25,6 +25,7 @@ import { blum110, detailedHinge, freeSpaceD, isFreeSpaceD } from './facade-hardw
 import { assignReferenceHinges, calculateHingeInstallation, hingeFrontGap, withHingeArmCover } from './hinge-installation.mjs';
 import { verification } from './hardware-machining.mjs';
 import { partLabel } from './part-labels.mjs';
+import { describeGroove, drawerBottomGrooves } from './drawer-grooves.mjs';
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import {
@@ -1320,6 +1321,9 @@ const manufacturingPanel = createManufacturingPanel(document, () => {
       if (drawerBom.status !== "PASS") issues.push(...drawerBom.issues);
       for (const item of drawerBom.components) addHardware(product.id, item, item.name || item.article);
       issues.push(...drawerLayoutIssues(product));
+      if (drawerBottomGrooves(getProductParts(product)).length) {
+        issues.push("Пази під дно шухляд не передаються у формат постачальника: потрібне окреме завдання на пазування.");
+      }
     }
     return {
       id: product.id, name: product.name, issues,
@@ -1839,12 +1843,16 @@ function cabinetSections(p) {
 
 // Drawers occupy the bottom of one section: the whole interior, or the left section when there is a divider.
 // The stack keeps 35 mm above the bottom, 30 mm between drawers and above the last one, and ends below the roof.
+// A box is decorative front, structural front wall, sides and rear wall one behind another, none inside another.
+// Without doors the decorative front stands 2 mm before the carcass; behind doors it sits 2 mm inside it.
 function drawerLayout(p) {
   if (!p.drawers) return null;
   const { height: H, depth: D, thickness: T } = p;
   const sectionIndex = 0;
   const section = cabinetSections(p)[sectionIndex];
-  const depth = D - 65;
+  // Boards thicker than 20 mm shorten the sides, so that the rear wall stays inside the cabinet.
+  const depth = D - Math.max(65, 3 * T + 4);
+  const frontFace = p.doors ? D - 2 : D + T + 2;
   const height = Math.min(160, (H - 2 * T - 35) / p.drawers - 30);
   if (depth <= 0 || height <= 0) return null;
   return {
@@ -1853,6 +1861,7 @@ function drawerLayout(p) {
     width: section.right - section.left - 6,
     depth,
     height,
+    frontFace,
     centers: Array.from({ length: p.drawers }, (_, i) => T + height / 2 + 35 + i * (height + 30)),
     zoneTop: T + 35 + p.drawers * (height + 30),
   };
@@ -1894,7 +1903,7 @@ function drawerLayoutIssues(product) {
     issues.push(`${product.name}: секція для шухляд не задана — шухляди поставлені в ліву секцію біля перегородки. Перевірте, чи це потрібна секція.`);
   }
   if (p.doors) {
-    issues.push(`${product.name}: двері та шухляди в одному корпусі. Шухляда поки спрощена (без дна та власного фасаду) і стоїть за дверима; конструкцію перевірте вручну.`);
+    issues.push(`${product.name}: двері та шухляди в одному корпусі. Шухляди внутрішні: стоять за дверима й висуваються після їх відкривання. Зазор до петель і відповідних планок перевірте вручну.`);
   }
   if (shelfLevels(p).some((shelf) => shelf.sectionIndex === layout.sectionIndex && shelf.spacing < p.thickness)) {
     issues.push(`${product.name}: полиці над зоною шухляд не вміщаються — відстань між ними менша за товщину плити.`);
@@ -1950,22 +1959,25 @@ function generatedParts(product) {
   }
   const drawers = p.layout ? null : drawerLayout(p);
   if (drawers) {
-    const { section, width: drawerWidth, depth: drawerDepth, height: drawerHeight } = drawers;
+    const { section, width: drawerWidth, depth: drawerDepth, height: drawerHeight, frontFace } = drawers;
+    const sideCenter = frontFace - 2 * T - drawerDepth / 2;
+    // The bottom sits in grooves of the two side walls, this deep, and butts against the front and rear walls.
+    const bottomGroove = 4;
     const centerX = (section.left + section.right) / 2;
     drawers.centers.forEach((y, i) => {
       addGeneratedPart(product, list, `Шухляда ${i + 1} передня конструктивна стінка`, drawerWidth, drawerHeight, T,
-        centerX, y, D - 50, "ЛДСП", "drawer");
+        centerX, y, frontFace - 1.5 * T, "ЛДСП", "drawer");
       addGeneratedPart(product, list, `Шухляда ${i + 1} декоративний фасад`, drawerWidth - 6, drawerHeight,
-        T, centerX, y, D + T / 2 + 2, "ЛДСП", "front");
+        T, centerX, y, frontFace - T / 2, "ЛДСП", "front");
+      list.at(-1).lengthAcross = true;
       addGeneratedPart(product, list, `Шухляда ${i + 1} зад`, drawerWidth, drawerHeight, T,
-        centerX, y, 90, "ЛДСП", "drawer");
+        centerX, y, sideCenter - drawerDepth / 2 - T / 2, "ЛДСП", "drawer");
       addGeneratedPart(product, list, `Шухляда ${i + 1} боковина левая`, drawerDepth, drawerHeight, T,
-        section.left + 3 + T / 2, y, D / 2, "ЛДСП", "drawer-side");
+        section.left + 3 + T / 2, y, sideCenter, "ЛДСП", "drawer-side");
       addGeneratedPart(product, list, `Шухляда ${i + 1} боковина правая`, drawerDepth, drawerHeight, T,
-        section.right - 3 - T / 2, y, D / 2, "ЛДСП", "drawer-side");
-      const bottomWidth = [16, 19].includes(T) ? drawerWidth - 49 : drawerWidth - 42;
-      addGeneratedPart(product, list, `Шухляда ${i + 1} дно`, drawerDepth - 10, bottomWidth,
-        T === 18 ? T : 18, centerX, y - drawerHeight / 2 + T / 2 + 9, D / 2, "ЛДСП", "drawer-bottom");
+        section.right - 3 - T / 2, y, sideCenter, "ЛДСП", "drawer-side");
+      addGeneratedPart(product, list, `Шухляда ${i + 1} дно`, drawerDepth, drawerWidth - 2 * T + 2 * bottomGroove,
+        T === 18 ? T : 18, centerX, y - drawerHeight / 2 + T / 2 + 9, sideCenter, "ЛДСП", "drawer-bottom");
     });
   }
   return list;
@@ -1975,25 +1987,36 @@ function partBox(part, product) {
   return transformCabinetBox(partLocalBox(part, product), product);
 }
 
+// A door's length is its height. The length of a drawer's decorative front runs across the cabinet,
+// so it is placed like the other upright panels of the drawer; it stays a front for views and layers.
+function shapeOrientation(part) {
+  return part.lengthAcross ? "drawer" : part.orientation;
+}
+
 function partLocalBox(part, product) {
   if (/^3860-[12]SB$/.test(product.parameters?.construction?.id) && part.geometry) return {size: [...part.geometry.size], center: [...part.geometry.center], axes: identityAxes};
   const p = product.parameters;
   let size;
   let center;
-  if (part.orientation === "vertical") {
+  const orientation = shapeOrientation(part);
+  if (orientation === "vertical") {
     size = [part.thickness, part.length, part.width];
     center = [part.x - p.width / 2, part.y, part.z - p.depth / 2];
-  } else if (part.orientation === "front") {
+  } else if (orientation === "front") {
     size = [part.width, part.length, part.thickness];
     center = [part.x - p.width / 2, part.y, part.z - p.depth / 2];
-  } else if (part.orientation === "back") {
+  } else if (orientation === "back") {
     size = [part.length, part.width, part.thickness];
     center = [part.x - p.width / 2, part.y, part.z - p.depth / 2];
-  } else if (part.orientation === "drawer") {
+  } else if (orientation === "drawer") {
     size = [part.length, part.width, part.thickness];
     center = [part.x - p.width / 2, part.y, part.z - p.depth / 2];
-  } else if (part.orientation === "drawer-side") {
+  } else if (orientation === "drawer-side") {
     size = [part.thickness, part.width, part.length];
+    center = [part.x - p.width / 2, part.y, part.z - p.depth / 2];
+  } else if (orientation === "drawer-bottom") {
+    // The length of a drawer bottom runs along the cabinet depth.
+    size = [part.width, part.thickness, part.length];
     center = [part.x - p.width / 2, part.y, part.z - p.depth / 2];
   } else {
     size = [part.length, part.thickness, part.width];
@@ -2004,7 +2027,7 @@ function partLocalBox(part, product) {
 
 function panelFrameForPart(part, product) {
   const center = part.orientation ? partLocalBox(part, product).center : [part.x, part.y, part.z];
-  return rectangularPanelFrame(part, center, product.parameters?.construction?.id);
+  return rectangularPanelFrame({ ...part, orientation: shapeOrientation(part) }, center, product.parameters?.construction?.id);
 }
 
 function panelBox(part, product) {
@@ -2410,7 +2433,7 @@ function getMotionAssemblies(product, settings = projectResources.collisionSetti
   const drawers = new Map();
   for (const part of parts) {
     const match = part.name.match(/^Шухляда (\d+) /);
-    if (!match || !["drawer", "drawer-side"].includes(part.orientation)) continue;
+    if (!match || !["drawer", "drawer-side", "drawer-bottom", "front"].includes(part.orientation)) continue;
     const group = drawers.get(match[1]) || [];
     group.push({ part, box: boxForPart(part, product) });
     drawers.set(match[1], group);
@@ -2420,6 +2443,8 @@ function getMotionAssemblies(product, settings = projectResources.collisionSetti
       id: `${product.id}:drawer:${number}`,
       name: `${product.name} · Шухляда ${number}`,
       kind: "drawer",
+      // Behind doors: it is pulled out only while they are open.
+      internal: doors.length > 0,
       product,
       parts: drawerParts,
     });
@@ -2889,8 +2914,10 @@ function checkMotionAndZones() {
     const endpoints = [0, 1].map((progress) =>
       item.motion.parts.map((entry) => motionPose(item.motion, entry, progress, settings)));
     return { item, boxes: item.motion.parts.flatMap((entry, index) => [
-      { productId: item.product.id, label: `${item.product.name} · ${partLabel(entry.part.name)} (закрито)`, box: endpoints[0][index] },
-      { productId: item.product.id, label: `${item.product.name} · ${partLabel(entry.part.name)} (відкрито)`, box: endpoints[1][index] },
+      { productId: item.product.id, kind: item.motion.kind, internal: item.motion.internal, open: false,
+        label: `${item.product.name} · ${partLabel(entry.part.name)} (закрито)`, box: endpoints[0][index] },
+      { productId: item.product.id, kind: item.motion.kind, internal: item.motion.internal, open: true,
+        label: `${item.product.name} · ${partLabel(entry.part.name)} (відкрито)`, box: endpoints[1][index] },
     ]) };
   });
   const highlighted = new Set();
@@ -2914,6 +2941,10 @@ function checkMotionAndZones() {
     const otherMovingParts = endPoses
       .filter(({ item }) => item.motion.id !== current.motion.id)
       .flatMap(({ boxes }) => boxes)
+      // An internal drawer never moves against its own closed doors, nor do they swing while it is out.
+      .filter((other) => !(other.productId === current.product.id && (
+        (current.motion.internal && other.kind === "door" && !other.open) ||
+        (current.motion.kind === "door" && other.internal && other.open))))
       .filter(({ box }) => reachable(box, worldHalfExtents(box)));
     for (const sample of poses) {
       for (const movingBox of sample) {
@@ -4664,7 +4695,7 @@ function runSelfChecks() {
       value + box.axes[0][axis] * hingeSign * box.size[0] / 2);
     const doorShift = doorOpen && doorOpen.center.map((value, axis) => value - doorEntry.box.center[axis]);
     const drawer = motions.find((motion) => motion.kind === "drawer");
-    const drawerEntry = drawer?.parts.find((entry) => entry.part.name === "Шухляда 1 перед");
+    const drawerEntry = drawer?.parts.find((entry) => entry.part.name === "Шухляда 1 передня конструктивна стінка");
     const drawerOpen = drawerEntry && motionPose(drawer, drawerEntry, 1, { ...defaultCollisionSettings(), drawerExtension: 150 });
     const drawerShift = drawerOpen && drawerOpen.center.map((value, axis) => value - drawerEntry.box.center[axis]);
     const cabinetSides = ["Боковина левая", "Боковина правая"]
@@ -4727,17 +4758,17 @@ function runSelfChecks() {
     const doorFront = cabinetWorldToLocalPoint(withDoors,
       partBox(doorParts.find((part) => part.name === "Фасад 1"), withDoors).center)[2];
     const drawerFront = cabinetWorldToLocalPoint(withDoors,
-      partBox(doorParts.find((part) => part.name === "Шухляда 1 перед"), withDoors).center)[2];
+      partBox(doorParts.find((part) => part.name === "Шухляда 1 передня конструктивна стінка"), withDoors).center)[2];
     const hasIssue = (product, text) => drawerLayoutIssues(product).some((issue) => issue.includes(text));
     return {
-      section: drawerParts.length === 8 && drawerParts.every((part) => {
+      section: drawerParts.length === 12 && drawerParts.every((part) => {
         const local = boundsOf(partLocalBox(part, item));
         return local[0].min >= -p.width / 2 + p.thickness && local[0].max <= -p.thickness / 2;
-      }) && poses.length === 16 && poses.every((pose) => !orientedBoxesIntersect(pose, boxOf("Перегородка"))) &&
+      }) && poses.length === 24 && poses.every((pose) => !orientedBoxesIntersect(pose, boxOf("Перегородка 1"))) &&
         hasIssue(item, "секція для шухляд не задана") &&
         !hasIssue({ ...item, parameters: { ...p, divider: false } }, "секція для шухляд не задана"),
       shelves: shelves.length === 3 && poses.every((pose) => !shelves.some((box) => orientedBoxesIntersect(pose, box))) &&
-        drawerPoses(tallStack).length === 32 &&
+        drawerPoses(tallStack).length === 48 &&
         drawerPoses(tallStack).every((pose) => !orientedBoxesIntersect(pose, partBox(generatedParts(tallStack)
           .find((part) => part.name === "Крыша"), tallStack))) &&
         drawerLayoutIssues(item).every((issue) => !issue.includes("полиці над зоною")),
@@ -5032,7 +5063,7 @@ function runSelfChecks() {
     const sketch = facadeSketchSvg(true, [facadeBase, turned]);
     const sideways = angle === 90 || angle === 270;
     return Math.abs(extentOf(local, 0) - 600) < 0.001 && Math.abs(extentOf(local, 1) - turned.parameters.height) < 0.001 &&
-      kinds.filter((kind) => kind === "front").length === 1 &&
+      kinds.filter((kind) => kind === "front").length === 3 &&
       kinds.lastIndexOf("carcase") < kinds.indexOf("front") && kinds.lastIndexOf("drawer") < kinds.indexOf("front") &&
       local.some((entry) => entry.kind === "front" && entry.hingeSide) &&
       Math.abs(extentOf(world, 0) - extentOf(local, sideways ? 2 : 0)) < 0.001 &&
@@ -6031,7 +6062,10 @@ function partsDrawingSvg() {
   const rows = Math.max(1, Math.ceil(entries.length / columns));
   const width = columns * cardWidth + 30;
   const height = rows * cardHeight + 70;
+  const grooves = new Map(products.flatMap((product) => drawerBottomGrooves(getProductParts(product))
+    .map((groove) => [`${product.id}:${groove.partId}`, groove])));
   const cards = entries.map(({ product, part }, index) => {
+    const groove = grooves.get(`${product.id}:${part.id}`);
     const x = 15 + index % columns * cardWidth;
     const y = 55 + Math.floor(index / columns) * cardHeight;
     const scale = Math.min(280 / part.length, 110 / part.width);
@@ -6040,6 +6074,11 @@ function partsDrawingSvg() {
     const rectX = x + 24;
     const rectY = y + 34;
     const fill = part.material === "ХДФ" ? "#d8dfe3" : "#eef2f5";
+    // The part is drawn with its lower edge at the bottom of the rectangle.
+    const grooveMark = !groove ? "" : `${groove.valid
+      ? `<rect data-groove="drawer-bottom" x="${rectX}" y="${rectY + rectHeight - (groove.offset + groove.width) * scale}" width="${rectWidth}" height="${groove.width * scale}" fill="#c8d9ea" stroke="#1d4f7c" stroke-width="0.8" stroke-dasharray="4,2"/>
+      <text x="${x + 8}" y="${y + 202}" font-size="9" fill="#1d4f7c">Паз під дно ${groove.width}×${groove.depth} мм (шир.×глиб.), ${groove.offset} мм від низу, наскрізний, зсередини</text>`
+      : `<text x="${x + 8}" y="${y + 202}" font-size="9" fill="#9b1c1c">${describeGroove(groove)}</text>`}`;
     return `<g font-family="Arial,sans-serif" fill="#17212b">
       <text x="${x + 8}" y="${y + 16}" font-size="12">${index + 1}. ${escapeHtmlText(partLabel(part.name))} · ${escapeHtmlText(product.name)}</text>
       <rect x="${rectX}" y="${rectY}" width="${rectWidth}" height="${rectHeight}" fill="${fill}" stroke="#111" stroke-width="1.5"/>
@@ -6047,13 +6086,14 @@ function partsDrawingSvg() {
       <text x="${rectX + rectWidth / 2}" y="${rectY + rectHeight + 27}" font-size="11" text-anchor="middle">${part.length} мм</text>
       <text x="${rectX + rectWidth + 8}" y="${rectY + rectHeight / 2}" font-size="11">${part.width} мм</text>
       <text x="${x + 8}" y="${y + 190}" font-size="10">Товщина ${part.thickness} мм · ${escapeHtmlText(materialLabel(part.material || product.parameters.color))} · Крайки: ${escapeHtmlText(partEdgeLabel(part))}</text>
+      ${grooveMark}
     </g>`;
   }).join("");
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}mm" height="${height}mm" viewBox="0 0 ${width} ${height}">
     <rect width="100%" height="100%" fill="white"/>
     <text x="15" y="24" font-family="Arial,sans-serif" font-size="16" font-weight="bold" fill="#14202c">Креслення деталей · розміри в мм · ескіз, перевірити перед виробництвом</text>
     ${cards}
-    <text x="15" y="${height - 12}" font-family="Arial,sans-serif" font-size="10" fill="#333">Отвори, присадка та технологічні операції не задані.</text>
+    <text x="15" y="${height - 12}" font-family="Arial,sans-serif" font-size="10" fill="#333">${grooves.size ? "Показані лише пази під дно шухляд. Отвори, присадка та інші технологічні операції не задані." : "Отвори, присадка та технологічні операції не задані."}</text>
   </svg>`;
 }
 
@@ -10404,6 +10444,13 @@ drillOperationsCsv.onclick = async () => {
     "X_мм", "Y_мм", "Діаметр_мм", "Глибина_мм", "Примітка", "Джерело", "Статус"]];
   const skipped = [];
   for (const product of products) {
+    if (product.type === "cabinet") {
+      for (const groove of drawerBottomGrooves(getProductParts(product))) {
+        rows.push([product.name, partLabel(groove.partName), "", "", "drawer-bottom-groove", "внутрішня",
+          "від нижньої кромки", groove.valid ? 0 : "", groove.valid ? groove.offset : "", "",
+          groove.valid ? groove.depth : "", describeGroove(groove), "параметрична генерація", "UNVERIFIED"]);
+      }
+    }
     if (product.type === "cabinet" && product.parameters?.constructionOptions?.hinges?.article) {
       const installation = getHingeInstallation(product);
       if (installation.reason) skipped.push(`${product.name}: ${installation.reason}`);
@@ -10433,10 +10480,10 @@ drillOperationsCsv.onclick = async () => {
   const csv = rows.map((row) => row.map((value) =>
     `"${String(value ?? "").replaceAll('"', '""')}"`).join(";")).join("\r\n");
   if (rows.length === 1) {
-    byId("errors").textContent = ["Немає операцій свердління для експорту.", ...skipped].join(" ");
+    byId("errors").textContent = ["Немає операцій свердління та пазування для експорту.", ...skipped].join(" ");
     return;
   }
-  byId("errors").textContent = ["CSV присадки призначений для звірки. Не завантажуйте його в ЧПК.", ...skipped].join(" ");
+  byId("errors").textContent = ["CSV присадки та пазів призначений для звірки. Не завантажуйте його в ЧПК.", ...skipped].join(" ");
   downloadFile("furnix-drill-operations.csv", `\ufeff${csv}`, "text/csv;charset=utf-8");
 };
 const manualHardwareCsv = document.createElement("button");

@@ -1,4 +1,5 @@
 import { evaluateGraph } from '../dependency-graph.mjs';
+import { drawerBottomGrooves } from '../drawer-grooves.mjs';
 import { buildProjectGraph } from '../product-graph.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -159,7 +160,7 @@ test('editor projects live panel frames and does not approve unverified mounting
     parameters, PROFILE_BASE, precisionParts, rectangularPanelFrame, document: {}, evaluateGraph, buildProjectGraph,
     identityAxes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
     calculateHardwareBom: () => ({ status: 'PASS', components: [] }),
-    drawerLayoutIssues: () => [],
+    drawerLayoutIssues: () => [], drawerBottomGrooves,
     createManufacturingPanel: (_document, getSource) => getSource,
   });
   vm.runInContext(functions + `

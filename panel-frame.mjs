@@ -4,7 +4,7 @@ const negate = a => a.map(value => -value);
 const bases = new Map([
   ['vertical', [Y, Z]], ['horizontal', [X, negate(Z)]],
   ['front', [Y, negate(X)]], ['back', [X, negate(Y)]],
-  ['drawer', [X, Y]], ['drawer-side', [Z, Y]],
+  ['drawer', [X, Y]], ['drawer-side', [Z, Y]], ['drawer-bottom', [Z, X]],
 ]);
 
 export function rectangularPanelFrame(part, center, constructionId) {

@@ -1,4 +1,5 @@
 import { partLabel } from './part-labels.mjs';
+import { drawerBottomGrooves } from './drawer-grooves.mjs';
 // External universal v1.0, draft profile. No geometry or browser dependencies.
 export const EDGE_SIDES = ['top', 'bottom', 'left', 'right'];
 const positive = n => typeof n === 'number' && Number.isFinite(n) && n > 0;
@@ -54,6 +55,8 @@ export function exportUniversal(source, options = {}) {
         holes: [], rects: [], corners: [], bevels: [], contour: [], mills: [], cutouts: []});
     });
   }
+  const grooves = source.products.reduce((total, product) => total + drawerBottomGrooves(product.parts).length, 0);
+  if (grooves) warnings.push(`Пази під дно шухляд не передані (боковин із пазом: ${grooves}): вкажіть їх виробництву окремо.`);
   for (const [i, original] of (source.hardware || []).entries()) {
     const h = {...original, ...options.hardware?.[i]};
     if (!present(h.article) || !present(h.name) || !['rm','set','pr','pcs','шт'].includes(h.measure) || !positive(h.count)) errors.push(`Фурнітура ${h.name || i + 1}: потрібні артикул, одиниця та кількість.`);

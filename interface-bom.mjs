@@ -1,4 +1,5 @@
 import { partLabel } from './part-labels.mjs';
+import { describeGroove, drawerBottomGrooves } from './drawer-grooves.mjs';
 import {hardwareKinds} from './hardware-catalog.mjs';
 
 const sections = [
@@ -35,6 +36,9 @@ export function buildInterfaceBom({ products = [], getParts, drawerBom = null, r
     }
     for (const item of product.hardwareComponents || []) {
       bom.sections.fasteners.push({section:'fasteners',name:(item.type || 'Кріплення') + ' ' + (item.model || ''),manufacturer:item.manufacturer || '',article:item.article || '',quantity:Number(item.quantity) || 1,unit:item.unit || 'pcs',productId:product.id,nodeId:item.installationPoint?.partAId || item.installationPoint?.partId || product.id,source:'manually entered component',status:'DRAFT'});
+    }
+    for (const groove of drawerBottomGrooves(parts)) {
+      bom.sections.operations.push({section:'operations',name:partLabel(groove.partName) + ' · ' + describeGroove(groove),manufacturer:'',article:'',quantity:1,unit:'operation',productId:product.id,nodeId:groove.partId,source:'derived from drawer panels; machining approval required',status:'UNVERIFIED'});
     }
     for (const joint of product.connections || []) {
       bom.sections.operations.push({section:'operations',name:joint.name || 'З’єднувальний вузол',manufacturer:'',article:'',quantity:null,unit:'coordinates required',productId:product.id,nodeId:joint.id,source:'joint method: ' + (joint.method || 'confirmat') + '; verified drilling rule required',status:'UNVERIFIED'});
