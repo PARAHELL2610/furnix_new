@@ -24,13 +24,13 @@ export const LIFT_ARTICLES = Object.freeze({
 });
 
 function parseDimension(value) {
-  if (typeof value === "number") return Number.isFinite(value) ? { value } : { error: "Введите корректное число" };
-  if (typeof value !== "string") return { error: "Введите корректное число" };
+  if (typeof value === "number") return Number.isFinite(value) ? { value } : { error: "Введіть коректне число" };
+  if (typeof value !== "string") return { error: "Введіть коректне число" };
   const text = value.trim();
   if (!text) return { empty: true };
-  if (!/^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:[eE][+-]?\d+)?$/.test(text)) return { error: "Введите корректное число" };
+  if (!/^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:[eE][+-]?\d+)?$/.test(text)) return { error: "Введіть коректне число" };
   const number = Number(text.replace(",", "."));
-  return Number.isFinite(number) ? { value: number } : { error: "Введите корректное число" };
+  return Number.isFinite(number) ? { value: number } : { error: "Введіть коректне число" };
 }
 
 export function selectLiftHeightColumn(heightMm) {
@@ -54,19 +54,19 @@ export function calculateLift({ material, heightMm, widthMm, color = "white" } =
   const base = { status: "incomplete", material, heightMm: null, widthMm: null, areaM2: null, massKg: null, selectedHeightColumnMm: null };
   const h = parseDimension(heightMm);
   const w = parseDimension(widthMm);
-  if (h.empty || w.empty) return { ...base, status: "incomplete", errorCode: "incomplete", errorText: "Введите высоту и ширину фасада" };
-  if (h.error || w.error) return { ...base, status: "invalid", errorCode: "invalid-number", errorText: "Введите корректное число" };
-  if (!LIFT_MATERIALS[material]) return { ...base, status: "invalid", errorCode: "unknown-material", errorText: "Выберите материал фасада" };
+  if (h.empty || w.empty) return { ...base, status: "incomplete", errorCode: "incomplete", errorText: "Введіть висоту та ширину фасаду" };
+  if (h.error || w.error) return { ...base, status: "invalid", errorCode: "invalid-number", errorText: "Введіть коректне число" };
+  if (!LIFT_MATERIALS[material]) return { ...base, status: "invalid", errorCode: "unknown-material", errorText: "Виберіть матеріал фасаду" };
   const height = h.value;
   const width = w.value;
-  if (height < 300 || height > 600) return { ...base, status: "invalid", heightMm: height, widthMm: width, errorCode: "height-out-of-range", errorText: "Высота должна быть от 300 до 600 мм" };
-  if (width < 300) return { ...base, status: "invalid", heightMm: height, widthMm: width, errorCode: "width-out-of-range", errorText: "Ширина должна быть не менее 300 мм" };
+  if (height < 300 || height > 600) return { ...base, status: "invalid", heightMm: height, widthMm: width, errorCode: "height-out-of-range", errorText: "Висота має бути від 300 до 600 мм" };
+  if (width < 300) return { ...base, status: "invalid", heightMm: height, widthMm: width, errorCode: "width-out-of-range", errorText: "Ширина має бути не меншою за 300 мм" };
   const areaM2 = height * width / 1_000_000;
   const massKg = areaM2 * LIFT_MATERIALS[material].massKgPerM2;
-  if (!Number.isFinite(areaM2) || !Number.isFinite(massKg)) return { ...base, status: "invalid", heightMm: height, widthMm: width, errorCode: "numeric-range", errorText: "Размеры выходят за числовой диапазон расчёта" };
+  if (!Number.isFinite(areaM2) || !Number.isFinite(massKg)) return { ...base, status: "invalid", heightMm: height, widthMm: width, errorCode: "numeric-range", errorText: "Розміри виходять за числовий діапазон розрахунку" };
   const selectedHeightColumnMm = selectLiftHeightColumn(height);
   const forceN = selectLiftForce(massKg, selectedHeightColumnMm);
-  if (forceN === null) return { ...base, status: "noMatch", heightMm: height, widthMm: width, areaM2, massKg, selectedHeightColumnMm, legacyResult: 0, errorCode: "no-match", errorText: "В пределах таблицы GIFF Alto подходящее усилие не найдено" };
+  if (forceN === null) return { ...base, status: "noMatch", heightMm: height, widthMm: width, areaM2, massKg, selectedHeightColumnMm, legacyResult: 0, errorCode: "no-match", errorText: "У межах таблиці GIFF Alto придатне зусилля не знайдене" };
   const articles = LIFT_ARTICLES[forceN];
   return { status: "calculated", material, heightMm: height, widthMm: width, areaM2, massKg, selectedHeightColumnMm, forceN, quantity: 2, articles: { ...articles }, selectedArticle: articles[color] || null, color };
 }
@@ -81,86 +81,86 @@ export function mountLiftCalculator(host, liftStorage = {}) {
   let currentCalculation = null;
   host.innerHTML = `
     <section class="lift-card" aria-labelledby="lift-heading">
-      <h1 id="lift-heading">Подъёмники</h1>
-      <label class="lift-system-label">Система подъёмников<select id="lift-system"><option value="giff">GIFF Alto</option><option value="hafele">Häfele Free Space</option><option value="hafele-free-flap">Häfele Free Flap</option><option value="blum">BLUM AVENTOS</option></select></label>
+      <h1 id="lift-heading">Підйомники</h1>
+      <label class="lift-system-label">Система підйомників<select id="lift-system"><option value="giff">GIFF Alto</option><option value="hafele">Häfele Free Space</option><option value="hafele-free-flap">Häfele Free Flap</option><option value="blum">BLUM AVENTOS</option></select></label>
       <section id="lift-blum-panel" hidden>
         <h2>BLUM AVENTOS</h2>
         <label>Модель / артикул<select id="lift-blum-model" disabled></select></label>
         <p id="lift-blum-status" role="status"></p>
-        <p class="note">Справочник BLUM ProDS 3.6.5. Для автоматического подбора по размерам и массе фасада нужна проверенная конфигурация ProDS.</p>
+        <p class="note">Довідник BLUM ProDS 3.6.5. Для автоматичного підбору за розмірами та масою фасаду потрібна перевірена конфігурація ProDS.</p>
       </section>
       <div id="lift-giff-panel">
       <h2>GIFF Alto</h2>
-      <p class="lift-intro">Подбор по массе фасада и таблице усилий из предоставленного XLSX.</p>
+      <p class="lift-intro">Підбір за масою фасаду та таблицею зусиль із наданого XLSX.</p>
       <div class="lift-grid">
-        <label>Материал фасада
-          <select id="lift-material"><option value="chipboard">ДСП 18–19 мм — по исходному XLSX</option><option value="mdf">МДФ 19 мм</option></select>
+        <label>Матеріал фасаду
+          <select id="lift-material"><option value="chipboard">ДСП 18–19 мм — за вихідним XLSX</option><option value="mdf">МДФ 19 мм</option></select>
         </label>
-        <label>Высота фасада, мм<input id="lift-height" type="number" min="300" max="600" step="any" inputmode="decimal"></label>
-        <label>Ширина фасада, мм<input id="lift-width" type="number" min="300" step="any" inputmode="decimal"></label>
-        <label>Цвет подъёмника
-          <select id="lift-color"><option value="white">Белый</option><option value="silver">Серебро</option></select>
+        <label>Висота фасаду, мм<input id="lift-height" type="number" min="300" max="600" step="any" inputmode="decimal"></label>
+        <label>Ширина фасаду, мм<input id="lift-width" type="number" min="300" step="any" inputmode="decimal"></label>
+        <label>Колір підйомника
+          <select id="lift-color"><option value="white">Білий</option><option value="silver">Срібло</option></select>
         </label>
       </div>
-      <div id="lift-result" class="lift-result" role="status" aria-live="polite">Введите высоту и ширину фасада</div>
-      <details class="lift-method"><summary>Таблица подбора и методика</summary>
-        <div class="lift-table-wrap"><table><thead><tr><th>Усилие, N</th><th>Высота 300 мм</th><th>400 мм</th><th>500 мм</th><th>600 мм</th></tr></thead><tbody>${LIFT_FORCES.map((force, index) => `<tr><th>${force}</th>${[300, 400, 500, 600].map((height) => `<td>${LIFT_THRESHOLDS[height][index].toLocaleString("ru-RU", { maximumFractionDigits: 1 })} кг</td>`).join("")}</tr>`).join("")}</tbody></table></div>
-        <p>Пороги строгие: при равенстве порогу выбирается следующая ступень. Высота 300 мм использует колонку 300; далее используются ближайшие верхние ступени 400, 500 и 600 мм без интерполяции.</p>
-        <p>Для ДСП исходная книга указывает блок «ДСП 18–19 мм», но коэффициент 15,1 кг/м² подписан как ЛДСП 18 мм. Отдельного коэффициента для 19 мм в книге нет; здесь используется ровно указанное значение.</p>
-        <p>Расчёт не учитывает ручки, стекло, отделку, фурнитуру, запас, угол открывания и монтажную геометрию. Исходная книга задаёт два подъёмника на фасад.</p>
-        <p class="lift-unverified">Коэффициенты и каталог перенесены из предоставленного XLSX; техническая достоверность данных производителя отдельно не проверялась. Наличие, цены и актуальность артикулов не подтверждены.</p>
+      <div id="lift-result" class="lift-result" role="status" aria-live="polite">Введіть висоту та ширину фасаду</div>
+      <details class="lift-method"><summary>Таблиця підбору та методика</summary>
+        <div class="lift-table-wrap"><table><thead><tr><th>Зусилля, N</th><th>Висота 300 мм</th><th>400 мм</th><th>500 мм</th><th>600 мм</th></tr></thead><tbody>${LIFT_FORCES.map((force, index) => `<tr><th>${force}</th>${[300, 400, 500, 600].map((height) => `<td>${LIFT_THRESHOLDS[height][index].toLocaleString("ru-RU", { maximumFractionDigits: 1 })} кг</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+        <p>Пороги строгі: за рівності порогу вибирається наступний ступінь. Висота 300 мм використовує колонку 300; далі використовуються найближчі верхні ступені 400, 500 і 600 мм без інтерполяції.</p>
+        <p>Для ДСП вихідна книга вказує блок «ДСП 18–19 мм», але коефіцієнт 15,1 кг/м² підписаний як ЛДСП 18 мм. Окремого коефіцієнта для 19 мм у книзі немає; тут використовується саме вказане значення.</p>
+        <p>Розрахунок не враховує ручки, скло, оздоблення, фурнітуру, запас, кут відкривання та монтажну геометрію. Вихідна книга задає два підйомники на фасад.</p>
+        <p class="lift-unverified">Коефіцієнти та каталог перенесені з наданого XLSX; технічна достовірність даних виробника окремо не перевірялася. Наявність, ціни та актуальність артикулів не підтверджені.</p>
       </details>
       </div>
       <div id="lift-hafele-free-flap-panel" hidden>
-        <label class="lift-system-label">Серия Free Flap<select id="lift-free-flap-series"><option value="1.7">1.7 · модель C</option><option value="3.15" selected>3.15 · модель G</option></select></label>
+        <label class="lift-system-label">Серія Free Flap<select id="lift-free-flap-series"><option value="1.7">1.7 · модель C</option><option value="3.15" selected>3.15 · модель G</option></select></label>
         <div id="lift-free-flap-17-panel"></div>
         <div id="lift-free-flap-315-panel" hidden></div>
       </div>
       <div id="lift-hafele-panel" hidden>
         <h2>Häfele Free Space</h2>
         <div class="lift-grid">
-          <label>Серия<select id="hafele-series"><option value="1.11">Free Space 1.11 — с ручкой</option><option value="1.8-push">Free Space 1.8 push — без ручки</option></select></label>
-          <label>Высота корпуса KH, мм<input id="hafele-kh" type="number" step="any" inputmode="decimal"></label>
+          <label>Серія<select id="hafele-series"><option value="1.11">Free Space 1.11 — з ручкою</option><option value="1.8-push">Free Space 1.8 push — без ручки</option></select></label>
+          <label>Висота корпуса KH, мм<input id="hafele-kh" type="number" step="any" inputmode="decimal"></label>
           <label>Ширина корпуса, мм<input id="hafele-cabinet-width" type="number" step="any" inputmode="decimal"></label>
-          <label>Внутренняя глубина корпуса, мм<input id="hafele-depth" type="number" step="any" inputmode="decimal"></label>
-          <label>Способ задания массы<select id="hafele-mass-mode"><option value="manual">Ввести итоговую массу фасада</option><option value="estimate">Оценить массу панели и ручек</option></select></label>
-          <label id="hafele-manual-mass-label">Масса для подбора, кг<input id="hafele-mass" type="number" min="0" step="any" inputmode="decimal"></label>
-          <label>Цвет подъёмника<select id="hafele-color">${Object.entries(HAFELE_COLORS).map(([code,name])=>`<option value="${code}">${name}</option>`).join("")}</select></label>
+          <label>Внутрішня глибина корпуса, мм<input id="hafele-depth" type="number" step="any" inputmode="decimal"></label>
+          <label>Спосіб задання маси<select id="hafele-mass-mode"><option value="manual">Ввести підсумкову масу фасаду</option><option value="estimate">Оцінити масу панелі та ручок</option></select></label>
+          <label id="hafele-manual-mass-label">Маса для підбору, кг<input id="hafele-mass" type="number" min="0" step="any" inputmode="decimal"></label>
+          <label>Колір підйомника<select id="hafele-color">${Object.entries(HAFELE_COLORS).map(([code,name])=>`<option value="${code}">${name}</option>`).join("")}</select></label>
         </div>
         <div id="hafele-estimate-fields" class="lift-grid" hidden>
-          <label>Высота фасада, мм<input id="hafele-front-height" type="number" min="1" step="any" inputmode="decimal"></label>
-          <label>Ширина фасада, мм<input id="hafele-front-width" type="number" min="1" step="any" inputmode="decimal"></label>
-          <label>Материал фасада<select id="hafele-material"><option value="chipboard">ДСП 18–19 мм — коэффициент XLSX GIFF</option><option value="mdf">МДФ 19 мм — коэффициент XLSX GIFF</option></select></label>
-          <label>Масса одной ручки, кг<input id="hafele-handle-mass" type="number" min="0" step="any" inputmode="decimal"></label>
-          <label>Дополнительная масса, кг<input id="hafele-extra-mass" type="number" min="0" step="any" value="0" inputmode="decimal"></label>
+          <label>Висота фасаду, мм<input id="hafele-front-height" type="number" min="1" step="any" inputmode="decimal"></label>
+          <label>Ширина фасаду, мм<input id="hafele-front-width" type="number" min="1" step="any" inputmode="decimal"></label>
+          <label>Матеріал фасаду<select id="hafele-material"><option value="chipboard">ДСП 18–19 мм — коефіцієнт XLSX GIFF</option><option value="mdf">МДФ 19 мм — коефіцієнт XLSX GIFF</option></select></label>
+          <label>Маса однієї ручки, кг<input id="hafele-handle-mass" type="number" min="0" step="any" inputmode="decimal"></label>
+          <label>Додаткова маса, кг<input id="hafele-extra-mass" type="number" min="0" step="any" value="0" inputmode="decimal"></label>
         </div>
         <div class="lift-grid">
-          <label>Толщина фасада Y, мм<input id="hafele-front-thickness" type="number" step="any" inputmode="decimal"></label>
-          <label>Толщина верхней панели, мм<input id="hafele-top-thickness" type="number" step="any" inputmode="decimal"></label>
-          <label>Угол открывания<select id="hafele-angle"><option value="107">107°</option><option value="90">90° (ограниченный)</option></select></label>
-          <label>Фасад<select id="hafele-front-type"><option value="solid">Сплошной</option><option value="frame">Рамочный</option></select></label>
+          <label>Товщина фасаду Y, мм<input id="hafele-front-thickness" type="number" step="any" inputmode="decimal"></label>
+          <label>Товщина верхньої панелі, мм<input id="hafele-top-thickness" type="number" step="any" inputmode="decimal"></label>
+          <label>Кут відкривання<select id="hafele-angle"><option value="107">107°</option><option value="90">90° (обмежений)</option></select></label>
+          <label>Фасад<select id="hafele-front-type"><option value="solid">Суцільний</option><option value="frame">Рамковий</option></select></label>
         </div>
-        <div id="hafele-dimension-result" class="lift-result" role="status" aria-live="polite">Укажите толщину фасада и верхней панели для справки X/Y.</div>
-        <div id="hafele-result" class="lift-result" role="status" aria-live="polite">Введите высоту корпуса KH и массу для подбора</div>
-        <details class="lift-method"><summary>Таблицы подбора, монтаж и методика</summary>
+        <div id="hafele-dimension-result" class="lift-result" role="status" aria-live="polite">Укажіть товщину фасаду та верхньої панелі для довідки X/Y.</div>
+        <div id="hafele-result" class="lift-result" role="status" aria-live="polite">Введіть висоту корпуса KH і масу для підбору</div>
+        <details class="lift-method"><summary>Таблиці підбору, монтаж і методика</summary>
           <div id="hafele-tables"></div>
-          <p>Подбор выполняется только для точной высоты KH из таблицы. Значение массы на нижней и верхней границах включается; это принятое правило чтения записи «от–до», а не оператор из PDF. При пересекающихся диапазонах показываются все подходящие модели.</p>
-          <p>Прямой ввод означает итоговую массу для подбора; ручка повторно не добавляется. Оценка использует формулу из инструкции, стр. 3: масса панели + 2 × масса одной ручки. Коэффициенты 15,1/17,1 кг/м² взяты из XLSX GIFF, а не из документов Häfele.</p>
-          <h3>Монтажная справка Free Space 1.11</h3>
-          <p>Источники: инструкция Free Space 1.11, обозначение 733.23.205, редакция 05.08.2019 (файл free-space-instruction 25.pdf), стр. 2, 4–5, 8–9, 11; брошюра hafele-free-space 25.pdf, стр. 7, 11–13. Число «25» в имени файла не считается годом издания. Минимальная внутренняя глубина 63 мм; размеры на схеме 173, 24,5 и 36,5 мм; углы 107° и ограниченный 90°. Эти значения не являются полной проверкой монтажа.</p>
-          <p>Размер X для схемы открытого фасада при толщине верхней панели 16 мм (инструкция, стр. 2; брошюра, стр. 12):</p><div class="lift-table-wrap"><table><thead><tr><th>Толщина фасада Y, мм</th><th>16</th><th>18</th><th>19</th><th>22</th><th>24</th><th>26</th><th>28</th></tr></thead><tbody><tr><th>X, мм</th><td>117</td><td>110</td><td>107</td><td>96</td><td>90</td><td>83</td><td>76</td></tr></tbody></table></div>
-          <p>На схеме корпуса 1.11: три отверстия на сторону, Ø5 мм, глубина 12 мм, линия отверстий в 37 мм от переднего края, первое в 102 мм от показанной верхней базы, шаг 32 мм; стороны зеркальны. Это справочные данные, а не сгенерированная присадка.</p>
-          <p>На фасаде 1.11 показаны межосевое расстояние 64 мм, базовые размеры 12 и 25 мм, поправки A1/A2, K/A/F, рамочный профиль от 45 мм и RBmin = 26 + K − F; дополнительный крепёж 372.27.600. Отверстия корпуса выше — три на сторону; они не заменяют два отверстия крепления фасада. Для 1.8 push брошюра отдельно показывает защёлку Ø10 и размер 90 мм — не трактовать последний как глубину сверления.</p>
-          <p>Для рамочного фасада профиль должен быть не уже 45 мм по указанной схеме. Регулировки 1.11: усилие, угол 107°→90°, высота ±2 мм, боковое положение ±1,5 мм, наклон ±2 мм (линейная величина). Монтажный шаблон стр. 11 печатать из оригинального PDF в масштабе 100%, сверив размеры 32 и 37 мм.</p>
-          <p>Free Space 1.8 push предназначен для фасадов без ручки с Push-to-open. Отдельная защёлка видна в брошюре, но её артикул и включение в комплект не подтверждены. Инструкция монтажа 1.11 не считается отдельной проверенной инструкцией 1.8 push.</p>
-          <p>Другие семейства Häfele из брошюры не включены в автоматический подбор: для них в предоставленных материалах нет необходимых таблиц.</p>
-          <p class="lift-unverified">Сведения перенесены из пользовательского описания предоставленных PDF; сами PDF в проект не приложены и отдельно не сверялись. Актуальность ассортимента, наличие, цены и состав продажи не подтверждены. На схеме 1.11 показана пара левого и правого механизмов: артикулы автоматически не удваиваются, комплектность продажи нужно уточнить.</p>
+          <p>Підбір виконується лише для точної висоти KH із таблиці. Значення маси на нижній і верхній межах включається; це прийняте правило читання запису «від–до», а не оператор із PDF. При перетині діапазонів показуються всі придатні моделі.</p>
+          <p>Пряме введення означає підсумкову масу для підбору; ручка повторно не додається. Оцінка використовує формулу з інструкції, стор. 3: маса панелі + 2 × маса однієї ручки. Коефіцієнти 15,1/17,1 кг/м² узяті з XLSX GIFF, а не з документів Häfele.</p>
+          <h3>Монтажна довідка Free Space 1.11</h3>
+          <p>Джерела: інструкція Free Space 1.11, позначення 733.23.205, редакція 05.08.2019 (файл free-space-instruction 25.pdf), стор. 2, 4–5, 8–9, 11; брошура hafele-free-space 25.pdf, стор. 7, 11–13. Число «25» в імені файлу не вважається роком видання. Мінімальна внутрішня глибина 63 мм; розміри на схемі 173, 24,5 і 36,5 мм; кути 107° і обмежений 90°. Ці значення не є повною перевіркою монтажу.</p>
+          <p>Розмір X для схеми відкритого фасаду при товщині верхньої панелі 16 мм (інструкція, стор. 2; брошура, стор. 12):</p><div class="lift-table-wrap"><table><thead><tr><th>Товщина фасаду Y, мм</th><th>16</th><th>18</th><th>19</th><th>22</th><th>24</th><th>26</th><th>28</th></tr></thead><tbody><tr><th>X, мм</th><td>117</td><td>110</td><td>107</td><td>96</td><td>90</td><td>83</td><td>76</td></tr></tbody></table></div>
+          <p>На схемі корпуса 1.11: три отвори на сторону, Ø5 мм, глибина 12 мм, лінія отворів за 37 мм від переднього краю, перший за 102 мм від показаної верхньої бази, крок 32 мм; сторони дзеркальні. Це довідкові дані, а не згенерована присадка.</p>
+          <p>На фасаді 1.11 показані міжосьова відстань 64 мм, базові розміри 12 і 25 мм, поправки A1/A2, K/A/F, рамковий профіль від 45 мм і RBmin = 26 + K − F; додаткове кріплення 372.27.600. Отвори корпуса вище — три на сторону; вони не замінюють два отвори кріплення фасаду. Для 1.8 push брошура окремо показує засувку Ø10 і розмір 90 мм — не трактувати останній як глибину свердління.</p>
+          <p>Для рамкового фасаду профіль має бути не вужчим за 45 мм за вказаною схемою. Регулювання 1.11: зусилля, кут 107°→90°, висота ±2 мм, бокове положення ±1,5 мм, нахил ±2 мм (лінійна величина). Монтажний шаблон стор. 11 друкувати з оригінального PDF у масштабі 100%, звіривши розміри 32 і 37 мм.</p>
+          <p>Free Space 1.8 push призначений для фасадів без ручки з Push-to-open. Окрема засувка видна в брошурі, але її артикул і включення в комплект не підтверджені. Інструкція монтажу 1.11 не вважається окремою перевіреною інструкцією 1.8 push.</p>
+          <p>Інші сімейства Häfele з брошури не включені в автоматичний підбір: для них у наданих матеріалах немає необхідних таблиць.</p>
+          <p class="lift-unverified">Відомості перенесені з користувацького опису наданих PDF; самі PDF у проєкт не додані й окремо не звірялися. Актуальність асортименту, наявність, ціни та склад продажу не підтверджені. На схемі 1.11 показана пара лівого та правого механізмів: артикули автоматично не подвоюються, комплектність продажу потрібно уточнити.</p>
         </details>
       </div>
       <section class="lift-storage" aria-labelledby="lift-storage-heading">
-        <h2 id="lift-storage-heading">Расчёты и спецификация</h2>
-        <div class="lift-storage-actions"><label id="lift-candidate-label" hidden>Модель для позиции<select id="lift-candidate"></select></label><button type="button" id="lift-save-calculation">Сохранить расчёт</button><button type="button" id="lift-add-specification" class="primary">Добавить текущий расчёт в спецификацию</button></div>
-        <p id="lift-storage-status" class="lift-unverified" role="status" aria-live="polite">Сохраненные расчёты и позиции спецификации входят в JSON проекта. Для сохранения на диск скачайте проект JSON.</p>
+        <h2 id="lift-storage-heading">Розрахунки та специфікація</h2>
+        <div class="lift-storage-actions"><label id="lift-candidate-label" hidden>Модель для позиції<select id="lift-candidate"></select></label><button type="button" id="lift-save-calculation">Зберегти розрахунок</button><button type="button" id="lift-add-specification" class="primary">Додати поточний розрахунок у специфікацію</button></div>
+        <p id="lift-storage-status" class="lift-unverified" role="status" aria-live="polite">Збережені розрахунки та позиції специфікації входять у JSON проєкту. Для збереження на диск скачайте проєкт JSON.</p>
         <div id="lift-calculation-list"></div><div id="lift-specification-list"></div>
       </section>
     </section>`;
@@ -175,8 +175,8 @@ export function mountLiftCalculator(host, liftStorage = {}) {
   const renderStorage = () => {
     const calculations = savedCalculations();
     const items = specificationItems();
-    host.querySelector("#lift-calculation-list").innerHTML = `<h3>Сохранённые расчёты (${calculations.length})</h3>${calculations.length ? calculations.map((item) => `<div class="lift-saved-item"><span><strong>${esc(item.systemName)}</strong> · ${esc(item.title)} · ${esc(item.summary)} · ${esc(item.createdAt)}</span><button type="button" data-lift-restore="${esc(item.id)}" ${restorableSystems.includes(item.system) ? "" : "disabled"}>В форму</button><button type="button" data-lift-add-saved="${esc(item.id)}" ${item.eligible === false || !Number.isInteger(item.candidate?.quantity) ? "disabled" : ""}>В спецификацию</button><button type="button" data-lift-remove-saved="${esc(item.id)}" aria-label="Удалить расчёт">Удалить</button></div>`).join("") : "<p>Пока нет сохранённых расчётов.</p>"}`;
-    host.querySelector("#lift-specification-list").innerHTML = `<h3>Подъёмники в спецификации (${items.length})</h3>${items.length ? `<div class="lift-table-wrap"><table><thead><tr><th>Система</th><th>Модель / артикул</th><th>Параметры</th><th>Кол-во позиций</th><th></th></tr></thead><tbody>${items.map((item) => `<tr><td>${esc(item.systemName)}</td><td>${esc(item.modelName)} · ${esc(item.article || "артикул не указан")}</td><td>${esc(item.summary)}</td><td>${item.quantity} ${esc(item.unit || "позиция")}</td><td><button type="button" data-lift-remove-spec="${esc(item.id)}">Убрать</button></td></tr>`).join("")}</tbody></table></div>` : "<p>Позиции ещё не добавлены.</p>"}`;
+    host.querySelector("#lift-calculation-list").innerHTML = `<h3>Збережені розрахунки (${calculations.length})</h3>${calculations.length ? calculations.map((item) => `<div class="lift-saved-item"><span><strong>${esc(item.systemName)}</strong> · ${esc(item.title)} · ${esc(item.summary)} · ${esc(item.createdAt)}</span><button type="button" data-lift-restore="${esc(item.id)}" ${restorableSystems.includes(item.system) ? "" : "disabled"}>У форму</button><button type="button" data-lift-add-saved="${esc(item.id)}" ${item.eligible === false || !Number.isInteger(item.candidate?.quantity) ? "disabled" : ""}>У специфікацію</button><button type="button" data-lift-remove-saved="${esc(item.id)}" aria-label="Видалити розрахунок">Видалити</button></div>`).join("") : "<p>Поки немає збережених розрахунків.</p>"}`;
+    host.querySelector("#lift-specification-list").innerHTML = `<h3>Підйомники в специфікації (${items.length})</h3>${items.length ? `<div class="lift-table-wrap"><table><thead><tr><th>Система</th><th>Модель / артикул</th><th>Параметри</th><th>К-сть позицій</th><th></th></tr></thead><tbody>${items.map((item) => `<tr><td>${esc(item.systemName)}</td><td>${esc(item.modelName)} · ${esc(item.article || "артикул не вказаний")}</td><td>${esc(item.summary)}</td><td>${item.quantity} ${esc(item.unit || "позиція")}</td><td><button type="button" data-lift-remove-spec="${esc(item.id)}">Прибрати</button></td></tr>`).join("")}</tbody></table></div>` : "<p>Позиції ще не додані.</p>"}`;
     host.querySelectorAll("[data-lift-restore]").forEach((button) => button.addEventListener("click", () => restoreCalculation(button.dataset.liftRestore)));
     host.querySelectorAll("[data-lift-add-saved]").forEach((button) => button.addEventListener("click", () => { liftStorage.addToSpecification?.(button.dataset.liftAddSaved); renderStorage(); }));
     host.querySelectorAll("[data-lift-remove-saved]").forEach((button) => button.addEventListener("click", () => { liftStorage.removeCalculation?.(button.dataset.liftRemoveSaved); renderStorage(); }));
@@ -214,7 +214,7 @@ export function mountLiftCalculator(host, liftStorage = {}) {
     const index = matchingCandidate(record, currentCalculation);
     if (index >= 0) candidateSelect.value = String(index);
     const differences = compareRestored(record, describeCurrent());
-    if (unusable.length) differences.push(`Форма не приняла значения: ${unusable.join(", ")}.`);
+    if (unusable.length) differences.push(`Форма не прийняла значення: ${unusable.join(", ")}.`);
     storageStatus.textContent = restoreReport(plan, differences);
   };
   const describeCurrent = () => {
@@ -229,7 +229,7 @@ export function mountLiftCalculator(host, liftStorage = {}) {
     candidateLabel.hidden = candidates.length < 2;
     candidateSelect.replaceChildren(...candidates.map((candidate, index) => {
       const option = document.createElement("option"); option.value = String(index);
-      option.textContent = `${candidate.modelName || candidate.name || "Модель"} · ${candidate.article || "артикул не указан"}`;
+      option.textContent = `${candidate.modelName || candidate.name || "Модель"} · ${candidate.article || "артикул не вказаний"}`;
       return option;
     }));
     const savable = Boolean((value?.savable ?? value?.eligible) && candidates.length);
@@ -242,20 +242,20 @@ export function mountLiftCalculator(host, liftStorage = {}) {
     if (!record?.candidate || (addToSpec ? !record.eligible || !Number.isInteger(record.candidate.quantity) || record.candidate.quantity < 1 : !(record.savable ?? record.eligible))) return;
     if (addToSpec) liftStorage.addCurrentToSpecification?.(record);
     else liftStorage.saveCalculation?.(record);
-    storageStatus.textContent = addToSpec ? "Подъёмник добавлен в спецификацию проекта." : "Расчёт сохранён в проекте. Нажмите «Сохранить проект JSON», чтобы записать его на диск.";
+    storageStatus.textContent = addToSpec ? "Підйомник доданий у специфікацію проєкту." : "Розрахунок збережений у проєкті. Натисніть «Зберегти проєкт JSON», щоб записати його на диск.";
     renderStorage();
   };
   host.querySelector("#lift-save-calculation").addEventListener("click", () => persistCurrentCalculation(false));
   host.querySelector("#lift-add-specification").addEventListener("click", () => persistCurrentCalculation(true));
   renderStorage();
-  host.querySelector("#hafele-tables").innerHTML = Object.entries(HAFELE_SERIES).map(([key, data]) => `<h3>Free Space ${key === "1.11" ? "1.11" : "1.8 push"} — ${esc(data.sourceFile)}, стр. ${data.sourcePage}</h3><div class="lift-table-wrap"><table><thead><tr><th>KH, мм</th>${data.models.map((model) => `<th>${esc(model)}, кг</th>`).join("")}</tr></thead><tbody>${Object.entries(data.rows).map(([heightMm,row]) => `<tr><th>${heightMm}</th>${data.models.map((model) => `<td>${row[model].minMassKg}–${row[model].maxMassKg}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`).join("");
+  host.querySelector("#hafele-tables").innerHTML = Object.entries(HAFELE_SERIES).map(([key, data]) => `<h3>Free Space ${key === "1.11" ? "1.11" : "1.8 push"} — ${esc(data.sourceFile)}, стор. ${data.sourcePage}</h3><div class="lift-table-wrap"><table><thead><tr><th>KH, мм</th>${data.models.map((model) => `<th>${esc(model)}, кг</th>`).join("")}</tr></thead><tbody>${Object.entries(data.rows).map(([heightMm,row]) => `<tr><th>${heightMm}</th>${data.models.map((model) => `<td>${row[model].minMassKg}–${row[model].maxMassKg}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`).join("");
   const render = () => {
     const value = calculateLift({ material: material.value, heightMm: height.value, widthMm: width.value, color: color.value });
     setCurrentCalculation(value.status === "calculated" ? {
       system: "giff", systemName: "GIFF Alto", status: value.status, eligible: true,
       title: `GIFF Alto ${value.forceN} N`,
       inputs: { material: material.value, heightMm: height.value, widthMm: width.value, color: color.value },
-      summary: `Фасад ${value.heightMm} × ${value.widthMm} мм; масса ${value.massKg} кг; усилие ${value.forceN} N; ${value.quantity} шт.`,
+      summary: `Фасад ${value.heightMm} × ${value.widthMm} мм; маса ${value.massKg} кг; зусилля ${value.forceN} N; ${value.quantity} шт.`,
       candidates: [{ modelName: `GIFF Alto ${value.forceN} N`, article: value.selectedArticle, quantity: value.quantity }],
     } : null);
     if (value.status === "incomplete" || value.status === "invalid") {
@@ -265,13 +265,13 @@ export function mountLiftCalculator(host, liftStorage = {}) {
     }
     if (value.status === "noMatch") {
       result.className = "lift-result no-match";
-      result.innerHTML = `<p>${esc(value.errorText)}</p><dl><dt>Площадь фасада</dt><dd>${value.areaM2.toLocaleString("ru-RU", { minimumFractionDigits: 3, maximumFractionDigits: 3 })} м²</dd><dt>Расчётная масса</dt><dd><strong>${value.massKg.toLocaleString("ru-RU", { maximumFractionDigits: 12 })} кг</strong> <small>(точное значение расчёта)</small></dd><dt>Колонка таблицы</dt><dd>${value.selectedHeightColumnMm} мм</dd></dl>`;
+      result.innerHTML = `<p>${esc(value.errorText)}</p><dl><dt>Площа фасаду</dt><dd>${value.areaM2.toLocaleString("ru-RU", { minimumFractionDigits: 3, maximumFractionDigits: 3 })} м²</dd><dt>Розрахункова маса</dt><dd><strong>${value.massKg.toLocaleString("ru-RU", { maximumFractionDigits: 12 })} кг</strong> <small>(точне значення розрахунку)</small></dd><dt>Колонка таблиці</dt><dd>${value.selectedHeightColumnMm} мм</dd></dl>`;
       return;
     }
     const massDisplay = value.massKg.toLocaleString("ru-RU", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
     const massExact = value.massKg.toLocaleString("ru-RU", { maximumFractionDigits: 12 });
     result.className = "lift-result calculated";
-    result.innerHTML = `<dl><dt>Площадь фасада</dt><dd>${value.areaM2.toLocaleString("ru-RU", { minimumFractionDigits: 3, maximumFractionDigits: 3 })} м²</dd><dt>Расчётная масса</dt><dd><strong>${massDisplay} кг</strong> <small>(точное значение: ${massExact} кг)</small></dd><dt>Номинальное усилие</dt><dd class="lift-force">GIFF Alto ${value.forceN} N — ${value.quantity} шт. на один фасад</dd><dt>Артикул, ${value.color === "white" ? "белый" : "серебро"}</dt><dd>${esc(value.selectedArticle)} <small>· L=245 мм</small></dd><dt>Другой цвет</dt><dd>Белый: ${value.articles.white} · Серебро: ${value.articles.silver}</dd></dl>`;
+    result.innerHTML = `<dl><dt>Площа фасаду</dt><dd>${value.areaM2.toLocaleString("ru-RU", { minimumFractionDigits: 3, maximumFractionDigits: 3 })} м²</dd><dt>Розрахункова маса</dt><dd><strong>${massDisplay} кг</strong> <small>(точне значення: ${massExact} кг)</small></dd><dt>Номінальне зусилля</dt><dd class="lift-force">GIFF Alto ${value.forceN} N — ${value.quantity} шт. на один фасад</dd><dt>Артикул, ${value.color === "white" ? "белый" : "срібло"}</dt><dd>${esc(value.selectedArticle)} <small>· L=245 мм</small></dd><dt>Інший колір</dt><dd>Білий: ${value.articles.white} · Срібло: ${value.articles.silver}</dd></dl>`;
   };
   for (const element of [material, height, width, color]) element.addEventListener("input", render);
   for (const element of [material, color]) element.addEventListener("change", render);
@@ -301,7 +301,7 @@ export function mountLiftCalculator(host, liftStorage = {}) {
       openingMethod: host.querySelector("#flap-opening").value,
       openingAngleDeg: host.querySelector("#flap-angle").value,
     },
-    summary: `KH ${value.cabinetHeightMm} мм; масса фасада ${value.totalFacadeMassKg} кг`,
+    summary: `KH ${value.cabinetHeightMm} мм; маса фасаду ${value.totalFacadeMassKg} кг`,
     candidates: [{ modelName: "Free Flap 3.15 G", article: value.manufacturerArticle, quantity: 1 }],
   } : null) });
   const system = host.querySelector("#lift-system");
@@ -357,7 +357,7 @@ export function mountLiftCalculator(host, liftStorage = {}) {
         topPanelThicknessMm: hafeleInput("hafele-top-thickness").value, openingAngleDeg: hafeleInput("hafele-angle").value,
         facadeType: hafeleInput("hafele-front-type").value, color: hafeleInput("hafele-color").value,
       },
-      summary: `Серия ${value.series}; KH ${value.cabinetHeightMm} мм; масса ${value.selectionMassKg} кг`,
+      summary: `Серія ${value.series}; KH ${value.cabinetHeightMm} мм; маса ${value.selectionMassKg} кг`,
       candidates: value.candidates.map((item) => ({ modelName: `Free Space ${value.series} ${item.model}`, article: item.articleNumber ?? null, quantity: 1, range: `${item.minMassKg}–${item.maxMassKg} кг` })),
     } : null);
     if (estimate?.status === "incomplete" || estimate?.status === "invalid") {
@@ -365,19 +365,19 @@ export function mountLiftCalculator(host, liftStorage = {}) {
       hafeleResult.textContent = estimate.errorText;
     } else if (value.status !== "matched") {
       hafeleResult.className = `lift-result ${value.status === "no-match" || value.status === "no-exact-row" ? "no-match" : value.status}`;
-      hafeleResult.textContent = value.status === "no-exact-row" && value.neighbouringRows?.length ? `${value.errorText}. Соседние строки KH: ${value.neighbouringRows.join(" и ")} мм (только для справки).` : value.errorText;
+      hafeleResult.textContent = value.status === "no-exact-row" && value.neighbouringRows?.length ? `${value.errorText}. Сусідні рядки KH: ${value.neighbouringRows.join(" і ")} мм (лише для довідки).` : value.errorText;
     } else {
-      const estimateLine = estimate ? `<dt>Площадь фасада</dt><dd>${estimate.panelAreaM2.toLocaleString("ru-RU",{minimumFractionDigits:3,maximumFractionDigits:3})} м²</dd><dt>Масса панели</dt><dd>${estimate.panelMassKg.toLocaleString("ru-RU",{maximumFractionDigits:6})} кг; ручки по схеме: 2 × ${estimate.handleMassKg} кг; добавки: ${estimate.extraMassKg} кг</dd>` : "";
-      const candidates = value.candidates.map((item) => `<article class="hafele-candidate"><h3>Free Space ${value.series === "1.11" ? "1.11" : "1.8 push"} ${esc(item.model)}</h3><p>Артикул ${esc(item.articleNumber || "не указан")} · ${esc(item.color || "цвет не распознан")}</p><p>При KH = ${value.cabinetHeightMm} мм: ${item.minMassKg}–${item.maxMassKg} кг. Масса для подбора: ${value.selectionMassKg} кг.</p><p class="note">Таблица: ${esc(item.sourceFile)}, стр. ${item.sourcePage}; артикул: ${esc(item.articleSourceFile)}, стр. ${item.articleSourcePage}. Подбор по таблице; не гарантия применимости.</p><p class="note">Схема показывает левый и правый механизмы. Единица продажи и комплектность артикула не подтверждены; артикулы автоматически не удваиваются.</p></article>`).join("");
+      const estimateLine = estimate ? `<dt>Площа фасаду</dt><dd>${estimate.panelAreaM2.toLocaleString("ru-RU",{minimumFractionDigits:3,maximumFractionDigits:3})} м²</dd><dt>Маса панелі</dt><dd>${estimate.panelMassKg.toLocaleString("ru-RU",{maximumFractionDigits:6})} кг; ручки за схемою: 2 × ${estimate.handleMassKg} кг; добавки: ${estimate.extraMassKg} кг</dd>` : "";
+      const candidates = value.candidates.map((item) => `<article class="hafele-candidate"><h3>Free Space ${value.series === "1.11" ? "1.11" : "1.8 push"} ${esc(item.model)}</h3><p>Артикул ${esc(item.articleNumber || "не вказаний")} · ${esc(item.color || "колір не розпізнаний")}</p><p>При KH = ${value.cabinetHeightMm} мм: ${item.minMassKg}–${item.maxMassKg} кг. Маса для підбору: ${value.selectionMassKg} кг.</p><p class="note">Таблиця: ${esc(item.sourceFile)}, стор. ${item.sourcePage}; артикул: ${esc(item.articleSourceFile)}, стор. ${item.articleSourcePage}. Підбір за таблицею; не гарантія застосовності.</p><p class="note">Схема показує лівий і правий механізми. Одиниця продажу та комплектність артикулу не підтверджені; артикули автоматично не подвоюються.</p></article>`).join("");
       hafeleResult.className = `lift-result calculated ${value.installationStatus}`;
       const seriesLabel = value.series === "1.11" ? "1.11" : "1.8 push";
-      const frameCheck = hafeleInput("hafele-front-type").value === "frame" ? "Для рамочного фасада источник указывает профиль шириной не менее 45 мм; размер профиля не введён, поэтому эта проверка не выполнена." : "";
-      const installText = value.installationStatus === "limited-check" ? "Ширина и внутренняя глубина соответствуют доступным проверкам. Это частичная проверка, а не подтверждение полной совместимости монтажа." : value.installationNotes.map(esc).join("; ");
-      hafeleResult.innerHTML = `<p><strong>Подбор модели по таблице</strong> · масса ${value.selectionMassKg} кг · ${hafeleResult.dataset.massOrigin === "manual" ? "Введено вручную" : "Рассчитано по схеме"}</p><p>Серия Free Space ${seriesLabel}; угол ${hafeleInput("hafele-angle").value}° указан для справки и не меняет подбор.</p><p>${frameCheck}</p><dl>${estimateLine}<dt>Проверка размеров установки</dt><dd>${installText}</dd></dl>${candidates}`;
+      const frameCheck = hafeleInput("hafele-front-type").value === "frame" ? "Для рамкового фасаду джерело вказує профіль шириною не менше 45 мм; розмір профілю не введений, тому ця перевірка не виконана." : "";
+      const installText = value.installationStatus === "limited-check" ? "Ширина та внутрішня глибина відповідають доступним перевіркам. Це часткова перевірка, а не підтвердження повної сумісності монтажу." : value.installationNotes.map(esc).join("; ");
+      hafeleResult.innerHTML = `<p><strong>Підбір моделі за таблицею</strong> · маса ${value.selectionMassKg} кг · ${hafeleResult.dataset.massOrigin === "manual" ? "Введено вручну" : "Розраховано за схемою"}</p><p>Серія Free Space ${seriesLabel}; кут ${hafeleInput("hafele-angle").value}° вказаний для довідки й не змінює підбір.</p><p>${frameCheck}</p><dl>${estimateLine}<dt>Перевірка розмірів установки</dt><dd>${installText}</dd></dl>${candidates}`;
     }
     const x = getHafeleDimensionX({frontThicknessMm:hafeleInput("hafele-front-thickness").value,topPanelThicknessMm:hafeleInput("hafele-top-thickness").value});
     hafeleDimensions.className = `lift-result ${x.status === "available" ? "calculated" : ""}`;
-    hafeleDimensions.textContent = x.status === "available" ? `По схеме открытого фасада: X = ${x.xMm} мм (инструкция, стр. 2; брошюра, стр. 12). Не универсальная координата сверления.` : x.errorText;
+    hafeleDimensions.textContent = x.status === "available" ? `За схемою відкритого фасаду: X = ${x.xMm} мм (інструкція, стор. 2; брошура, стор. 12). Не універсальна координата свердління.` : x.errorText;
   };
   const blumPanel = host.querySelector("#lift-blum-panel");
   const blumModel = host.querySelector("#lift-blum-model");
@@ -387,20 +387,20 @@ export function mountLiftCalculator(host, liftStorage = {}) {
   const showBlumSelection = () => {
     const item = blumItems?.find(candidate => hardwareItemKey(candidate) === blumModel.value);
     blumStatus.textContent = item?.article ? `Артикул BLUM: ${item.article}`
-      : item ? `ID конфигурации ProDS: ${item.configurationId}. Заказной артикул зависит от комплектации.`
-        : `Позиций в справочнике: ${blumItems?.length ?? 0}.`;
+      : item ? `ID конфігурації ProDS: ${item.configurationId}. Замовний артикул залежить від комплектації.`
+        : `Позицій у довіднику: ${blumItems?.length ?? 0}.`;
   };
   const loadBlum = async () => {
     if (blumItems || blumLoading) return;
     blumLoading = true;
-    blumStatus.textContent = "Загрузка каталога BLUM…";
+    blumStatus.textContent = "Завантаження каталогу BLUM…";
     try {
       const response = await fetch(hardwareCatalogSources.BLUM.path);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const catalog = await response.json();
-      if (catalog.supplier !== "BLUM" || !Array.isArray(catalog.items)) throw new Error("неизвестный формат");
+      if (catalog.supplier !== "BLUM" || !Array.isArray(catalog.items)) throw new Error("невідомий формат");
       blumItems = hardwareCatalogItems(catalog.items, "lifts", "");
-      blumModel.append(new Option("Выберите модель или артикул", ""));
+      blumModel.append(new Option("Виберіть модель або артикул", ""));
       for (const item of blumItems) {
         const key = hardwareItemKey(item);
         blumModel.append(new Option(`${item.name} · ${key}`, key));
@@ -408,7 +408,7 @@ export function mountLiftCalculator(host, liftStorage = {}) {
       blumModel.disabled = !blumItems.length;
       showBlumSelection();
     } catch (error) {
-      blumStatus.textContent = `Каталог BLUM не загружен (${error.message}).`;
+      blumStatus.textContent = `Каталог BLUM не завантажений (${error.message}).`;
     } finally {
       blumLoading = false;
     }

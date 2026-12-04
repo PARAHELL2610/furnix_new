@@ -177,7 +177,7 @@ test('editor forms go through one transaction: a rejected edit leaves every obje
   const kept = editor.run('products[0]');
   assert.equal(editor.run('commitEdit(draft=>{draft.products[0].parameters.width=10})'), false);
   assert.equal(editor.run('JSON.stringify(products)'), before);
-  assert.ok(editor.run('shown[0]').startsWith('Изменение не применено.'));
+  assert.ok(editor.run('shown[0]').startsWith('Зміну не застосовано.'));
   assert.equal(editor.run('commitEdit(draft=>{draft.products[0].parameters.width=1300})'), true);
   assert.equal(editor.run('products[0]'), kept);
   assert.equal(editor.run('products[0].parameters.width'), 1300);
@@ -196,7 +196,7 @@ test('a saved project with a broken joint opens again and keeps the joint with i
   await reopened.open(text);
   assert.equal(reopened.run('products[0].connections.length'), 1);
   assert.equal(reopened.run('products[0].connections[0].partB'), 'part-missing');
-  assert.ok(reopened.run('validateProject().some(issue=>issue.includes("нет в изделии"))'));
+  assert.ok(reopened.run('validateProject().some(issue=>issue.includes("немає у виробі"))'));
 });
 
 test('several cabinets are added in one transaction with their own places, or none at all', () => {

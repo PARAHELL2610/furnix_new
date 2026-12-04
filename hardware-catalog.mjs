@@ -1,16 +1,16 @@
 export const hardwareKinds = {
-  hinges: ['Петли', 'Петли мебельные и комплектующие', /^(петл[ияи]|intermat|minimat)(\s|$)/iu],
-  lifts: ['Подъёмники', 'Подъемные механизмы', /^(подъ[её]мник[аи]?|барный)(\s|$)/iu],
-  fasteners: ['Крепёж', 'Крепежная фурнитура'],
-  shelfSupports: ['Крепления для полок', 'Крепления для полок'],
-  runners: ['Механизмы выдвижения', 'Механизмы выдвижения'],
-  drawerSystems: ['Системы выдвижных ящиков', 'Системы выдвижных ящиков'],
-  pocketSystems: ['Скрывающиеся фасады', null],
+  hinges: ['Петлі', 'Петли мебельные и комплектующие', /^(петл[ияи]|intermat|minimat)(\s|$)/iu],
+  lifts: ['Підйомники', 'Подъемные механизмы', /^(подъ[её]мник[аи]?|барный)(\s|$)/iu],
+  fasteners: ['Кріплення', 'Крепежная фурнитура'],
+  shelfSupports: ['Кріплення для полиць', 'Крепления для полок'],
+  runners: ['Механізми висування', 'Механизмы выдвижения'],
+  drawerSystems: ['Системи висувних шухляд', 'Системы выдвижных ящиков'],
+  pocketSystems: ['Фасади, що ховаються', null],
 };
 
 export const hardwareCatalogSources = {
   KRONAS: {label: 'Price KRONAS'},
-  BLUM: {label: 'Price BLUM', path: 'tech-data/blum-selector.json', note: 'Технический каталог ProDS 3.6.5. Цены не указаны.'},
+  BLUM: {label: 'Price BLUM', path: 'tech-data/blum-selector.json', note: 'Технічний каталог ProDS 3.6.5. Ціни не вказані.'},
 };
 
 export const hardwareItemKey = item => item.article || item.configurationId || '';

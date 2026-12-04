@@ -32,7 +32,7 @@ test('removed panels and lost operations are listed and make the change signific
   assert.equal(result.significant, true);
   assert.deepEqual(result.count, { from: 12, to: 10 });
   assert.deepEqual(result.removed, ['Полка 3', 'Полка 4']);
-  assert.deepEqual(result.lostOperations, ['Установить: Полка 3', 'Установить: Полка 4']);
+  assert.deepEqual(result.lostOperations, ['Установити: Полиця 3', 'Установити: Полиця 4']);
 });
 
 test('a manual edit is offered for a decision only when its parametric value moves, and is kept by default', () => {
@@ -43,7 +43,7 @@ test('a manual edit is offered for a decision only when its parametric value mov
   assert.deepEqual(unrelated.manualEdits, []);
   const result = describe(parameters({ width: 900 }));
   assert.equal(result.manualEdits.length, 1);
-  assert.deepEqual(result.manualEdits[0].values.find(item => item.key === 'length'), { key: 'length', label: 'длина', kept: 700, recalculated: 864 });
+  assert.deepEqual(result.manualEdits[0].values.find(item => item.key === 'length'), { key: 'length', label: 'довжина', kept: 700, recalculated: 864 });
   assert.equal(result.significant, true);
   const kept = JSON.parse(instance.run(`(()=>{const s=buildCandidate(${parameters({ width: 900 })}).state;return JSON.stringify(Object.values(s.products[0].overrides))})()`));
   assert.equal(kept[0].length, 700);

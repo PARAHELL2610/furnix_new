@@ -2,7 +2,7 @@ import {exportUniversal, materialKey} from './universal-export.mjs';
 
 export function createUniversalExportPanel(document, getSource, download) {
   const root = document.createElement('section');
-  const title = document.createElement('h3'); title.textContent = 'Универсальный JSON v1.0';
+  const title = document.createElement('h3'); title.textContent = 'Універсальний JSON v1.0';
   const note = document.createElement('p');
   note.textContent = 'Чернетковий профіль. Сумісність із приймаючою системою ще не підтверджена. Реквізити нижче використовуються лише для цього експорту.';
   const form = document.createElement('div'), report = document.createElement('pre');

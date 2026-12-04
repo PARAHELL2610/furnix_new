@@ -2,14 +2,14 @@
 // `rules` are the editor's own calculations; nothing here changes either state.
 
 const SIZE = ['length', 'width', 'thickness', 'x', 'y', 'z'];
-export const SIZE_LABELS = Object.freeze({ length: 'длина', width: 'ширина', thickness: 'толщина', x: 'X', y: 'Y', z: 'Z' });
+export const SIZE_LABELS = Object.freeze({ length: 'довжина', width: 'ширина', thickness: 'толщина', x: 'X', y: 'Y', z: 'Z' });
 
 export const PARAMETER_LABELS = Object.freeze({
-  width: 'Ширина', height: 'Высота', depth: 'Глубина', thickness: 'Толщина плиты', shelves: 'Полки',
-  dividerCount: 'Перегородки', doors: 'Фасады', drawers: 'Ящики', color: 'Материал корпуса', back: 'Задняя стенка',
+  width: 'Ширина', height: 'Висота', depth: 'Глибина', thickness: 'Товщина плити', shelves: 'Полиці',
+  dividerCount: 'Перегородки', doors: 'Фасади', drawers: 'Шухляди', color: 'Матеріал корпуса', back: 'Задня стінка',
 });
 
-const shown = value => value === true ? 'да' : value === false ? 'нет' : String(value);
+const shown = value => value === true ? 'так' : value === false ? 'ні' : String(value);
 
 export function parameterChanges(before, after, rules) {
   const read = (parameters, key) => key === 'dividerCount' ? rules.dividers(parameters) : key === 'back' ? !!parameters.back : parameters[key];

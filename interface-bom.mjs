@@ -1,12 +1,13 @@
+import { partLabel } from './part-labels.mjs';
 import {hardwareKinds} from './hardware-catalog.mjs';
 
 const sections = [
-  ['panelParts', 'Панельные детали'],
-  ['profiles', 'Профили'],
-  ['systemHardware', 'Системная фурнитура'],
-  ['fasteners', 'Метизы и корпусные крепления'],
-  ['operations', 'Производственные операции'],
-  ['materialsAndEdges', 'Материалы и кромки'],
+  ['panelParts', 'Панельні деталі'],
+  ['profiles', 'Профілі'],
+  ['systemHardware', 'Системна фурнітура'],
+  ['fasteners', 'Метизи та корпусні кріплення'],
+  ['operations', 'Виробничі операції'],
+  ['materialsAndEdges', 'Матеріали та крайки'],
 ];
 const text = value => value == null ? '' : String(value);
 const esc = value => text(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -19,28 +20,28 @@ export function buildInterfaceBom({ products = [], getParts, drawerBom = null, r
     const parts = getParts(product) || [];
     const materialTotals = new Map();
     for (const part of parts) {
-      bom.sections.panelParts.push({section:'panelParts',name:part.name,manufacturer:'',article:'',quantity:1,unit:'pcs',productId:product.id,nodeId:part.id,dimensions:[part.length,part.width,part.thickness].join(' × '),source:part.ruleSource || 'FURNIX geometry',status:'UNVERIFIED'});
+      bom.sections.panelParts.push({section:'panelParts',name:partLabel(part.name),manufacturer:'',article:'',quantity:1,unit:'pcs',productId:product.id,nodeId:part.id,dimensions:[part.length,part.width,part.thickness].join(' × '),source:part.ruleSource || 'FURNIX geometry',status:'UNVERIFIED'});
       const material = part.material || product.parameters.color || 'unknown';
       const key = material + '|' + part.thickness;
       materialTotals.set(key, (materialTotals.get(key) || 0) + part.length * part.width / 1e6);
       (part.edges || []).forEach((edge,index) => {
         if (!edge) return;
-        bom.sections.materialsAndEdges.push({section:'materialsAndEdges',name:'Кромка · ' + part.name + ' · сторона ' + (index+1),manufacturer:'',article:'',quantity:index < 2 ? part.length : part.width,unit:'mm',productId:product.id,nodeId:part.id,source:'edge flags; article and technology unverified',status:'UNVERIFIED'});
+        bom.sections.materialsAndEdges.push({section:'materialsAndEdges',name:'Крайка · ' + partLabel(part.name) + ' · сторона ' + (index+1),manufacturer:'',article:'',quantity:index < 2 ? part.length : part.width,unit:'mm',productId:product.id,nodeId:part.id,source:'edge flags; article and technology unverified',status:'UNVERIFIED'});
       });
     }
     for (const [key,area] of materialTotals) {
       const bits=key.split('|');
-      bom.sections.materialsAndEdges.push({section:'materialsAndEdges',name:'Материал ' + bits[0] + ' · ' + bits[1] + ' мм',manufacturer:'',article:'',quantity:area,unit:'m²',productId:product.id,nodeId:product.id,source:'net panel area; sheet nesting and trim excluded',status:'DRAFT'});
+      bom.sections.materialsAndEdges.push({section:'materialsAndEdges',name:'Матеріал ' + bits[0] + ' · ' + bits[1] + ' мм',manufacturer:'',article:'',quantity:area,unit:'m²',productId:product.id,nodeId:product.id,source:'net panel area; sheet nesting and trim excluded',status:'DRAFT'});
     }
     for (const item of product.hardwareComponents || []) {
-      bom.sections.fasteners.push({section:'fasteners',name:(item.type || 'Крепёж') + ' ' + (item.model || ''),manufacturer:item.manufacturer || '',article:item.article || '',quantity:Number(item.quantity) || 1,unit:item.unit || 'pcs',productId:product.id,nodeId:item.installationPoint?.partAId || item.installationPoint?.partId || product.id,source:'manually entered component',status:'DRAFT'});
+      bom.sections.fasteners.push({section:'fasteners',name:(item.type || 'Кріплення') + ' ' + (item.model || ''),manufacturer:item.manufacturer || '',article:item.article || '',quantity:Number(item.quantity) || 1,unit:item.unit || 'pcs',productId:product.id,nodeId:item.installationPoint?.partAId || item.installationPoint?.partId || product.id,source:'manually entered component',status:'DRAFT'});
     }
     for (const joint of product.connections || []) {
-      bom.sections.operations.push({section:'operations',name:joint.name || 'Соединительный узел',manufacturer:'',article:'',quantity:null,unit:'coordinates required',productId:product.id,nodeId:joint.id,source:'joint method: ' + (joint.method || 'confirmat') + '; verified drilling rule required',status:'UNVERIFIED'});
+      bom.sections.operations.push({section:'operations',name:joint.name || 'З’єднувальний вузол',manufacturer:'',article:'',quantity:null,unit:'coordinates required',productId:product.id,nodeId:joint.id,source:'joint method: ' + (joint.method || 'confirmat') + '; verified drilling rule required',status:'UNVERIFIED'});
     }
     const choices=product.parameters?.constructionOptions || {};
     if (choices.backPanel?.fixing && product.parameters?.back) {
-      bom.sections.operations.push({section:'operations',name:'Крепление задней стенки: ' + choices.backPanel.fixing,manufacturer:'',article:'',quantity:null,unit:'points',productId:product.id,nodeId:product.id,source:'pitch, offsets and fastener rule require validation',status:'UNVERIFIED'});
+      bom.sections.operations.push({section:'operations',name:'Кріплення задньої стінки: ' + choices.backPanel.fixing,manufacturer:'',article:'',quantity:null,unit:'points',productId:product.id,nodeId:product.id,source:'pitch, offsets and fastener rule require validation',status:'UNVERIFIED'});
     }
     for (const [kind, [label]] of Object.entries(hardwareKinds)) {
       const choice = kind === 'hinges' ? choices.hinges : choices.hardware?.[kind];
@@ -61,13 +62,13 @@ export function buildInterfaceBom({ products = [], getParts, drawerBom = null, r
     bom.sections.systemHardware.push({section:'systemHardware',name:(lift.systemName || '') + ' ' + (lift.modelName || ''),manufacturer:lift.manufacturer || '',article:lift.article || '',quantity:lift.quantity,unit:lift.unit || 'pcs',productId:lift.productId || '',nodeId:lift.id || '',source:'saved lift calculation',status:'DRAFT'});
   }
   if (drawerBom?.issues?.length) bom.issues.push('Hardware BOM: ' + drawerBom.issues.map(i=>i.message).join('; '));
-  if (bom.sections.operations.some(row=>row.status==='UNVERIFIED')) bom.issues.push('Для некоторых соединений и монтажных операций не загружены проверенные координатные правила.');
-  if (bom.sections.systemHardware.some(row=>row.status==='UNVERIFIED')) bom.issues.push('Для части системной фурнитуры не подтверждены артикулы и количество.');
+  if (bom.sections.operations.some(row=>row.status==='UNVERIFIED')) bom.issues.push('Для деяких з’єднань і монтажних операцій не завантажені перевірені координатні правила.');
+  if (bom.sections.systemHardware.some(row=>row.status==='UNVERIFIED')) bom.issues.push('Для частини системної фурнітури не підтверджені артикули та кількість.');
   return bom;
 }
 
 export function interfaceBomCsv(bom, manufacturer = '') {
-  const rows=[['Раздел','Наименование','Производитель','Артикул','Количество','Ед. изм.','Изделие','Узел','Источник правила','Статус']];
+  const rows=[['Розділ','Найменування','Виробник','Артикул','Кількість','Од. вим.','Виріб','Вузол','Джерело правила','Статус']];
   for(const rowsInSection of Object.values(bom.sections)) for(const row of rowsInSection) {
     if(manufacturer && row.manufacturer!==manufacturer) continue;
     rows.push([row.section,row.name,row.manufacturer,row.article,row.quantity,row.unit,productName(row.productId),row.nodeId,row.source,row.status]);
@@ -78,19 +79,19 @@ function productName(id){return id || ''}
 
 export function createInterfaceBomPanel(document, api) {
   const root=document.createElement('details');root.id='interface-bom-panel';
-  root.innerHTML='<summary>Единая спецификация BOM · UNVERIFIED</summary><p id="interface-bom-status" role="status"></p><label>Поставщик<select id="interface-bom-supplier"><option value="">Все поставщики</option></select></label><div class="interface-bom-actions"><button type="button" id="interface-bom-json">BOM JSON</button><button type="button" id="interface-bom-csv">BOM CSV (Excel)</button></div><div id="interface-bom-sections"></div>';
+  root.innerHTML='<summary>Єдина специфікація BOM · UNVERIFIED</summary><p id="interface-bom-status" role="status"></p><label>Постачальник<select id="interface-bom-supplier"><option value="">Усі постачальники</option></select></label><div class="interface-bom-actions"><button type="button" id="interface-bom-json">BOM JSON</button><button type="button" id="interface-bom-csv">BOM CSV (Excel)</button></div><div id="interface-bom-sections"></div>';
   const refresh=()=>{
     const bom=buildInterfaceBom({products:api.getProducts(),getParts:api.getParts,drawerBom:api.getDrawerBom(),resources:api.getResources()});
     root.bom=bom;
     const status=root.querySelector('#interface-bom-status');
-    status.textContent='Статус: '+bom.status+'. UNVERIFIED — требуется проверка правил. '+[...new Set(bom.issues)].join(' ');
+    status.textContent='Статус: '+bom.status+'. UNVERIFIED — потрібна перевірка правил. '+[...new Set(bom.issues)].join(' ');
     const supplier=root.querySelector('#interface-bom-supplier'),selected=supplier.value;
     const names=[...new Set(Object.values(bom.sections).flat().map(row=>row.manufacturer).filter(Boolean))].sort();
-    supplier.innerHTML='<option value="">Все поставщики</option>'+names.map(name=>'<option value="'+esc(name)+'">'+esc(name)+'</option>').join('');
+    supplier.innerHTML='<option value="">Усі постачальники</option>'+names.map(name=>'<option value="'+esc(name)+'">'+esc(name)+'</option>').join('');
     if(names.includes(selected))supplier.value=selected;
     root.querySelector('#interface-bom-sections').innerHTML=sections.map(([key,label])=>{
       const rows=bom.sections[key];
-      return '<section><h4>'+label+' ('+rows.length+')</h4>'+(!rows.length?'<p class="note">Нет данных в проекте.</p>':'<div class="interface-bom-scroll"><table><thead><tr><th>Наименование</th><th>Производитель</th><th>Артикул</th><th>Количество</th><th>Ед.</th><th>Изделие / узел</th><th>Статус</th></tr></thead><tbody>'+rows.map(row=>'<tr><td>'+esc(row.name)+'</td><td>'+esc(row.manufacturer)+'</td><td>'+esc(row.article)+'</td><td>'+esc(row.quantity)+'</td><td>'+esc(row.unit)+'</td><td>'+esc(row.productId)+' / '+esc(row.nodeId)+'</td><td>'+esc(row.status)+'</td></tr>').join('')+'</tbody></table></div>')+'</section>';
+      return '<section><h4>'+label+' ('+rows.length+')</h4>'+(!rows.length?'<p class="note">Немає даних у проєкті.</p>':'<div class="interface-bom-scroll"><table><thead><tr><th>Найменування</th><th>Виробник</th><th>Артикул</th><th>Кількість</th><th>Од.</th><th>Виріб / вузол</th><th>Статус</th></tr></thead><tbody>'+rows.map(row=>'<tr><td>'+esc(row.name)+'</td><td>'+esc(row.manufacturer)+'</td><td>'+esc(row.article)+'</td><td>'+esc(row.quantity)+'</td><td>'+esc(row.unit)+'</td><td>'+esc(row.productId)+' / '+esc(row.nodeId)+'</td><td>'+esc(row.status)+'</td></tr>').join('')+'</tbody></table></div>')+'</section>';
     }).join('');
     return bom;
   };

@@ -2,9 +2,9 @@
 // (a cabinet with rotation 0° faces +Z). "offset" points from the target to the camera.
 
 export const viewPresets = {
-  front: { label: "Спереди", offset: [0, 0, 1], up: [0, 1, 0], axes: [0, 1] },
-  top: { label: "Сверху", offset: [0, 1, 0], up: [0, 0, -1], axes: [0, 2] },
-  left: { label: "Слева", offset: [-1, 0, 0], up: [0, 1, 0], axes: [2, 1] },
+  front: { label: "Спереду", offset: [0, 0, 1], up: [0, 1, 0], axes: [0, 1] },
+  top: { label: "Зверху", offset: [0, 1, 0], up: [0, 0, -1], axes: [0, 2] },
+  left: { label: "Зліва", offset: [-1, 0, 0], up: [0, 1, 0], axes: [2, 1] },
 };
 
 // Half-width and half-height of the orthographic frustum that shows the box size with a margin

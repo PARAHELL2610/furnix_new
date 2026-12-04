@@ -82,17 +82,17 @@ test('editor exports four assigned Blum hinges after updating a 1600 mm cabinet'
   installHandler(editor, 'drillOperationsCsv.onclick =', '\n};', 'const drillOperationsCsv=drillButton;');
   await context.drillButton.onclick();
   assert.equal(downloads.length, 0);
-  assert.match(run('byId("errors").textContent'), /Нет операций сверления/);
+  assert.match(run('byId("errors").textContent'), /Немає операцій свердління/);
 
   const configuration = catalogue.items.find(item => item.kind === 'hinges' && item.configurationId);
   context.configuration = configuration;
   run(`Object.assign(products[0].parameters.constructionOptions.hinges,
     {article:'', configurationId:configuration.configurationId, model:configuration.name})`);
   assert.equal(run('byId("hardware-csv").onclick()'), false);
-  assert.match(context.exportError, /выберите позицию с артикулом/);
+  assert.match(context.exportError, /виберіть позицію з артикулом/);
   run('delete products[0].parameters.constructionOptions.hinges');
   assert.equal(run('byId("hardware-csv").onclick()'), false);
-  assert.match(context.exportError, /Фурнитура не назначена изделиям/);
+  assert.match(context.exportError, /Фурнітура не призначена виробам/);
   assert.equal(downloads.length, 0);
 });
 

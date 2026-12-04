@@ -67,7 +67,7 @@ test('v4 export maps live links, lists losses and refuses lost targets without c
   assert.equal(data.products[0].parameters.panelIdentity, undefined);
   assert.deepEqual(data.resources.assemblyPlan.operations.map(o => [o.id, decodeURIComponent(o.targetPartId), o.dependsOn]),
     [['a', 'part-Полка 1', []], ['c', 'part-Полка 1', []]]);
-  for (const word of ['extra', 'top', 'vendor', 'lost', 'История']) assert.ok(losses.some(text => text.includes(word)), word);
+  for (const word of ['extra', 'top', 'vendor', 'lost', 'Історія']) assert.ok(losses.some(text => text.includes(word)), word);
 });
 
 test('a copy depending on another cabinet is recorded until the dependency is gone', () => {

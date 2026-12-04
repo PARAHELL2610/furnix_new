@@ -27,8 +27,8 @@ test('one X-Ray control toggles transparency and closes settings on pointer leav
 
 test('dimension fields state the agreed width, height, and depth references', () => {
   assert.match(html, /Ширина по фасаду/);
-  assert.match(html, /Высота корпуса \(от дна до крышки\)/);
-  assert.match(html, /Глубина боковой стенки/);
+  assert.match(html, /Висота корпуса \(від дна до кришки\)/);
+  assert.match(html, /Глибина бокової стінки/);
 });
 
 test('unified BOM is available as a workspace section and refreshes with the model', () => {
@@ -40,7 +40,7 @@ test('construction options are exposed and saved as unverified metadata without 
   assert.match(editor, /id="back-fixing"/);
   assert.match(editor, /id="hinge-maker"/);
   assert.match(editor, /p\.parameters\.constructionOptions =/);
-  assert.match(editor, /Текущая геометрия задней стенки остаётся ХДФ 3 мм/);
+  assert.match(editor, /Поточна геометрія задньої стінки залишається ХДФ 3 мм/);
 });
 
 test('library menu opens the section holding built-in templates', () => {

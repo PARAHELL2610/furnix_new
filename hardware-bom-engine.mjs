@@ -38,7 +38,8 @@ export function validateHardwareRules(document) {
     for (const c of r.components) {
       if (!text(c?.id) || componentIds.has(c.id) || !text(c?.article) || !text(c?.name) ||
           c?.kind !== 'purchase' || !['left','right','pair','none'].includes(c?.hand) || !['pcs','pr','set','rm'].includes(c?.unit) ||
-          !['per-drawer','per-cabinet'].includes(c?.basis) || !number(c?.quantity) || c.quantity <= 0 ||
+          !['per-drawer','per-cabinet'].includes(c?.basis) || (c?.variant !== undefined && !text(c.variant)) ||
+          !number(c?.quantity) || c.quantity <= 0 ||
           c.quantity > 10000 || (c.unit !== 'rm' && !Number.isInteger(c.quantity))) errors.push(`${r?.id}: invalid component ${c?.id}`);
       componentIds.add(c?.id);
     }
@@ -73,6 +74,7 @@ export function calculateHardwareBom(product, ruleDocument = product.parameters?
   const r = matching[0];
   const components = r.components.map(c => ({
     id:`${product.id}:drawer-bom:${c.id}`, ruleComponentId:c.id, article:c.article, name:c.name,
+    ...(c.variant ? {variant:c.variant} : {}),
     hand:c.hand, unit:c.unit, quantity:c.quantity * (c.basis === 'per-drawer' ? p.drawers : 1),
     basis:c.basis, status:'VERIFIED', source:structuredClone(r.source), ruleId:r.id, ruleVersion:r.version,
   }));
@@ -92,48 +94,74 @@ export function projectHardwareBom(products, ruleDocument, getHingeInstallation)
   const results = cabinets.map(p => syncHardwareBom(p,ruleDocument));
   const issues = results.filter(r => r.status !== 'PASS').flatMap(r => r.issues.map(message => ({productId:r.productId,message})));
   if (cabinets.some(p=>!text(p.id)) || new Set(cabinets.map(p=>p.id)).size !== cabinets.length) issues.push({message:'Missing or duplicate cabinet identity'});
-  const components = results.flatMap(result => result.components);
+  const installations = [];
+  function addInstallation(product, components, assignment = {}) {
+    installations.push({ productId: product.id, productName: product.name || product.id, ...assignment, components });
+  }
+  for (const [index, product] of cabinets.entries()) {
+    const drawers = results[index].components;
+    if (drawers?.length) addInstallation(product, drawers.map(component => ({
+      ...component, manufacturer: product.parameters.hardwareSystem.manufacturer,
+    })), { label: 'Система шухляд' });
+  }
   for (const product of cabinets) {
     const installed = getHingeInstallation?.(product)?.components;
     if (installed?.length) {
-      components.push(...installed);
+      for (const side of new Set(installed.map(component => component.side))) {
+        const components = installed.filter(component => component.side === side);
+        const { doorId, sideId } = components[0];
+        addInstallation(product, components, { doorId, sideId, side });
+      }
       continue;
     }
     const hinges = product.parameters?.constructionOptions?.hinges;
     if (!hinges || !(hinges.article || hinges.configurationId || hinges.model || hinges.mounting || hinges.quantity)) continue;
     if (!text(hinges.article) || !['overlay', 'half-overlay', 'inset'].includes(hinges.mounting) ||
         !Number.isInteger(hinges.quantity) || hinges.quantity < 1 || hinges.quantity > 100) {
-      issues.push({productId:product.id,message:'Для экспорта петель выберите позицию с артикулом, укажите тип наложения и количество от 1 до 100.'});
+      issues.push({productId:product.id,message:'Для експорту петель виберіть позицію з артикулом, укажіть тип накладання та кількість від 1 до 100.'});
       continue;
     }
     // Export only the explicitly selected article. Preview geometry does not specify a mounting kit.
-    components.push({id:`${product.id}:catalogue:hinges`,article:hinges.article.trim(),hand:'none',unit:'pcs',quantity:hinges.quantity});
+    addInstallation(product, [{id:`${product.id}:catalogue:hinges`,article:hinges.article.trim(),
+      manufacturer:hinges.manufacturer || '', variant:hinges.variant || '',
+      hand:'none',unit:'pcs',quantity:hinges.quantity}]);
   }
-  const lines = [];
-  for (const component of components) {
+  const lines = new Map();
+  for (const installation of installations) for (const component of installation.components) {
     // Preserve handed components as separate lines even when the article matches.
-    const key = JSON.stringify([component.article,component.hand,component.unit]);
-    let row = lines.find(row => row.key === key);
-    if (!row) { row = {key,article:component.article,hand:component.hand,unit:component.unit,quantity:0,componentIds:[]}; lines.push(row); }
+    const manufacturer = text(component.manufacturer) ? component.manufacturer.trim() : '';
+    const variant = text(component.variant) ? component.variant.trim() : '';
+    const key = JSON.stringify([manufacturer.toLowerCase(),component.article,variant,component.hand,component.unit]);
+    let row = lines.get(key);
+    if (!row) {
+      row = {article:component.article,manufacturer,variant,hand:component.hand,unit:component.unit,
+        quantity:0,componentIds:[],sources:[]};
+      lines.set(key,row);
+    }
     row.quantity += component.quantity; row.componentIds.push(component.id);
+    const {components, ...location} = installation;
+    const source = row.sources.find(item => item.productId === location.productId &&
+      item.doorId === location.doorId && item.sideId === location.sideId && item.label === location.label);
+    if (source) source.quantity += component.quantity;
+    else row.sources.push({...location,quantity:component.quantity});
   }
   // The requested three-column format cannot express conflicting sale units.
   const units = new Map();
-  for (const row of lines) {
+  for (const row of lines.values()) {
     if (!Number.isFinite(row.quantity) || row.quantity > 1_000_000) issues.push({message:`Invalid aggregated quantity for ${row.article}`});
     if (units.has(row.article) && units.get(row.article) !== row.unit) issues.push({message:`Conflicting sale units for ${row.article}`});
     units.set(row.article,row.unit);
   }
-  if (!lines.length && !issues.length) issues.push({message:'Фурнитура не назначена изделиям. Выберите позицию с артикулом и укажите количество.'});
-  return {scope:'drawer-hardware-and-selected-hinges',status:issues.length?'UNVERIFIED':'PASS',exportReady:issues.length===0,manufacturingReady:false,results,
-    lines:lines.map(({key,...row},i)=>({line_no:i+1,...row})),issues};
+  if (!lines.size && !issues.length) issues.push({message:'Фурнітура не призначена виробам. Виберіть позицію з артикулом і вкажіть кількість.'});
+  return {scope:'drawer-hardware-and-selected-hinges',status:issues.length?'UNVERIFIED':'PASS',exportReady:issues.length===0,manufacturingReady:false,results,installations,
+    lines:[...lines.values()].map((row,i)=>({line_no:i+1,...row})),issues};
 }
 
 const csvCell = value => /[;"\r\n]/.test(String(value)) ? `"${String(value).replaceAll('"','""')}"` : String(value);
 export function hardwareBomCsv(bom) {
   if (bom.status !== 'PASS' || !bom.exportReady || !bom.lines.length) {
     const details = bom.issues?.map(issue => issue.message).join(' ');
-    throw new Error(`UNVERIFIED: ${details || 'Нет строк фурнитуры для экспорта.'}`);
+    throw new Error(`UNVERIFIED: ${details || 'Немає рядків фурнітури для експорту.'}`);
   }
   return ['line_no;article;quantity',...bom.lines.map(row => [row.line_no,row.article,row.quantity].map(csvCell).join(';'))].join('\r\n');
 }

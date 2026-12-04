@@ -7,6 +7,7 @@ import { createEditor } from './support/editor-harness.mjs';
 import { DEMO } from './support/stage2-cases.mjs';
 import { modelPointToWorld, worldPointToModel } from '../geometry-precision.mjs';
 import { applyXrayState } from '../xray-view.mjs';
+import { hardwareBomCsv, projectHardwareBom } from '../hardware-bom-engine.mjs';
 import { productionDrillingIssues } from '../hardware-machining.mjs';
 import { panelPointToModel } from '../panel-frame.mjs';
 
@@ -154,6 +155,55 @@ test('Blum panel assignments survive native save and reopen', async () => {
   await editor.open(downloads[0][1]);
   assert.deepEqual(json(editor, machining), expected);
   assert.equal(editor.run('projectHardwareBom(products, undefined, getHingeInstallation).lines.length'), 2);
+});
+
+test('one selected arm cover per hinge contributes only from its assigned facade', async () => {
+  const { editor, downloads, assign } = cabinet();
+  const { run } = editor;
+  const lines = () => json(editor, 'projectHardwareBom(products, undefined, getHingeInstallation).lines');
+  const counts = () => lines().map(row => [row.article, row.quantity]);
+  assert.deepEqual(counts(), [['71B3550', 4]]);
+  assert.equal(lines()[0].sources[0].doorId, undefined);
+  assign();
+  const setCover = (side, enabled) => run(`{
+    const options = products[0].parameters.constructionOptions;
+    options.hinges = withHingeArmCover(options.hinges, ${JSON.stringify(side)}, ${enabled});
+  }`);
+  assert.deepEqual(counts(), [['71B3550', 6], ['173H7100', 6]]);
+  setCover('left', true);
+  const expected = [['71B3550', 6], ['173H7100', 6], ['70.1503.BP', 3]];
+  assert.deepEqual(counts(), expected);
+  const left = json(editor, 'products[0].parameters.constructionOptions.hinges.installation.pairs[0]');
+  assert.deepEqual(lines()[2].sources.map(({doorId, sideId, quantity}) => [doorId, sideId, quantity]),
+    [[left.doorId, left.sideId, 3]]);
+  assert.equal(hardwareBomCsv(run('projectHardwareBom(products, undefined, getHingeInstallation)')),
+    'line_no;article;quantity\r\n1;71B3550;6\r\n2;173H7100;6\r\n3;70.1503.BP;3');
+  assign();
+  install(editor, 'byId("save").onclick =');
+  run('byId("save").onclick()');
+  await editor.open(downloads[0][1]);
+  assert.deepEqual(counts(), expected);
+  setCover('right', true);
+  assert.equal(lines()[2].quantity, 6);
+  assert.deepEqual(lines()[2].sources.map(row => row.quantity), [3, 3]);
+  setCover('left', false);
+  assert.equal(lines()[2].sources[0].side, 'right');
+  assert.equal(run('getHingeInstallation(products[0]).operations.length'), 30);
+});
+
+test('procurement distinguishes manufacturers and order variants while retaining the CSV columns', () => {
+  const makeCabinet = (id, manufacturer, variant) => ({
+    id, type:'cabinet',
+    parameters:{...DEMO, constructionOptions:{hinges:{article:'71B3550', mounting:'overlay', quantity:4, manufacturer, variant}}},
+  });
+  const bom = projectHardwareBom([
+    makeCabinet('A', 'Blum', 'NI'), makeCabinet('B', 'BLUM', 'NI'),
+    makeCabinet('C', 'Blum', 'ONYX'), makeCabinet('D', 'Other', 'NI'),
+  ]);
+  assert.deepEqual(bom.lines.map(({manufacturer, variant, quantity}) => [manufacturer, variant, quantity]),
+    [['Blum', 'NI', 8], ['Blum', 'ONYX', 4], ['Other', 'NI', 4]]);
+  assert.deepEqual(bom.lines[0].sources.map(source => source.productId), ['A', 'B']);
+  assert.equal(hardwareBomCsv(bom), 'line_no;article;quantity\r\n1;71B3550;8\r\n2;71B3550;4\r\n3;71B3550;4');
 });
 
 test('Blum drilling rejects changed dimensions, material and swapped side IDs', async () => {

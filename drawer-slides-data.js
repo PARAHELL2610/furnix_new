@@ -6,12 +6,12 @@ export const DRAWER_SLIDES = Object.freeze([
     "lengthMm": 450,
     "thicknessMm": 18,
     "clip": "Clip 3D",
-    "execution": "с отталкивателем",
+    "execution": "з відштовхувачем",
     "catalogMatch": {
       "supplier": "kronas",
       "file": "prices/kronas/04.json",
       "article": "104563",
-      "name": "Направляющая скрытого монтажа полного выдвижения с отталкивателем Clip 3D GIFF PRIME (19 мм) L=450"
+      "name": "Напрямна прихованого монтажу повного висування з відштовхувачем Clip 3D GIFF PRIME (19 мм) L=450"
     }
   },
   {
@@ -20,12 +20,12 @@ export const DRAWER_SLIDES = Object.freeze([
     "lengthMm": 450,
     "thicknessMm": 19,
     "clip": "Clip 3D",
-    "execution": "с отталкивателем",
+    "execution": "з відштовхувачем",
     "catalogMatch": {
       "supplier": "kronas",
       "file": "prices/kronas/04.json",
       "article": "104563",
-      "name": "Направляющая скрытого монтажа полного выдвижения с отталкивателем Clip 3D GIFF PRIME (19 мм) L=450"
+      "name": "Напрямна прихованого монтажу повного висування з відштовхувачем Clip 3D GIFF PRIME (19 мм) L=450"
     }
   },
   {
@@ -34,12 +34,12 @@ export const DRAWER_SLIDES = Object.freeze([
     "lengthMm": 500,
     "thicknessMm": 16,
     "clip": "Clip 3D",
-    "execution": "с отталкивателем",
+    "execution": "з відштовхувачем",
     "catalogMatch": {
       "supplier": "kronas",
       "file": "prices/kronas/04.json",
       "article": "104560",
-      "name": "Направляющая скрытого монтажа полного выдвижения с отталкивателем Clip 3D GIFF PRIME (16 мм) L=500"
+      "name": "Напрямна прихованого монтажу повного висування з відштовхувачем Clip 3D GIFF PRIME (16 мм) L=500"
     }
   },
   {
@@ -48,12 +48,12 @@ export const DRAWER_SLIDES = Object.freeze([
     "lengthMm": 450,
     "thicknessMm": 16,
     "clip": "Clip 3D",
-    "execution": "с отталкивателем",
+    "execution": "з відштовхувачем",
     "catalogMatch": {
       "supplier": "kronas",
       "file": "prices/kronas/04.json",
       "article": "104559",
-      "name": "Направляющая скрытого монтажа полного выдвижения с отталкивателем Clip 3D GIFF PRIME (16 мм) L=450"
+      "name": "Напрямна прихованого монтажу повного висування з відштовхувачем Clip 3D GIFF PRIME (16 мм) L=450"
     }
   },
   {
@@ -62,12 +62,12 @@ export const DRAWER_SLIDES = Object.freeze([
     "lengthMm": 500,
     "thicknessMm": 18,
     "clip": "Clip 3D",
-    "execution": "с отталкивателем",
+    "execution": "з відштовхувачем",
     "catalogMatch": {
       "supplier": "kronas",
       "file": "prices/kronas/04.json",
       "article": "104564",
-      "name": "Направляющая скрытого монтажа полного выдвижения с отталкивателем Clip 3D GIFF PRIME (19 мм) L=500"
+      "name": "Напрямна прихованого монтажу повного висування з відштовхувачем Clip 3D GIFF PRIME (19 мм) L=500"
     }
   },
   {
@@ -76,12 +76,12 @@ export const DRAWER_SLIDES = Object.freeze([
     "lengthMm": 500,
     "thicknessMm": 19,
     "clip": "Clip 3D",
-    "execution": "с отталкивателем",
+    "execution": "з відштовхувачем",
     "catalogMatch": {
       "supplier": "kronas",
       "file": "prices/kronas/04.json",
       "article": "104564",
-      "name": "Направляющая скрытого монтажа полного выдвижения с отталкивателем Clip 3D GIFF PRIME (19 мм) L=500"
+      "name": "Напрямна прихованого монтажу повного висування з відштовхувачем Clip 3D GIFF PRIME (19 мм) L=500"
     }
   },
   {
@@ -90,12 +90,12 @@ export const DRAWER_SLIDES = Object.freeze([
     "lengthMm": 400,
     "thicknessMm": 18,
     "clip": "Clip 3D",
-    "execution": "с отталкивателем",
+    "execution": "з відштовхувачем",
     "catalogMatch": {
       "supplier": "kronas",
       "file": "prices/kronas/04.json",
       "article": "104562",
-      "name": "Направляющая скрытого монтажа полного выдвижения с отталкивателем Clip 3D GIFF PRIME (19 мм) L=400"
+      "name": "Напрямна прихованого монтажу повного висування з відштовхувачем Clip 3D GIFF PRIME (19 мм) L=400"
     }
   },
   {
@@ -104,12 +104,12 @@ export const DRAWER_SLIDES = Object.freeze([
     "lengthMm": 400,
     "thicknessMm": 19,
     "clip": "Clip 3D",
-    "execution": "с отталкивателем",
+    "execution": "з відштовхувачем",
     "catalogMatch": {
       "supplier": "kronas",
       "file": "prices/kronas/04.json",
       "article": "104562",
-      "name": "Направляющая скрытого монтажа полного выдвижения с отталкивателем Clip 3D GIFF PRIME (19 мм) L=400"
+      "name": "Напрямна прихованого монтажу повного висування з відштовхувачем Clip 3D GIFF PRIME (19 мм) L=400"
     }
   },
   {
@@ -118,12 +118,12 @@ export const DRAWER_SLIDES = Object.freeze([
     "lengthMm": 550,
     "thicknessMm": 16,
     "clip": "Clip 3D",
-    "execution": "с отталкивателем",
+    "execution": "з відштовхувачем",
     "catalogMatch": {
       "supplier": "kronas",
       "file": "prices/kronas/04.json",
       "article": "104561",
-      "name": "Направляющая скрытого монтажа полного выдвижения с отталкивателем Clip 3D GIFF PRIME (16 мм) L=550"
+      "name": "Напрямна прихованого монтажу повного висування з відштовхувачем Clip 3D GIFF PRIME (16 мм) L=550"
     }
   },
   {
@@ -132,12 +132,12 @@ export const DRAWER_SLIDES = Object.freeze([
     "lengthMm": 400,
     "thicknessMm": 16,
     "clip": "Clip 3D",
-    "execution": "с отталкивателем",
+    "execution": "з відштовхувачем",
     "catalogMatch": {
       "supplier": "kronas",
       "file": "prices/kronas/04.json",
       "article": "104558",
-      "name": "Направляющая скрытого монтажа полного выдвижения с отталкивателем Clip 3D GIFF PRIME (16 мм) L=400"
+      "name": "Напрямна прихованого монтажу повного висування з відштовхувачем Clip 3D GIFF PRIME (16 мм) L=400"
     }
   },
   {
@@ -202,12 +202,12 @@ export const DRAWER_SLIDES = Object.freeze([
     "lengthMm": 350,
     "thicknessMm": 16,
     "clip": "Clip 3D",
-    "execution": "с отталкивателем",
+    "execution": "з відштовхувачем",
     "catalogMatch": {
       "supplier": "kronas",
       "file": "prices/kronas/04.json",
       "article": "104557",
-      "name": "Направляющая скрытого монтажа полного выдвижения с отталкивателем Clip 3D GIFF PRIME (16 мм) L=350"
+      "name": "Напрямна прихованого монтажу повного висування з відштовхувачем Clip 3D GIFF PRIME (16 мм) L=350"
     }
   },
   {
@@ -216,12 +216,12 @@ export const DRAWER_SLIDES = Object.freeze([
     "lengthMm": 500,
     "thicknessMm": 18,
     "clip": "Clip 3D",
-    "execution": "с доводчиком",
+    "execution": "з дотягувачем",
     "catalogMatch": {
       "supplier": "kronas",
       "file": "prices/kronas/04.json",
       "article": "104555",
-      "name": "Направляющая скрытого монтажа полного выдвижения c доводчиком Clip 3D GIFF PRIME (19 мм) L=500"
+      "name": "Напрямна прихованого монтажу повного висування з дотягувачем Clip 3D GIFF PRIME (19 мм) L=500"
     }
   },
   {
@@ -230,12 +230,12 @@ export const DRAWER_SLIDES = Object.freeze([
     "lengthMm": 500,
     "thicknessMm": 19,
     "clip": "Clip 3D",
-    "execution": "с доводчиком",
+    "execution": "з дотягувачем",
     "catalogMatch": {
       "supplier": "kronas",
       "file": "prices/kronas/04.json",
       "article": "104555",
-      "name": "Направляющая скрытого монтажа полного выдвижения c доводчиком Clip 3D GIFF PRIME (19 мм) L=500"
+      "name": "Напрямна прихованого монтажу повного висування з дотягувачем Clip 3D GIFF PRIME (19 мм) L=500"
     }
   },
   {
@@ -244,12 +244,12 @@ export const DRAWER_SLIDES = Object.freeze([
     "lengthMm": 550,
     "thicknessMm": 18,
     "clip": "Clip 3D",
-    "execution": "с доводчиком",
+    "execution": "з дотягувачем",
     "catalogMatch": {
       "supplier": "kronas",
       "file": "prices/kronas/04.json",
       "article": "104556",
-      "name": "Направляющая скрытого монтажа полного выдвижения c доводчиком Clip 3D GIFF PRIME (19 мм) L=550"
+      "name": "Напрямна прихованого монтажу повного висування з дотягувачем Clip 3D GIFF PRIME (19 мм) L=550"
     }
   },
   {
@@ -258,12 +258,12 @@ export const DRAWER_SLIDES = Object.freeze([
     "lengthMm": 550,
     "thicknessMm": 19,
     "clip": "Clip 3D",
-    "execution": "с доводчиком",
+    "execution": "з дотягувачем",
     "catalogMatch": {
       "supplier": "kronas",
       "file": "prices/kronas/04.json",
       "article": "104556",
-      "name": "Направляющая скрытого монтажа полного выдвижения c доводчиком Clip 3D GIFF PRIME (19 мм) L=550"
+      "name": "Напрямна прихованого монтажу повного висування з дотягувачем Clip 3D GIFF PRIME (19 мм) L=550"
     }
   },
   {
@@ -272,12 +272,12 @@ export const DRAWER_SLIDES = Object.freeze([
     "lengthMm": 450,
     "thicknessMm": 18,
     "clip": "Clip 3D",
-    "execution": "с доводчиком",
+    "execution": "з дотягувачем",
     "catalogMatch": {
       "supplier": "kronas",
       "file": "prices/kronas/04.json",
       "article": "104554",
-      "name": "Направляющая скрытого монтажа полного выдвижения c доводчиком Clip 3D GIFF PRIME (19 мм) L=450"
+      "name": "Напрямна прихованого монтажу повного висування з дотягувачем Clip 3D GIFF PRIME (19 мм) L=450"
     }
   },
   {
@@ -286,12 +286,12 @@ export const DRAWER_SLIDES = Object.freeze([
     "lengthMm": 450,
     "thicknessMm": 19,
     "clip": "Clip 3D",
-    "execution": "с доводчиком",
+    "execution": "з дотягувачем",
     "catalogMatch": {
       "supplier": "kronas",
       "file": "prices/kronas/04.json",
       "article": "104554",
-      "name": "Направляющая скрытого монтажа полного выдвижения c доводчиком Clip 3D GIFF PRIME (19 мм) L=450"
+      "name": "Напрямна прихованого монтажу повного висування з дотягувачем Clip 3D GIFF PRIME (19 мм) L=450"
     }
   },
   {
@@ -300,12 +300,12 @@ export const DRAWER_SLIDES = Object.freeze([
     "lengthMm": 400,
     "thicknessMm": 18,
     "clip": "Clip 3D",
-    "execution": "с доводчиком",
+    "execution": "з дотягувачем",
     "catalogMatch": {
       "supplier": "kronas",
       "file": "prices/kronas/04.json",
       "article": "104553",
-      "name": "Направляющая скрытого монтажа полного выдвижения c доводчиком Clip 3D GIFF PRIME (19 мм) L=400"
+      "name": "Напрямна прихованого монтажу повного висування з дотягувачем Clip 3D GIFF PRIME (19 мм) L=400"
     }
   },
   {
@@ -314,12 +314,12 @@ export const DRAWER_SLIDES = Object.freeze([
     "lengthMm": 400,
     "thicknessMm": 19,
     "clip": "Clip 3D",
-    "execution": "с доводчиком",
+    "execution": "з дотягувачем",
     "catalogMatch": {
       "supplier": "kronas",
       "file": "prices/kronas/04.json",
       "article": "104553",
-      "name": "Направляющая скрытого монтажа полного выдвижения c доводчиком Clip 3D GIFF PRIME (19 мм) L=400"
+      "name": "Напрямна прихованого монтажу повного висування з дотягувачем Clip 3D GIFF PRIME (19 мм) L=400"
     }
   },
   {
@@ -328,12 +328,12 @@ export const DRAWER_SLIDES = Object.freeze([
     "lengthMm": 350,
     "thicknessMm": 18,
     "clip": "Clip 3D",
-    "execution": "с доводчиком",
+    "execution": "з дотягувачем",
     "catalogMatch": {
       "supplier": "kronas",
       "file": "prices/kronas/04.json",
       "article": "104552",
-      "name": "Направляющая скрытого монтажа полного выдвижения c доводчиком Clip 3D GIFF PRIME (19 мм) L=350"
+      "name": "Напрямна прихованого монтажу повного висування з дотягувачем Clip 3D GIFF PRIME (19 мм) L=350"
     }
   },
   {
@@ -342,12 +342,12 @@ export const DRAWER_SLIDES = Object.freeze([
     "lengthMm": 350,
     "thicknessMm": 19,
     "clip": "Clip 3D",
-    "execution": "с доводчиком",
+    "execution": "з дотягувачем",
     "catalogMatch": {
       "supplier": "kronas",
       "file": "prices/kronas/04.json",
       "article": "104552",
-      "name": "Направляющая скрытого монтажа полного выдвижения c доводчиком Clip 3D GIFF PRIME (19 мм) L=350"
+      "name": "Напрямна прихованого монтажу повного висування з дотягувачем Clip 3D GIFF PRIME (19 мм) L=350"
     }
   },
   {
@@ -356,12 +356,12 @@ export const DRAWER_SLIDES = Object.freeze([
     "lengthMm": 300,
     "thicknessMm": 18,
     "clip": "Clip 3D",
-    "execution": "с доводчиком",
+    "execution": "з дотягувачем",
     "catalogMatch": {
       "supplier": "kronas",
       "file": "prices/kronas/04.json",
       "article": "104551",
-      "name": "Направляющая скрытого монтажа полного выдвижения c доводчиком Clip 3D GIFF PRIME (19 мм) L=300"
+      "name": "Напрямна прихованого монтажу повного висування з дотягувачем Clip 3D GIFF PRIME (19 мм) L=300"
     }
   },
   {
@@ -370,12 +370,12 @@ export const DRAWER_SLIDES = Object.freeze([
     "lengthMm": 300,
     "thicknessMm": 19,
     "clip": "Clip 3D",
-    "execution": "с доводчиком",
+    "execution": "з дотягувачем",
     "catalogMatch": {
       "supplier": "kronas",
       "file": "prices/kronas/04.json",
       "article": "104551",
-      "name": "Направляющая скрытого монтажа полного выдвижения c доводчиком Clip 3D GIFF PRIME (19 мм) L=300"
+      "name": "Напрямна прихованого монтажу повного висування з дотягувачем Clip 3D GIFF PRIME (19 мм) L=300"
     }
   },
   {
@@ -392,12 +392,12 @@ export const DRAWER_SLIDES = Object.freeze([
     "lengthMm": 500,
     "thicknessMm": 16,
     "clip": "Clip 3D",
-    "execution": "с доводчиком",
+    "execution": "з дотягувачем",
     "catalogMatch": {
       "supplier": "kronas",
       "file": "prices/kronas/04.json",
       "article": "104893",
-      "name": "Направляющая скрытого монтажа полного выдвижения c доводчиком Clip 3D GIFF PRIME (16 мм) L=500"
+      "name": "Напрямна прихованого монтажу повного висування з дотягувачем Clip 3D GIFF PRIME (16 мм) L=500"
     }
   },
   {
@@ -406,12 +406,12 @@ export const DRAWER_SLIDES = Object.freeze([
     "lengthMm": 450,
     "thicknessMm": 16,
     "clip": "Clip 3D",
-    "execution": "с доводчиком",
+    "execution": "з дотягувачем",
     "catalogMatch": {
       "supplier": "kronas",
       "file": "prices/kronas/04.json",
       "article": "104892",
-      "name": "Направляющая скрытого монтажа полного выдвижения c доводчиком Clip 3D GIFF PRIME (16 мм) L=450"
+      "name": "Напрямна прихованого монтажу повного висування з дотягувачем Clip 3D GIFF PRIME (16 мм) L=450"
     }
   },
   {
@@ -428,12 +428,12 @@ export const DRAWER_SLIDES = Object.freeze([
     "lengthMm": 400,
     "thicknessMm": 16,
     "clip": "Clip 3D",
-    "execution": "с доводчиком",
+    "execution": "з дотягувачем",
     "catalogMatch": {
       "supplier": "kronas",
       "file": "prices/kronas/04.json",
       "article": "104891",
-      "name": "Направляющая скрытого монтажа полного выдвижения c доводчиком Clip 3D GIFF PRIME (16 мм) L=400"
+      "name": "Напрямна прихованого монтажу повного висування з дотягувачем Clip 3D GIFF PRIME (16 мм) L=400"
     }
   }
 ]);

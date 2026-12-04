@@ -7,6 +7,7 @@ import { evaluateGraph } from '../dependency-graph.mjs';
 import { buildProjectGraph } from '../product-graph.mjs';
 import { createIntegrityCheck, createNormalizer } from '../project-integrity.mjs';
 import { adaptTechTemplate } from '../tech-data/assembly-adapter.mjs';
+import { partLabel } from '../part-labels.mjs';
 
 const source = fs.readFileSync(new URL('../assembly-editor.js', import.meta.url), 'utf8');
 const functions = [...source.matchAll(/^function \w+\([^]*?^\}/gm)].map(m => m[0]).join('\n');
@@ -14,7 +15,7 @@ const template = JSON.parse(fs.readFileSync(new URL('../tech-data/base-module-pa
 function context() {
   const nodes = new Map();
   const ctx = vm.createContext({
-    prepareCandidate, createIntegrityCheck, createNormalizer, evaluateGraph, buildProjectGraph,
+    prepareCandidate, createIntegrityCheck, createNormalizer, evaluateGraph, buildProjectGraph, partLabel,
     parameters: adaptTechTemplate(template).parameters,
     byId: id => { if (!nodes.has(id)) nodes.set(id, {}); return nodes.get(id); },
   });
@@ -44,7 +45,7 @@ test('internal facade gap is accepted while real internal overlaps remain report
   run('const base=newCabinet(parameters);products.push(base);');
   assert.equal(run('validateMotionAndZones().length'),0);
   run(`const door=generatedParts(base).find(p=>p.name==='Фасад 2');base.overrides[door.id]={...door,x:door.x-100};`);
-  assert.ok(run('validateMotionAndZones().some(i=>i.includes("конфликт движения"))'));
+  assert.ok(run('validateMotionAndZones().some(i=>i.includes("конфлікт руху"))'));
 });
 
 test('clearance between different cabinets remains active', () => {

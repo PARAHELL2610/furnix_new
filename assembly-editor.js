@@ -22,7 +22,9 @@ import { mountDrawerSystems } from './drawer-systems-ui.mjs';
 import { cabinetCorner, cabinetCornerSigns, projectedResizeDelta, resizeFromCorner } from './cabinet-resize.mjs';
 import { facadeHardwarePreview } from './facade-hardware-preview.mjs';
 import { blum110, detailedHinge, freeSpaceD, isFreeSpaceD } from './facade-hardware-profiles.mjs';
-import { assignReferenceHinges, calculateHingeInstallation, hingeFrontGap } from './hinge-installation.mjs';
+import { assignReferenceHinges, calculateHingeInstallation, hingeFrontGap, withHingeArmCover } from './hinge-installation.mjs';
+import { verification } from './hardware-machining.mjs';
+import { partLabel } from './part-labels.mjs';
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import {
@@ -42,18 +44,18 @@ const sidebar = document.querySelector("main > aside");
 const colors = { oak: 0xc49a62, white: 0xe6e9ea, graphite: 0x525b66, hdf: 0x9eaaad };
 const hardwareCategories = new Set(["case-joint", "back-panel", "shelf-support", "reinforcement"]);
 const hardwareCategoryLabels = {
-  "case-joint": "Корпусное соединение",
-  "back-panel": "Крепёж задней стенки",
-  "shelf-support": "Полкодержатель",
-  reinforcement: "Усиливающий уголок",
+  "case-joint": "Корпусне з’єднання",
+  "back-panel": "Кріплення задньої стінки",
+  "shelf-support": "Полицетримач",
+  reinforcement: "Підсилювальний кутик",
 };
 const hardwareTypes = [
-  ["confirmat", "Конфирмат"],
+  ["confirmat", "Конфірмат"],
   ["dowel", "Шкант"],
   ["minifix", "Minifix"],
   ["rafix", "Rafix"],
-  ["screw", "Саморез"],
-  ["angle-bracket", "Уголок"],
+  ["screw", "Саморіз"],
+  ["angle-bracket", "Кутик"],
 ];
 const hardwareTypeLabels = Object.fromEntries(hardwareTypes);
 const products = [];
@@ -82,21 +84,21 @@ const libraryStorageKey = "furnix.personal-module-library.v1";
 const materialCodePattern = /^[a-z0-9_-]{1,40}$/;
 const materialColorPattern = /^#[0-9a-f]{6}$/i;
 const defaultMaterialCatalog = () => [
-  { code: "oak", name: "Дуб натуральный ЛДСП", unit: "лист", currency: "", supplier: "", price: "", priceSource: "", priceDate: "", priceValidUntil: "", priceStatus: "needs-review", grain: "directional" },
-  { code: "white", name: "Белый ЛДСП", unit: "лист", currency: "", supplier: "", price: "", priceSource: "", priceDate: "", priceValidUntil: "", priceStatus: "needs-review", grain: "directional" },
-  { code: "graphite", name: "Графит ЛДСП", unit: "лист", currency: "", supplier: "", price: "", priceSource: "", priceDate: "", priceValidUntil: "", priceStatus: "needs-review", grain: "directional" },
+  { code: "oak", name: "Дуб натуральний ЛДСП", unit: "лист", currency: "", supplier: "", price: "", priceSource: "", priceDate: "", priceValidUntil: "", priceStatus: "needs-review", grain: "directional" },
+  { code: "white", name: "Білий ЛДСП", unit: "лист", currency: "", supplier: "", price: "", priceSource: "", priceDate: "", priceValidUntil: "", priceStatus: "needs-review", grain: "directional" },
+  { code: "graphite", name: "Графіт ЛДСП", unit: "лист", currency: "", supplier: "", price: "", priceSource: "", priceDate: "", priceValidUntil: "", priceStatus: "needs-review", grain: "directional" },
   { code: "hdf", name: "ХДФ", unit: "лист", currency: "", supplier: "", price: "", priceSource: "", priceDate: "", priceValidUntil: "", priceStatus: "needs-review", grain: "none" },
 ];
 const defaultSupplierProfile = (overrides = {}) => ({
   id: "viyarpro-ua",
   name: "ВИЯР / ViyarPro",
-  country: "Украина",
+  country: "Україна",
   orderChannel: "ViyarPro",
   status: "needs-confirmation",
-  services: ["Раскрой плит", "Кромление", "Фрезеровка", "Присадка"],
+  services: ["Розкрій плит", "Крайкування", "Фрезерування", "Присадка"],
   acceptedFormats: [
-    "CSV: фиксированный порядок из 10 полей для ViyarPro",
-    "БАЗИС через Bazis2Viyar; опубликованная ссылка загрузки сейчас недоступна",
+    "CSV: фіксований порядок із 10 полів для ViyarPro",
+    "БАЗИС через Bazis2Viyar; опубліковане посилання для завантаження зараз недоступне",
   ],
   lastVerifiedAt: "",
   sources: [
@@ -305,373 +307,373 @@ document.head.append(styles);
 const panel = document.createElement("section");
 panel.id = "assembly-panel";
 panel.innerHTML = `
-  <h2>Проект и дерево деталей</h2>
-  <div id="input-source-tabs" role="tablist" aria-label="Способы получения элементов">
-    <button type="button" id="source-tab-library" role="tab" aria-selected="true" aria-controls="source-panel-library">Моя библиотека</button>
-    <button type="button" id="source-tab-external" role="tab" aria-selected="false" aria-controls="source-panel-external">Внешний ввод</button>
+  <h2>Проєкт і дерево деталей</h2>
+  <div id="input-source-tabs" role="tablist" aria-label="Способи отримання елементів">
+    <button type="button" id="source-tab-library" role="tab" aria-selected="true" aria-controls="source-panel-library">Моя бібліотека</button>
+    <button type="button" id="source-tab-external" role="tab" aria-selected="false" aria-controls="source-panel-external">Зовнішнє введення</button>
   </div>
   <section class="input-source-panel" id="source-panel-library" role="tabpanel" aria-labelledby="source-tab-library">
-    <h3>Параметрические модули FURNIX</h3>
-    <p class="note">Выберите модуль и настройте его параметры после добавления в проект.</p>
+    <h3>Параметричні модулі FURNIX</h3>
+    <p class="note">Виберіть модуль і налаштуйте його параметри після додавання в проєкт.</p>
     <div class="source-actions">
-      <button type="button" data-builtin-module="base">Нижний корпус</button>
-      <button type="button" data-builtin-module="wall">Верхний корпус</button>
+      <button type="button" data-builtin-module="base">Нижній корпус</button>
+      <button type="button" data-builtin-module="wall">Верхній корпус</button>
       <button type="button" data-builtin-module="tall">Пенал</button>
     </div>
-    <details><summary>Шаблоны Tech Library</summary><div id="tech-template-list"></div></details>
-    <h3 style="margin-top:10px">Личная библиотека</h3>
+    <details><summary>Шаблони Tech Library</summary><div id="tech-template-list"></div></details>
+    <h3 style="margin-top:10px">Особиста бібліотека</h3>
     <div id="library-template-list" aria-live="polite"></div>
     <form id="library-template-form">
-      <label>Сохранить выбранный корпус как шаблон
-        <input name="name" type="text" maxlength="80" placeholder="Например, тумба под мойку" required>
+      <label>Зберегти вибраний корпус як шаблон
+        <input name="name" type="text" maxlength="80" placeholder="Наприклад, тумба під мийку" required>
       </label>
-      <button type="submit">Сохранить в мою библиотеку</button>
+      <button type="submit">Зберегти в мою бібліотеку</button>
     </form>
-    <p id="library-status" class="note" role="status">Шаблоны хранятся локально в этом браузере.</p>
+    <p id="library-status" class="note" role="status">Шаблони зберігаються локально в цьому браузері.</p>
   </section>
   <section class="input-source-panel" id="source-panel-external" role="tabpanel" aria-labelledby="source-tab-external" hidden>
-    <h3>Получить данные из внешнего источника</h3>
-    <p class="note">Откройте каталог, затем подготовьте таблицу параметров корпуса в CSV. Импорт создаёт параметрические изделия FURNIX по размерам из таблицы; исходная геометрия SketchUp напрямую не загружается.</p>
+    <h3>Отримати дані із зовнішнього джерела</h3>
+    <p class="note">Відкрийте каталог, потім підготуйте таблицю параметрів корпуса в CSV. Імпорт створює параметричні вироби FURNIX за розмірами з таблиці; вихідна геометрія SketchUp напряму не завантажується.</p>
     <div id="external-source-links">
       <a href="https://3dwarehouse.sketchup.com/" target="_blank" rel="noopener noreferrer">SketchUp 3D Warehouse ↗</a>
       <a href="https://hettich.partcommunity.com/3d-cad-models/" target="_blank" rel="noopener noreferrer">Hettich CAD ↗</a>
       <a href="https://www.blum.com/eu/en/services/industrial-production/cad-cam-dataservice/" target="_blank" rel="noopener noreferrer">Blum CAD/CAM ↗</a>
     </div>
-    <label id="external-csv-unit-label">Единицы размеров в файле
+    <label id="external-csv-unit-label">Одиниці розмірів у файлі
       <select id="external-csv-unit">
-        <option value="mm">Миллиметры (мм)</option>
-        <option value="cm">Сантиметры (см)</option>
-        <option value="m">Метры (м)</option>
-        <option value="in">Дюймы (in)</option>
+        <option value="mm">Міліметри (мм)</option>
+        <option value="cm">Сантиметри (см)</option>
+        <option value="m">Метри (м)</option>
+        <option value="in">Дюйми (in)</option>
       </select>
     </label>
-    <label>Таблица корпусов CSV
+    <label>Таблиця корпусів CSV
       <input id="external-csv-file" type="file" accept=".csv,text/csv">
     </label>
-    <label>Источник / ссылка
-      <input id="external-source-reference" type="text" maxlength="240" placeholder="Например, SketchUp или URL модели">
+    <label>Джерело / посилання
+      <input id="external-source-reference" type="text" maxlength="240" placeholder="Наприклад, SketchUp або URL моделі">
     </label>
-    <p class="note">Обязательные столбцы: name, width, height, depth. Необязательные: thickness, shelves, divider, back, color, doors, drawers. Допускаются русские названия столбцов. Все размеры переводятся в мм.</p>
-    <button type="button" id="external-csv-sample">Скачать образец CSV</button>
-    <p id="external-csv-status" class="note" role="status" aria-live="polite">Импортированные размеры станут параметрами FURNIX; 3D-форма корпуса будет построена по правилам конструктора.</p>
+    <p class="note">Обов’язкові стовпці: name, width, height, depth. Необов’язкові: thickness, shelves, divider, back, color, doors, drawers. Допускаються російські назви стовпців. Усі розміри переводяться в мм.</p>
+    <button type="button" id="external-csv-sample">Скачати зразок CSV</button>
+    <p id="external-csv-status" class="note" role="status" aria-live="polite">Імпортовані розміри стануть параметрами FURNIX; 3D-форму корпуса буде побудовано за правилами конструктора.</p>
     <div id="external-csv-preview"></div>
-    <label><input id="external-source-rights" type="checkbox" style="display:inline;width:auto;margin-right:6px">Подтверждаю право использовать эти данные</label>
-    <button type="button" id="external-csv-import" disabled>Добавить корпуса в проект</button>
+    <label><input id="external-source-rights" type="checkbox" style="display:inline;width:auto;margin-right:6px">Підтверджую право використовувати ці дані</label>
+    <button type="button" id="external-csv-import" disabled>Додати корпуси в проєкт</button>
   </section>
   <section id="voice-input" aria-labelledby="voice-input-heading">
-    <h3 id="voice-input-heading">Описание голосом</h3>
-    <p class="note">MVP распознаёт только явные слова и числа по локальным правилам, это не ИИ-разбор. Для настоящего семантического разбора нужна отдельная ИИ-интеграция; сейчас её нет.</p>
-    <p class="note">Распознавание речи предоставляет браузер и, в зависимости от его реализации, аудио может обрабатываться службой браузера. Разрешение ниже нужно включить перед записью. FURNIX не отправляет текст описания во внешние ИИ-сервисы.</p>
-    <label><input id="voice-speech-consent" type="checkbox" style="display:inline;width:auto;margin-right:6px">Разрешаю браузеру распознавать речь; понимаю, что аудио может обрабатываться его службой</label>
+    <h3 id="voice-input-heading">Опис голосом</h3>
+    <p class="note">MVP розпізнає лише явні слова й числа за локальними правилами, це не ШІ-розбір. Для справжнього семантичного розбору потрібна окрема ШІ-інтеграція; зараз її немає.</p>
+    <p class="note">Розпізнавання мовлення надає браузер і, залежно від його реалізації, аудіо може оброблятися службою браузера. Дозвіл нижче потрібно ввімкнути перед записом. FURNIX не надсилає текст опису в зовнішні ШІ-сервіси.</p>
+    <label><input id="voice-speech-consent" type="checkbox" style="display:inline;width:auto;margin-right:6px">Дозволяю браузеру розпізнавати мовлення; розумію, що аудіо може оброблятися його службою</label>
     <div class="voice-actions">
-      <button type="button" id="voice-record">Начать запись</button>
-      <button type="button" id="voice-stop" disabled>Остановить</button>
-      <button type="button" id="voice-clear">Очистить</button>
+      <button type="button" id="voice-record">Почати запис</button>
+      <button type="button" id="voice-stop" disabled>Зупинити</button>
+      <button type="button" id="voice-clear">Очистити</button>
     </div>
     <p id="voice-input-status" class="note" role="status" aria-live="polite"></p>
-    <label for="voice-transcript">Распознанный текст или ручной ввод</label>
-    <p class="note">Если распознавание браузера не возвращает текст, можно продиктовать средствами Windows: щёлкните в поле ниже и нажмите Win+H, затем «Разобрать текст».</p>
-    <textarea id="voice-transcript" maxlength="2000" placeholder="Например: Создай кухонный нижний шкаф шириной 800, высотой 720 и глубиной 560 мм. ЛДСП 18 мм, две двери и одна полка."></textarea>
+    <label for="voice-transcript">Розпізнаний текст або ручне введення</label>
+    <p class="note">Якщо розпізнавання браузера не повертає текст, можна продиктувати засобами Windows: клацніть у полі нижче та натисніть Win+H, потім «Розібрати текст». Опис поки розбирається лише російською мовою.</p>
+    <textarea id="voice-transcript" maxlength="2000" placeholder="Наприклад (російською): Создай кухонный нижний шкаф шириной 800, высотой 720 и глубиной 560 мм. ЛДСП 18 мм, две двери и одна полка."></textarea>
     <div class="voice-actions">
-      <button type="button" id="voice-parse">Разобрать текст</button>
-      <button type="button" id="voice-parse-set">Разобрать как комплект</button>
+      <button type="button" id="voice-parse">Розібрати текст</button>
+      <button type="button" id="voice-parse-set">Розібрати як комплект</button>
     </div>
     <div id="voice-draft-fields" hidden>
-      <p class="note">Проверьте и заполните параметры. Поля не распознаны — это не значения по умолчанию.</p>
+      <p class="note">Перевірте й заповніть параметри. Нерозпізнані поля — це не значення за замовчуванням.</p>
       <div class="voice-grid">
-        <label>Тип изделия
+        <label>Тип виробу
           <select id="voice-product-type">
-            <option value="">Не указан</option>
-            <option value="lower-cabinet">Нижний кухонный корпус</option>
-            <option value="upper-cabinet">Верхний кухонный корпус</option>
-            <option value="tall-cabinet">Пенал / высокий корпус</option>
-            <option value="cabinet">Другое корпусное изделие</option>
+            <option value="">Не вказано</option>
+            <option value="lower-cabinet">Нижній кухонний корпус</option>
+            <option value="upper-cabinet">Верхній кухонний корпус</option>
+            <option value="tall-cabinet">Пенал / високий корпус</option>
+            <option value="cabinet">Інший корпусний виріб</option>
           </select>
         </label>
-        <label>Название изделия
+        <label>Назва виробу
           <input id="voice-name" maxlength="80">
         </label>
         <label>Ширина, мм
           <input id="voice-width" type="number" min="300" max="3000" step="any">
         </label>
-        <label>Высота, мм
+        <label>Висота, мм
           <input id="voice-height" type="number" min="300" max="3000" step="any">
         </label>
-        <label>Глубина, мм
+        <label>Глибина, мм
           <input id="voice-depth" type="number" min="200" max="1200" step="any">
         </label>
-        <label>Толщина плиты, мм
+        <label>Товщина плити, мм
           <input id="voice-thickness" type="number" min="10" max="40" step="any">
         </label>
-        <label>Материал корпуса
+        <label>Матеріал корпуса
           <select id="voice-material">
-            <option value="">Не указан</option>
+            <option value="">Не вказано</option>
             <option value="ldsp">ЛДСП</option>
-            <option value="unsupported">Другой / не поддерживается моделью корпуса</option>
+            <option value="unsupported">Інший / не підтримується моделлю корпуса</option>
           </select>
         </label>
-        <label>Декор / цвет
+        <label>Декор / колір
           <select id="voice-color">
-            <option value="">Не указан</option>
-            <option value="oak">Дуб натуральный</option>
-            <option value="white">Белый</option>
-            <option value="graphite">Графит</option>
+            <option value="">Не вказано</option>
+            <option value="oak">Дуб натуральний</option>
+            <option value="white">Білий</option>
+            <option value="graphite">Графіт</option>
           </select>
         </label>
-        <label>Полки, шт.
+        <label>Полиці, шт.
           <input id="voice-shelves" type="number" min="0" max="12" step="1">
         </label>
-        <label>Двери, шт.
+        <label>Двері, шт.
           <input id="voice-doors" type="number" min="0" max="2" step="1">
         </label>
-        <label>Ящики, шт.
+        <label>Шухляди, шт.
           <input id="voice-drawers" type="number" min="0" max="4" step="1">
         </label>
-        <label>Вертикальная перегородка
+        <label>Вертикальна перегородка
           <select id="voice-divider">
-            <option value="">Не указано</option>
-            <option value="yes">Да</option>
-            <option value="no">Нет</option>
+            <option value="">Не вказано</option>
+            <option value="yes">Так</option>
+            <option value="no">Ні</option>
           </select>
         </label>
-        <label>Задняя стенка
+        <label>Задня стінка
           <select id="voice-back">
-            <option value="">Не указано</option>
-            <option value="yes">Да</option>
-            <option value="no">Нет</option>
+            <option value="">Не вказано</option>
+            <option value="yes">Так</option>
+            <option value="no">Ні</option>
           </select>
         </label>
-        <label style="grid-column:1/-1">Названная фурнитура (не будет создана автоматически)
+        <label style="grid-column:1/-1">Названа фурнітура (не буде створена автоматично)
           <input id="voice-hardware" maxlength="300">
         </label>
       </div>
       <p id="voice-input-questions" class="error" role="status" aria-live="polite"></p>
-      <label id="voice-units-confirm-label" hidden><input id="voice-units-confirm" type="checkbox" style="display:inline;width:auto;margin-right:6px">Проверил: значения в размерных полях указаны в миллиметрах</label>
-      <label id="voice-hardware-confirm-label" hidden><input id="voice-hardware-confirm" type="checkbox" style="display:inline;width:auto;margin-right:6px">Подтверждаю: названная фурнитура останется заметкой и не попадёт в модель</label>
+      <label id="voice-units-confirm-label" hidden><input id="voice-units-confirm" type="checkbox" style="display:inline;width:auto;margin-right:6px">Перевірено: значення в розмірних полях указані в міліметрах</label>
+      <label id="voice-hardware-confirm-label" hidden><input id="voice-hardware-confirm" type="checkbox" style="display:inline;width:auto;margin-right:6px">Підтверджую: названа фурнітура залишиться приміткою й не потрапить у модель</label>
       <div class="voice-actions">
-        <button type="button" id="voice-confirm" class="primary" disabled>Подтвердить и создать изделие</button>
+        <button type="button" id="voice-confirm" class="primary" disabled>Підтвердити та створити виріб</button>
       </div>
       <p id="voice-input-provenance" class="note" aria-live="polite"></p>
     </div>
     <div id="voice-set-draft" hidden>
-      <p class="note">Черновик комплекта: разбор по локальным правилам без ИИ. Каждый модуль станет отдельным корпусом. Пустые поля не распознаны — это не значения по умолчанию. Проверки размещения предварительные и не подтверждают готовность к производству.</p>
+      <p class="note">Чернетка комплекту: розбір за локальними правилами без ШІ. Кожен модуль стане окремим корпусом. Порожні поля не розпізнані — це не значення за замовчуванням. Перевірки розміщення попередні й не підтверджують готовність до виробництва.</p>
       <div class="voice-grid">
-        <label>Порядок размещения
+        <label>Порядок розміщення
           <select id="voice-set-direction">
-            <option value="">Не указан</option>
-            <option value="left-to-right">Слева направо</option>
-            <option value="right-to-left">Справа налево</option>
+            <option value="">Не вказано</option>
+            <option value="left-to-right">Зліва направо</option>
+            <option value="right-to-left">Справа наліво</option>
           </select>
         </label>
-        <label>Размещение
+        <label>Розміщення
           <select id="voice-set-placement">
-            <option value="row">В ряд по порядку (черновик)</option>
-            <option value="manual">Вручную: X/Z каждого модуля</option>
+            <option value="row">В ряд по порядку (чернетка)</option>
+            <option value="manual">Вручну: X/Z кожного модуля</option>
           </select>
         </label>
       </div>
       <fieldset class="voice-set-module" id="voice-set-common">
-        <legend>Общие значения (заполняют только пустые поля модулей)</legend>
+        <legend>Спільні значення (заповнюють лише порожні поля модулів)</legend>
         <div class="voice-grid" id="voice-set-common-fields"></div>
-        <div class="voice-actions"><button type="button" id="voice-set-fill">Заполнить пустые поля модулей</button></div>
+        <div class="voice-actions"><button type="button" id="voice-set-fill">Заповнити порожні поля модулів</button></div>
       </fieldset>
       <div id="voice-set-modules"></div>
-      <div class="voice-actions"><button type="button" id="voice-set-add-module">+ Пустой модуль</button></div>
+      <div class="voice-actions"><button type="button" id="voice-set-add-module">+ Порожній модуль</button></div>
       <p id="voice-set-assumptions" class="note"></p>
       <p id="voice-set-preview" class="note" aria-live="polite"></p>
       <p id="voice-set-questions" class="error" role="status" aria-live="polite"></p>
-      <label id="voice-set-units-confirm-label" hidden><input id="voice-set-units-confirm" type="checkbox" style="display:inline;width:auto;margin-right:6px">Проверил: размеры модулей указаны в миллиметрах</label>
-      <label id="voice-set-notes-confirm-label" hidden><input id="voice-set-notes-confirm" type="checkbox" style="display:inline;width:auto;margin-right:6px">Подтверждаю: назначения модулей и названная фурнитура останутся заметками и не попадут в модель</label>
+      <label id="voice-set-units-confirm-label" hidden><input id="voice-set-units-confirm" type="checkbox" style="display:inline;width:auto;margin-right:6px">Перевірено: розміри модулів указані в міліметрах</label>
+      <label id="voice-set-notes-confirm-label" hidden><input id="voice-set-notes-confirm" type="checkbox" style="display:inline;width:auto;margin-right:6px">Підтверджую: призначення модулів і названа фурнітура залишаться примітками й не потраплять у модель</label>
       <div class="voice-actions">
-        <button type="button" id="voice-set-confirm" class="primary" disabled>Подтвердить и создать комплект</button>
+        <button type="button" id="voice-set-confirm" class="primary" disabled>Підтвердити та створити комплект</button>
       </div>
       <p id="voice-set-provenance" class="note" aria-live="polite"></p>
     </div>
   </section>
   <section class="input-source-panel" id="viyar-export-panel">
-    <h3>Экспорт деталей в ViyarPro</h3>
-    <p class="note">Формируется CSV по опубликованной схеме ВИЯР: длина, ширина, количество, верхняя/нижняя/левая/правая кромки, текстура, название, кратность. До импорта выберите в ViyarPro тот же материал и толщину. Отверстия и другие операции в этот CSV не входят. Ориентацию кромок подтвердите контрольным импортом.</p>
-    <label>Группа материала и толщины
+    <h3>Експорт деталей у ViyarPro</h3>
+    <p class="note">Формується CSV за опублікованою схемою ВІЯР: довжина, ширина, кількість, верхня/нижня/ліва/права крайки, текстура, назва, кратність. До імпорту виберіть у ViyarPro той самий матеріал і товщину. Отвори та інші операції в цей CSV не входять. Орієнтацію крайок підтвердьте контрольним імпортом.</p>
+    <label>Група матеріалу й товщини
       <select id="viyar-export-group"></select>
     </label>
-    <button type="button" id="viyar-export-csv">Скачать CSV для ViyarPro</button>
+    <button type="button" id="viyar-export-csv">Скачати CSV для ViyarPro</button>
     <p id="viyar-export-status" class="note" role="status" aria-live="polite"></p>
     <div id="viyar-source-links">
-      <a href="https://www.viyar.pro/service/doc/?cid=dsp&s=details-import" target="_blank" rel="noopener noreferrer">Инструкция и порядок столбцов ↗</a>
-      <a href="https://www.viyar.pro/service/doc/?cid=dsp&s=import-export" target="_blank" rel="noopener noreferrer">Импорт/экспорт, включая Bazis2Viyar ↗</a>
-      <a href="https://www.viyar.pro/service/doc/?cid=dsp&s=cost" target="_blank" rel="noopener noreferrer">Предварительный расчёт стоимости ↗</a>
-      <a href="https://www.viyar.pro/service/doc/?cid=dsp&s=limitations" target="_blank" rel="noopener noreferrer">Производственные ограничения ↗</a>
+      <a href="https://www.viyar.pro/service/doc/?cid=dsp&s=details-import" target="_blank" rel="noopener noreferrer">Інструкція та порядок стовпців ↗</a>
+      <a href="https://www.viyar.pro/service/doc/?cid=dsp&s=import-export" target="_blank" rel="noopener noreferrer">Імпорт/експорт, зокрема Bazis2Viyar ↗</a>
+      <a href="https://www.viyar.pro/service/doc/?cid=dsp&s=cost" target="_blank" rel="noopener noreferrer">Попередній розрахунок вартості ↗</a>
+      <a href="https://www.viyar.pro/service/doc/?cid=dsp&s=limitations" target="_blank" rel="noopener noreferrer">Виробничі обмеження ↗</a>
     </div>
   </section>
   <div id="assembly-actions">
-    <button type="button" id="assembly-add">+ Изделие</button>
+    <button type="button" id="assembly-add">+ Виріб</button>
     <button type="button" id="assembly-add-panel">+ Деталь</button>
-    <button type="button" id="assembly-duplicate">Копировать</button>
-    <button type="button" id="assembly-delete">Удалить</button>
-    <button type="button" id="assembly-add-joint">+ Конфирмат</button>
-    <button type="button" id="assembly-add-hardware">+ Крепёж</button>
-    <button type="button" id="assembly-spec-csv">Спецификация CSV</button>
-    <button type="button" id="assembly-parts-svg">Чертежи деталей SVG</button>
-    <button type="button" id="assembly-assembly-svg">Схема сборки SVG</button>
-    <button type="button" id="assembly-dxf">Контуры деталей DXF</button>
-    <button type="button" id="project-self-check">Проверить проект</button>
+    <button type="button" id="assembly-duplicate">Копіювати</button>
+    <button type="button" id="assembly-delete">Видалити</button>
+    <button type="button" id="assembly-add-joint">+ Конфірмат</button>
+    <button type="button" id="assembly-add-hardware">+ Кріплення</button>
+    <button type="button" id="assembly-spec-csv">Специфікація CSV</button>
+    <button type="button" id="assembly-parts-svg">Креслення деталей SVG</button>
+    <button type="button" id="assembly-assembly-svg">Схема складання SVG</button>
+    <button type="button" id="assembly-dxf">Контури деталей DXF</button>
+    <button type="button" id="project-self-check">Перевірити проєкт</button>
   </div>
   <div id="project-self-check-report" class="note" role="status" aria-live="polite"></div>
   <details id="resource-settings">
-    <summary>Раскрой, материалы и версии проекта</summary>
+    <summary>Розкрій, матеріали та версії проєкту</summary>
     <form id="resource-form">
       <label>Припуск по периметру листа, мм<input name="trim" type="number" min="0" max="100" step="1"></label>
-      <label>Минимальный пригодный остаток (по каждой стороне), мм<input name="minRemnant" type="number" min="0" max="3000" step="1"></label>
-      <label>Максимальная длина станка, мм (0 — не задана)<input name="machineLength" type="number" min="0" max="10000" step="1"></label>
-      <label>Максимальная ширина станка, мм (0 — не задана)<input name="machineWidth" type="number" min="0" max="10000" step="1"></label>
-      <label>Пригодные остатки: код материала, толщина, ширина, длина (мм; по одному на строку)
+      <label>Мінімальний придатний залишок (по кожній стороні), мм<input name="minRemnant" type="number" min="0" max="3000" step="1"></label>
+      <label>Максимальна довжина верстата, мм (0 — не задана)<input name="machineLength" type="number" min="0" max="10000" step="1"></label>
+      <label>Максимальна ширина верстата, мм (0 — не задана)<input name="machineWidth" type="number" min="0" max="10000" step="1"></label>
+      <label>Придатні залишки: код матеріалу, товщина, ширина, довжина (мм; по одному в рядку)
         <textarea name="remnants" rows="3" placeholder="oak,18,800,1200"></textarea>
       </label>
       <div id="material-catalog"></div>
       <section id="price-lists">
-        <h3>Прайс-листы поставщиков</h3>
-        <p class="note">Прайсы переводятся из xlsx командой <code>python tools/import_prices.py «папка с прайсами»</code> и хранятся в папке <code>prices/</code> проекта. Цены указаны на дату файла и получают статус «требует проверки»: FURNIX не сверяет их с поставщиком. Плиту из прайса можно назначить материалу каталога; кромка, фурнитура и остальные позиции пока доступны только для поиска и будут использованы в расчётах кромки и сметы.</p>
+        <h3>Прайс-листи постачальників</h3>
+        <p class="note">Прайси переводяться з xlsx командою <code>python tools/import_prices.py «папка з прайсами»</code> і зберігаються в папці <code>prices/</code> проєкту. Ціни вказані на дату файлу й отримують статус «потребує перевірки»: FURNIX не звіряє їх із постачальником. Плиту з прайса можна призначити матеріалу каталогу; крайка, фурнітура та інші позиції поки доступні лише для пошуку й будуть використані в розрахунках крайки та кошторису.</p>
         <div id="price-list-sources" class="note"></div>
         <div class="price-list-controls">
           <label>Прайс-лист<select id="price-list-select"></select></label>
-          <label>Поиск по артикулу, названию или группе<input id="price-list-search" type="search" maxlength="120" placeholder="например: ЛДСП 2800x2070x18 белый"></label>
+          <label>Пошук за артикулом, назвою або групою<input id="price-list-search" type="search" maxlength="120" placeholder="наприклад: ЛДСП 2800x2070x18 білий"></label>
         </div>
         <div id="price-list-results"></div>
         <p id="price-list-status" class="note" role="status" aria-live="polite"></p>
       </section>
-      <label>История редакций проекта<select name="revision"></select></label>
-      <button type="button" id="resource-save">Сохранить ресурсы и настройки</button>
-      <button type="button" id="resource-restore">Восстановить выбранную редакцию</button>
-      <button type="button" id="resource-optimize">Рассчитать раскрой</button>
-      <button type="button" id="resource-cut-csv">Экспорт карты раскроя CSV</button>
+      <label>Історія редакцій проєкту<select name="revision"></select></label>
+      <button type="button" id="resource-save">Зберегти ресурси та налаштування</button>
+      <button type="button" id="resource-restore">Відновити вибрану редакцію</button>
+      <button type="button" id="resource-optimize">Розрахувати розкрій</button>
+      <button type="button" id="resource-cut-csv">Експорт карти розкрою CSV</button>
       <section id="supplier-profile" aria-live="polite"></section>
       <section id="estimate-panel">
-        <h3>Версии сметы</h3>
-        <p>Создаётся снимок проекта, зафиксированных цен и свежего плана раскроя. Неизвестные стоимости и неподтверждённые правила будут явно отмечены.</p>
-        <button type="button" id="estimate-create" class="primary">Создать версию сметы</button>
+        <h3>Версії кошторису</h3>
+        <p>Створюється знімок проєкту, зафіксованих цін і свіжого плану розкрою. Невідомі вартості та непідтверджені правила будуть явно позначені.</p>
+        <button type="button" id="estimate-create" class="primary">Створити версію кошторису</button>
         <div id="estimate-status" class="note" role="status" aria-live="polite"></div>
         <div id="estimate-archive">
-          <button type="button" id="estimate-select-all">Выбрать все</button>
-          <button type="button" id="estimate-select-none">Снять выбор</button>
-          <button type="button" id="estimate-archive-selected">Архивировать выбранные</button>
-          <label><input type="checkbox" id="estimate-archive-remove"> Удалить из проекта после архивирования</label>
+          <button type="button" id="estimate-select-all">Вибрати все</button>
+          <button type="button" id="estimate-select-none">Зняти вибір</button>
+          <button type="button" id="estimate-archive-selected">Архівувати вибрані</button>
+          <label><input type="checkbox" id="estimate-archive-remove"> Видалити з проєкту після архівування</label>
         </div>
         <div id="estimate-history" aria-live="polite"></div>
       </section>
     </form>
-    <p id="resource-status" class="note">Цены и станочные ограничения не заданы до ввода пользователем.</p>
+    <p id="resource-status" class="note">Ціни та верстатні обмеження не задані до введення користувачем.</p>
     <div id="resource-cut" class="layout"></div>
   </details>
   <details id="collision-settings" open>
-    <summary>Проверка движения и сервисных зон</summary>
-    <p class="note">Зоны задаются в координатах сборки, мм: X — ширина, Y — высота от пола, Z — глубина (передняя сторона обычно +Z). Проверка предварительная.</p>
+    <summary>Перевірка руху та сервісних зон</summary>
+    <p class="note">Зони задаються в координатах складання, мм: X — ширина, Y — висота від підлоги, Z — глибина (передня сторона зазвичай +Z). Перевірка попередня.</p>
     <div class="collision-grid">
-      <label>Угол открытия фасада, °<input data-collision-setting="doorOpenAngle" type="number" min="0" max="180" step="1"></label>
-      <label>Петли одностворчатого фасада
-        <select data-collision-setting="singleDoorHinge"><option value="left">Слева</option><option value="right">Справа</option></select>
+      <label>Кут відкривання фасаду, °<input data-collision-setting="doorOpenAngle" type="number" min="0" max="180" step="1"></label>
+      <label>Петлі одностулкового фасаду
+        <select data-collision-setting="singleDoorHinge"><option value="left">Зліва</option><option value="right">Справа</option></select>
       </label>
-      <label>Выдвижение ящика, мм<input data-collision-setting="drawerExtension" type="number" min="0" max="2000" step="10"></label>
-      <label>Угловой шаг фасада, °<input data-collision-setting="angularStep" type="number" min="1" max="15" step="1"></label>
-      <label>Линейный шаг ящика, мм<input data-collision-setting="linearStep" type="number" min="5" max="100" step="5"></label>
-      <label>Зазор обнаружения столкновения, мм<input data-collision-setting="clearance" type="number" min="0" max="100" step="1"></label>
-      <label>Доступ инструмента к крепежу, глубина, мм<input data-collision-setting="toolAccessDepth" type="number" min="0" max="1000" step="5"></label>
-      <label>Ширина зоны доступа к крепежу, мм<input data-collision-setting="toolAccessWidth" type="number" min="0" max="500" step="5"></label>
+      <label>Висування шухляди, мм<input data-collision-setting="drawerExtension" type="number" min="0" max="2000" step="10"></label>
+      <label>Кутовий крок фасаду, °<input data-collision-setting="angularStep" type="number" min="1" max="15" step="1"></label>
+      <label>Лінійний крок шухляди, мм<input data-collision-setting="linearStep" type="number" min="5" max="100" step="5"></label>
+      <label>Зазор виявлення зіткнення, мм<input data-collision-setting="clearance" type="number" min="0" max="100" step="1"></label>
+      <label>Доступ інструмента до кріплення, глибина, мм<input data-collision-setting="toolAccessDepth" type="number" min="0" max="1000" step="5"></label>
+      <label>Ширина зони доступу до кріплення, мм<input data-collision-setting="toolAccessWidth" type="number" min="0" max="500" step="5"></label>
     </div>
-    <label><input data-collision-setting="showSweptEnvelope" type="checkbox" style="display:inline;width:auto;margin-right:6px">Показывать огибающие движения в 3D</label>
+    <label><input data-collision-setting="showSweptEnvelope" type="checkbox" style="display:inline;width:auto;margin-right:6px">Показувати огинальні руху в 3D</label>
     <form id="environment-zone-form">
-      <h3>Добавить объёмную зону</h3>
-      <label>Название<input name="name" maxlength="80" placeholder="Например, духовка или труба" required></label>
+      <h3>Додати об’ємну зону</h3>
+      <label>Назва<input name="name" maxlength="80" placeholder="Наприклад, духовка або труба" required></label>
       <div class="collision-grid">
         <label>Тип
           <select name="type">
-            <option value="appliance">Техника / препятствие</option>
-            <option value="pipe">Труба / коммуникация</option>
-            <option value="ventilation">Вентиляционный зазор</option>
-            <option value="service">Зона обслуживания</option>
+            <option value="appliance">Техніка / перешкода</option>
+            <option value="pipe">Труба / комунікація</option>
+            <option value="ventilation">Вентиляційний зазор</option>
+            <option value="service">Зона обслуговування</option>
           </select>
         </label>
         <label>Центр X, мм<input name="x" type="number" step="1" required></label>
         <label>Центр Y, мм<input name="y" type="number" step="1" required></label>
         <label>Центр Z, мм<input name="z" type="number" step="1" required></label>
-        <label>Размер X, мм<input name="width" type="number" min="1" step="1" required></label>
-        <label>Размер Y, мм<input name="height" type="number" min="1" step="1" required></label>
-        <label>Размер Z, мм<input name="depth" type="number" min="1" step="1" required></label>
+        <label>Розмір X, мм<input name="width" type="number" min="1" step="1" required></label>
+        <label>Розмір Y, мм<input name="height" type="number" min="1" step="1" required></label>
+        <label>Розмір Z, мм<input name="depth" type="number" min="1" step="1" required></label>
       </div>
-      <button type="submit">Добавить зону</button>
+      <button type="submit">Додати зону</button>
     </form>
     <div id="environment-zone-list" aria-live="polite"></div>
-    <button type="button" id="collision-check" class="primary">Проверить сборку</button>
+    <button type="button" id="collision-check" class="primary">Перевірити складання</button>
     <div id="collision-report" class="note" role="status" aria-live="polite"></div>
   </details>
   <details id="assembly-plan" open>
-    <summary>Граф сборочных операций</summary>
-    <p class="note">Зависимости задают порядок. Для каждой операции можно выбрать целевую деталь, направление подхода и габариты монтажной зоны.</p>
-    <button type="button" id="assembly-plan-generate">Создать черновой граф для всех изделий</button>
+    <summary>Граф складальних операцій</summary>
+    <p class="note">Залежності задають порядок. Для кожної операції можна вибрати цільову деталь, напрямок підходу та габарити монтажної зони.</p>
+    <button type="button" id="assembly-plan-generate">Створити чорновий граф для всіх виробів</button>
     <form id="assembly-operation-form">
-      <h3>Добавить операцию</h3>
-      <label>Название операции<input name="name" maxlength="100" placeholder="Например, установить полку" required></label>
+      <h3>Додати операцію</h3>
+      <label>Назва операції<input name="name" maxlength="100" placeholder="Наприклад, установити полицю" required></label>
       <div class="plan-grid">
-        <label>Изделие<select name="productId" required></select></label>
-        <label>Целевая деталь<select name="targetPartId" required></select></label>
+        <label>Виріб<select name="productId" required></select></label>
+        <label>Цільова деталь<select name="targetPartId" required></select></label>
         <label>Тип
           <select name="kind">
-            <option value="install">Установка детали</option>
-            <option value="fasten">Крепление / монтаж</option>
-            <option value="inspect">Контроль операции</option>
+            <option value="install">Установлення деталі</option>
+            <option value="fasten">Кріплення / монтаж</option>
+            <option value="inspect">Контроль операції</option>
           </select>
         </label>
-        <label>Направление подхода
+        <label>Напрямок підходу
           <select name="approach">
-            <option value="front">Спереди (+Z)</option>
-            <option value="back">Сзади (-Z)</option>
-            <option value="left">Слева (-X)</option>
+            <option value="front">Спереду (+Z)</option>
+            <option value="back">Ззаду (-Z)</option>
+            <option value="left">Зліва (-X)</option>
             <option value="right">Справа (+X)</option>
-            <option value="top">Сверху (+Y)</option>
-            <option value="bottom">Снизу (-Y)</option>
+            <option value="top">Зверху (+Y)</option>
+            <option value="bottom">Знизу (-Y)</option>
           </select>
         </label>
-        <label>Ход / длина доступа, мм<input name="travel" type="number" min="0" max="2000" value="150" step="5" required></label>
-        <label>Ширина монтажной зоны, мм<input name="accessWidth" type="number" min="1" max="1000" value="100" step="1" required></label>
-        <label>Высота монтажной зоны, мм<input name="accessHeight" type="number" min="1" max="1000" value="100" step="1" required></label>
+        <label>Хід / довжина доступу, мм<input name="travel" type="number" min="0" max="2000" value="150" step="5" required></label>
+        <label>Ширина монтажної зони, мм<input name="accessWidth" type="number" min="1" max="1000" value="100" step="1" required></label>
+        <label>Висота монтажної зони, мм<input name="accessHeight" type="number" min="1" max="1000" value="100" step="1" required></label>
       </div>
-      <label>Предшествующие операции (Ctrl/⌘ для нескольких)
+      <label>Попередні операції (Ctrl/⌘ для кількох)
         <select id="assembly-plan-dependencies" name="dependsOn" multiple></select>
       </label>
-      <button type="submit">Добавить в граф</button>
+      <button type="submit">Додати в граф</button>
     </form>
     <div id="assembly-plan-operations"></div>
-    <svg id="assembly-plan-graph" role="img" aria-label="Граф зависимостей сборочных операций"></svg>
-    <button type="button" id="assembly-plan-check" class="primary">Проверить физический порядок</button>
+    <svg id="assembly-plan-graph" role="img" aria-label="Граф залежностей складальних операцій"></svg>
+    <button type="button" id="assembly-plan-check" class="primary">Перевірити фізичний порядок</button>
     <div id="assembly-plan-report" class="note" role="status" aria-live="polite"></div>
     <div id="assembly-change-options" aria-live="polite"></div>
   </details>
-  <div id="assembly-tree" role="tree" aria-label="Изделия и детали проекта"></div>
+  <div id="assembly-tree" role="tree" aria-label="Вироби та деталі проєкту"></div>
   <section id="furniture-set" aria-labelledby="furniture-set-heading">
-    <h3 id="furniture-set-heading">Мебельный комплект</h3>
-    <p class="note">Комплект собирается из отдельных параметрических корпусов. X/Z — положение центра корпуса, Y — смещение основания от пола; размеры и координаты указаны в мм. Выбирайте модули здесь или в дереве; импорт CSV и библиотека также добавляют их в проект.</p>
-    <div id="furniture-set-list" aria-label="Корпуса комплекта"></div>
+    <h3 id="furniture-set-heading">Меблевий комплект</h3>
+    <p class="note">Комплект складається з окремих параметричних корпусів. X/Z — положення центра корпуса, Y — зміщення основи від підлоги; розміри та координати вказані в мм. Вибирайте модулі тут або в дереві; імпорт CSV і бібліотека також додають їх у проєкт.</p>
+    <div id="furniture-set-list" aria-label="Корпуси комплекту"></div>
     <div id="furniture-set-selected" class="note" aria-live="polite"></div>
     <div id="furniture-set-controls">
       <button type="button" data-set-move="left">← 100 мм</button>
-      <button type="button" data-set-move="front">Вперёд +Z</button>
+      <button type="button" data-set-move="front">Вперед +Z</button>
       <button type="button" data-set-move="right">100 мм →</button>
       <button type="button" data-set-move="back">Назад −Z</button>
-      <button type="button" data-set-floor>На пол (Y=0)</button>
+      <button type="button" data-set-floor>На підлогу (Y=0)</button>
       <button type="button" data-set-rotate>Поворот 90°</button>
-      <button type="button" data-set-duplicate>Дублировать</button>
-      <button type="button" data-set-delete>Удалить</button>
-      <button type="button" data-set-spec-export>Экспорт спецификации</button>
+      <button type="button" data-set-duplicate>Дублювати</button>
+      <button type="button" data-set-delete>Видалити</button>
+      <button type="button" data-set-spec-export>Експорт специфікації</button>
     </div>
     <div id="furniture-set-warnings" class="note" role="status" aria-live="polite"></div>
     <div id="furniture-set-spec"></div>
   </section>
   <div id="assembly-editor"></div>
-  <p id="assembly-message" role="status">Проверка геометрии проекта</p>
+  <p id="assembly-message" role="status">Перевірка геометрії проєкту</p>
 `;
 sidebar.prepend(panel);
-document.querySelector("header span").textContent = "· прототип v0.3 · корпусная мебель";
+document.querySelector("header span").textContent = "· прототип v0.3 · корпусні меблі";
 document.querySelector("aside.right .notice").textContent =
-  "FURNIX — прототип для проектирования корпусной мебели. Раскрой и производственная обработка требуют проверки.";
+  "FURNIX — прототип для проєктування корпусних меблів. Розкрій і виробнича обробка потребують перевірки.";
 
 const windowStyle = document.createElement("style");
 windowStyle.textContent = `
@@ -806,65 +808,65 @@ sidebar.classList.add("workspace-sidebar");
 const header = document.querySelector("body > header");
 const menuBar = document.createElement("nav");
 menuBar.id = "window-menu";
-menuBar.setAttribute("aria-label", "Главное меню");
+menuBar.setAttribute("aria-label", "Головне меню");
 menuBar.innerHTML = `
   <details class="window-menu"><summary>Файл</summary><div class="menu-items">
-    <button type="button" data-action="load">Открыть проект JSON</button>
-    <button type="button" data-action="save">Сохранить проект JSON</button>
-    <button type="button" id="file-menu-export-v4" data-workspace-section="export-v4" aria-controls="workspace-section-export-v4">Выгрузить копию v4…</button>
-    <button type="button" data-action="csv">Экспорт деталей CSV</button>
-    <button type="button" data-action="facade-svg">Экспорт эскиза фасадов SVG</button>
+    <button type="button" data-action="load">Відкрити проєкт JSON</button>
+    <button type="button" data-action="save">Зберегти проєкт JSON</button>
+    <button type="button" id="file-menu-export-v4" data-workspace-section="export-v4" aria-controls="workspace-section-export-v4">Вивантажити копію v4…</button>
+    <button type="button" data-action="csv">Експорт деталей CSV</button>
+    <button type="button" data-action="facade-svg">Експорт ескізу фасадів SVG</button>
   </div></details>
-  <details class="window-menu"><summary>Правка</summary><div class="menu-items" id="edit-menu-items">
-    <button type="button" data-action="undo" title="Отменить (Ctrl+Z)">Отменить (Ctrl+Z)</button>
-    <button type="button" data-action="redo" title="Повторить (Ctrl+Y)">Повторить (Ctrl+Y)</button>
+  <details class="window-menu"><summary>Редагування</summary><div class="menu-items" id="edit-menu-items">
+    <button type="button" data-action="undo" title="Скасувати (Ctrl+Z)">Скасувати (Ctrl+Z)</button>
+    <button type="button" data-action="redo" title="Повторити (Ctrl+Y)">Повторити (Ctrl+Y)</button>
   </div></details>
-  <details class="window-menu"><summary id="view-menu-summary">Вид</summary><div class="menu-items">
+  <details class="window-menu"><summary id="view-menu-summary">Вигляд</summary><div class="menu-items">
     <button type="button" data-view="3d" aria-pressed="true">3D (перспектива)</button>
-    <button type="button" data-view="front" aria-pressed="false">Спереди</button>
-    <button type="button" data-view="top" aria-pressed="false">Сверху</button>
-    <button type="button" data-view="left" aria-pressed="false">Слева</button>
+    <button type="button" data-view="front" aria-pressed="false">Спереду</button>
+    <button type="button" data-view="top" aria-pressed="false">Зверху</button>
+    <button type="button" data-view="left" aria-pressed="false">Зліва</button>
   </div></details>
-  <details class="window-menu"><summary>Изделие</summary><div class="menu-items" id="product-menu-items">
-    <button type="button" data-action="update">Обновить модель</button>
-    <button type="button" data-action="reset">Восстановить типовой образец</button>
+  <details class="window-menu"><summary>Виріб</summary><div class="menu-items" id="product-menu-items">
+    <button type="button" data-action="update">Оновити модель</button>
+    <button type="button" data-action="reset">Відновити типовий зразок</button>
   </div></details>
-  <details class="window-menu"><summary>Инструменты</summary><div class="menu-items">
-    <button type="button" data-panel="left">Показать или скрыть дерево проекта</button>
-    <button type="button" data-panel="right">Показать или скрыть спецификацию</button>
-    <button type="button" data-panel="parameters">Открыть настройки фурнитуры</button>
+  <details class="window-menu"><summary>Інструменти</summary><div class="menu-items">
+    <button type="button" data-panel="left">Показати або сховати дерево проєкту</button>
+    <button type="button" data-panel="right">Показати або сховати специфікацію</button>
+    <button type="button" data-panel="parameters">Відкрити налаштування фурнітури</button>
   </div></details>
-  <details class="window-menu"><summary id="export-menu-summary">Экспорт</summary><div class="menu-items">
-    <button type="button" id="export-menu-viyar" data-workspace-section="export" aria-controls="workspace-section-export">ВИЯР</button>
+  <details class="window-menu"><summary id="export-menu-summary">Експорт</summary><div class="menu-items">
+    <button type="button" id="export-menu-viyar" data-workspace-section="export" aria-controls="workspace-section-export">ВІЯР</button>
     <button type="button" data-workspace-section="manufacturing" aria-controls="workspace-section-manufacturing">KRONAS</button>
-    <button type="button" disabled title="Экспорт МТ пока не подключён">МТ</button>
+    <button type="button" disabled title="Експорт МТ поки не підключений">МТ</button>
   </div></details>
-  <details class="window-menu"><summary>Библиотека</summary><div class="menu-items" id="library-menu-items">
-    <button type="button" id="library-menu-templates" data-workspace-section="library" aria-controls="workspace-section-library">Моя библиотека и шаблоны</button>
-    <button type="button" id="library-menu-voice" data-workspace-section="voice" aria-controls="workspace-section-voice">Голосовой ввод</button>
-    <button type="button" id="library-menu-assembly" data-workspace-section="assembly" aria-controls="workspace-section-assembly">Порядок сборки</button>
-    <button type="button" id="library-menu-properties" data-workspace-section="properties" aria-controls="workspace-section-properties">Свойства и эскиз</button>
-    <button type="button" id="library-menu-precision" data-workspace-section="precision" aria-controls="workspace-section-precision">Точность CAD · 3860</button>
-    <button type="button" id="library-menu-universal" data-workspace-section="universal" aria-controls="workspace-section-universal">Универсальный JSON v1.0</button>
-    <button type="button" id="library-menu-hardware-bom" data-workspace-section="hardware-bom" aria-controls="workspace-section-hardware-bom">Hardware BOM</button>
-    <button type="button" id="library-menu-unified-bom" data-workspace-section="unified-bom" aria-controls="workspace-section-unified-bom">Единая спецификация BOM</button>
+  <details class="window-menu"><summary>Бібліотека</summary><div class="menu-items" id="library-menu-items">
+    <button type="button" id="library-menu-templates" data-workspace-section="library" aria-controls="workspace-section-library">Моя бібліотека та шаблони</button>
+    <button type="button" id="library-menu-voice" data-workspace-section="voice" aria-controls="workspace-section-voice">Голосове введення</button>
+    <button type="button" id="library-menu-assembly" data-workspace-section="assembly" aria-controls="workspace-section-assembly">Порядок складання</button>
+    <button type="button" id="library-menu-properties" data-workspace-section="properties" aria-controls="workspace-section-properties">Властивості та ескіз</button>
+    <button type="button" id="library-menu-precision" data-workspace-section="precision" aria-controls="workspace-section-precision">Точність CAD · 3860</button>
+    <button type="button" id="library-menu-universal" data-workspace-section="universal" aria-controls="workspace-section-universal">Універсальний JSON v1.0</button>
+    <button type="button" id="library-menu-hardware-bom" data-workspace-section="hardware-bom" aria-controls="workspace-section-hardware-bom">Комплектація</button>
+    <button type="button" id="library-menu-unified-bom" data-workspace-section="unified-bom" aria-controls="workspace-section-unified-bom">Єдина специфікація BOM</button>
   </div></details>
-  <details class="window-menu"><summary>Окно</summary><div class="menu-items">
-    <button type="button" data-panel="left">Дерево проекта</button>
-    <button type="button" data-panel="right">Производственная спецификация</button>
-    <button type="button" data-panel="parameters">Панель фурнитуры</button>
+  <details class="window-menu"><summary>Вікно</summary><div class="menu-items">
+    <button type="button" data-panel="left">Дерево проєкту</button>
+    <button type="button" data-panel="right">Виробнича специфікація</button>
+    <button type="button" data-panel="parameters">Панель фурнітури</button>
   </div></details>
-  <details class="window-menu"><summary>Справка</summary><div class="menu-items"><button type="button" data-info>FURNIX CAD/CAM · прототип редактора корпусных изделий</button></div></details>
+  <details class="window-menu"><summary>Довідка</summary><div class="menu-items"><button type="button" data-info>FURNIX CAD/CAM · прототип редактора корпусних виробів</button></div></details>
   <details class="window-menu form-menu" id="product-parameters">
-    <summary aria-controls="product-parameter-form">Параметры изделия ▾</summary>
+    <summary aria-controls="product-parameter-form">Параметри виробу ▾</summary>
     <div class="menu-items" id="product-parameter-form"><div id="parameter-heading"></div><div id="parameter-fields"></div></div>
   </details>
   <details class="window-menu form-menu" id="construction-menu">
-    <summary aria-controls="construction-options">Фурнитура ▾</summary>
+    <summary aria-controls="construction-options">Фурнітура ▾</summary>
     <div class="menu-items" id="construction-options"></div>
   </details>
   <details class="window-menu form-menu" id="back-panel-menu">
-    <summary aria-controls="back-panel-options">Задняя стенка ▾</summary>
+    <summary aria-controls="back-panel-options">Задня стінка ▾</summary>
     <div class="menu-items" id="back-panel-options"></div>
   </details>
 `;
@@ -875,23 +877,23 @@ byId("product-menu-items").prepend(byId("assembly-add"));
 const toolbar = document.createElement("div");
 toolbar.id = "command-toolbar";
 toolbar.setAttribute("role", "toolbar");
-toolbar.setAttribute("aria-label", "Основные команды");
+toolbar.setAttribute("aria-label", "Основні команди");
 toolbar.innerHTML = `
-  <button type="button" data-action="load">Открыть</button>
-  <button type="button" data-action="save">Сохранить</button>
-  <button type="button" id="undo" class="history-arrow" disabled aria-label="Отменить" title="Отменить (Ctrl+Z)">↶</button>
-  <button type="button" id="redo" class="history-arrow" disabled aria-label="Повторить" title="Повторить (Ctrl+Y)">↷</button>
-  <button type="button" data-action="update" class="primary">Обновить модель</button>
-  <button type="button" data-action="csv">Детали CSV</button>
+  <button type="button" data-action="load">Відкрити</button>
+  <button type="button" data-action="save">Зберегти</button>
+  <button type="button" id="undo" class="history-arrow" disabled aria-label="Скасувати" title="Скасувати (Ctrl+Z)">↶</button>
+  <button type="button" id="redo" class="history-arrow" disabled aria-label="Повторити" title="Повторити (Ctrl+Y)">↷</button>
+  <button type="button" data-action="update" class="primary">Оновити модель</button>
+  <button type="button" data-action="csv">Деталі CSV</button>
   <span id="document-title"></span>
 `;
 menuBar.insertAdjacentElement("afterend", toolbar);
 const xrayToolbarButton = document.createElement("button");
 xrayToolbarButton.type = "button";
 xrayToolbarButton.id = "xray-toolbar-toggle";
-xrayToolbarButton.textContent = "X-Ray: выкл";
+xrayToolbarButton.textContent = "X-Ray: вимк.";
 xrayToolbarButton.setAttribute("aria-pressed", "false");
-xrayToolbarButton.title = "Переключить X-Ray и открыть настройки прозрачности";
+xrayToolbarButton.title = "Перемкнути X-Ray і відкрити налаштування прозорості";
 xrayToolbarButton.setAttribute("aria-controls", "xray-controls");
 xrayToolbarButton.setAttribute("aria-expanded", "false");
 const xrayToolbarGroup = document.createElement("div");
@@ -901,14 +903,14 @@ toolbar.append(xrayToolbarGroup);
 
 const appTabs = document.createElement("nav");
 appTabs.id = "app-tabs";
-appTabs.setAttribute("aria-label", "Разделы FURNIX");
+appTabs.setAttribute("aria-label", "Розділи FURNIX");
 appTabs.innerHTML = `
   <details class="calculator-menu" name="furnix-calculators">
-    <summary id="tab-lifts" aria-controls="lift-page">Фасады</summary>
+    <summary id="tab-lifts" aria-controls="lift-page">Фасади</summary>
     <section class="calculator-popup" id="lift-page" aria-labelledby="tab-lifts"></section>
   </details>
   <details class="calculator-menu" name="furnix-calculators">
-    <summary id="tab-drawers" aria-controls="drawer-page">Ящики</summary>
+    <summary id="tab-drawers" aria-controls="drawer-page">Шухляди</summary>
     <section class="calculator-popup" id="drawer-page" aria-labelledby="tab-drawers"></section>
   </details>`;
 toolbar.insertAdjacentElement("afterend", appTabs);
@@ -916,11 +918,11 @@ const techLibraryLink = document.createElement('a');
 techLibraryLink.href = './tech.html';
 techLibraryLink.target = '_blank';
 techLibraryLink.rel = 'noopener';
-techLibraryLink.textContent = 'Техническая библиотека ↗';
+techLibraryLink.textContent = 'Технічна бібліотека ↗';
 byId("library-menu-items").append(techLibraryLink);
 mountDrawerSystems(byId("drawer-page"));
 const liftPage = byId("lift-page");
-main.setAttribute("aria-label", "Проектирование");
+main.setAttribute("aria-label", "Проєктування");
 const liftControls = mountLiftCalculator(liftPage, {
   getCalculations: () => projectResources.liftCalculations,
   getSpecificationItems: () => projectResources.liftSpecificationItems,
@@ -962,28 +964,33 @@ for (const ids of parameterColumns) {
 }
 parameterFields.append(byId("update").closest(".btns"));
 byId("back-panel-options").innerHTML = `
-    <p class="note">Текущая геометрия задней стенки остаётся ХДФ 3 мм.</p>
+    <p class="note">Поточна геометрія задньої стінки залишається ХДФ 3 мм.</p>
     <div class="construction-options-grid">
-      <label>Материал задней стенки<input value="ХДФ (фиксировано в расчёте)" disabled></label>
-      <label>Толщина задней стенки, мм<input value="3 (фиксировано в расчёте)" disabled></label>
-      <label>Крепление задней стенки<select id="back-fixing"><option value="">Не задано</option><option value="groove">Паз</option><option value="screws">Саморезы</option><option value="staples">Скобы</option></select></label>
-      <label>Шаг крепежа, мм<input id="back-fixing-pitch" type="number" min="20" max="500" step="1" placeholder="не задан"></label>
+      <label>Матеріал задньої стінки<input value="ХДФ (зафіксовано в розрахунку)" disabled></label>
+      <label>Товщина задньої стінки, мм<input value="3 (зафіксовано в розрахунку)" disabled></label>
+      <label>Кріплення задньої стінки<select id="back-fixing"><option value="">Не задано</option><option value="groove">Паз</option><option value="screws">Саморізи</option><option value="staples">Скоби</option></select></label>
+      <label>Крок кріплення, мм<input id="back-fixing-pitch" type="number" min="20" max="500" step="1" placeholder="не заданий"></label>
     </div>`;
 byId("construction-options").innerHTML = `
-    <p class="note">3D-предпросмотр фурнитуры. Сверяйте монтаж с инструкцией производителя.</p>
+    <p class="note">3D-попередній перегляд фурнітури. Звіряйте монтаж з інструкцією виробника.</p>
     <p class="note" id="hardware-preview-reference" hidden></p>
     <div class="construction-options-grid">
-      <label>Вид фурнитуры<select id="construction-hardware-kind">${Object.entries(hardwareKinds).map(([id, [label]]) => `<option value="${id}">${label}</option>`).join("")}</select></label>
+      <label>Вид фурнітури<select id="construction-hardware-kind">${Object.entries(hardwareKinds).map(([id, [label]]) => `<option value="${id}">${label}</option>`).join("")}</select></label>
       <label>Каталог<select id="construction-hardware-catalog">${Object.entries(hardwareCatalogSources).map(([id, {label}]) => `<option value="${id}">${label}</option>`).join("")}</select></label>
-      <label>Производитель<select id="hinge-maker"><option value="">Все производители</option><option>Blum</option><option>Hettich</option><option>Häfele</option><option>GIFF</option><option>GTV</option><option>Другой</option></select></label>
+      <label>Виробник<select id="hinge-maker"><option value="">Усі виробники</option><option>Blum</option><option>Hettich</option><option>Häfele</option><option>GIFF</option><option>GTV</option><option>Інший</option></select></label>
       <label>Модель / артикул<select id="hinge-model"></select><span id="construction-catalog-status" role="status"></span></label>
-      <label id="hinge-mounting-label">Тип наложения<select id="hinge-mounting"><option value="">Не задан</option><option value="overlay">Накладная</option><option value="half-overlay">Полунакладная</option><option value="inset">Вкладная</option></select></label>
-      <label>Количество<input id="hinge-quantity" type="number" min="0" max="100" step="1" placeholder="не задано"></label>
+      <label id="hinge-mounting-label">Тип накладання<select id="hinge-mounting"><option value="">Не заданий</option><option value="overlay">Накладна</option><option value="half-overlay">Напівнакладна</option><option value="inset">Вкладна</option></select></label>
+      <label>Кількість<input id="hinge-quantity" type="number" min="0" max="100" step="1" placeholder="не задано"></label>
     </div>
     <div id="blum-installation-controls" hidden>
-      <p class="note">Назначение по эталону Blum устанавливает зазор между фасадом и передней плоскостью корпуса 1,5 мм.</p>
-      <button type="button" id="blum-installation-apply">Подтвердить ЛДСП и назначить по 3 петли с планками 173H7100</button>
-      <button type="button" id="blum-installation-clear">Снять назначение присадки</button>
+      <p class="note">Призначення за еталоном Blum установлює зазор між фасадом і передньою площиною корпуса 1,5 мм.</p>
+      <button type="button" id="blum-installation-apply">Підтвердити ЛДСП і призначити по 3 петлі з планками 173H7100</button>
+      <button type="button" id="blum-installation-clear">Зняти призначення присадки</button>
+      <fieldset id="blum-arm-covers" hidden>
+        <legend>Заглушки на плече 70.1503.BP</legend>
+        <label><input id="blum-arm-cover-left" type="checkbox">Лівий фасад</label>
+        <label><input id="blum-arm-cover-right" type="checkbox">Правий фасад</label>
+      </fieldset>
       <p class="note" id="blum-installation-status" role="status"></p>
     </div>`;
 const constructionOptionsFields = ["back-fixing", "back-fixing-pitch", "hinge-maker", "hinge-model", "hinge-mounting", "hinge-quantity"];
@@ -1004,9 +1011,15 @@ function syncConstructionOptionsUi() {
   byId("blum-installation-controls").hidden = !showInstallation;
   if (showInstallation) {
     const installation = getHingeInstallation(p);
+    byId("blum-arm-covers").hidden = !installation.instances.length;
+    for (const side of ["left", "right"]) {
+      byId(`blum-arm-cover-${side}`).checked = installation.components.some(
+        component => component.side === side && component.article === "70.1503.BP");
+    }
     byId("blum-installation-clear").hidden = !choice.installation;
+    const conflicts = installation.operations.filter(operation => operation.status === verification.CONFLICT).length;
     byId("blum-installation-status").textContent = installation.reason ||
-      `Присадка Blum подтверждена · ${installation.instances.length} комплектов · ${installation.operations.length} отверстий.`;
+      `Blum · ${installation.instances.length} комплектів · ${installation.operations.length} отворів${conflicts ? ` · ${conflicts} з конфліктом глибини` : ""}.`;
   }
   const catalogSelect = byId("construction-hardware-catalog");
   if (constructionCatalogProduct !== p?.id) {
@@ -1019,15 +1032,15 @@ function syncConstructionOptionsUi() {
   reference.replaceChildren();
   reference.hidden = true;
   const detail = kind === "hinges" && choice.article === blum110.article
-    ? { text: "Детализированный накладной вариант: петля 71B3550 и планка 173H7100. Геометрия уточняется по наложению фасада. ", url: blum110.drawing }
+    ? { text: "Деталізований накладний варіант: петля 71B3550 і планка 173H7100. Геометрія уточнюється за накладанням фасаду. ", url: blum110.drawing }
     : kind === "lifts" && isFreeSpaceD(choice)
-      ? { text: "Free Space D: 1 комплект на один фасад, левый и правый механизмы. ", url: freeSpaceD.drawing } : null;
+      ? { text: "Free Space D: 1 комплект на один фасад, лівий і правий механізми. ", url: freeSpaceD.drawing } : null;
   if (detail) {
     const link = document.createElement("a");
     link.href = detail.url;
     link.target = "_blank";
     link.rel = "noopener";
-    link.textContent = "Схема производителя ↗";
+    link.textContent = "Схема виробника ↗";
     reference.append(detail.text, link);
     reference.hidden = false;
   }
@@ -1042,13 +1055,13 @@ function syncConstructionOptionsUi() {
   byId("hinge-quantity").value = choice.quantity ?? "";
   const items = hardwareCatalogItems(catalogue?.items || [], kind, maker.value);
   const saved = !choice.supplier || choice.supplier === source ? hardwareItemKey(choice) || choice.model || "" : "";
-  const entries = items.map(item => [hardwareItemKey(item), `${hardwareItemKey(item)} — ${item.name}${item.configurationId ? " (конфигурация)" : ""}`]);
-  if (saved && !entries.some(([article]) => article === saved)) entries.unshift([saved, `${saved} — сохранено в проекте`]);
+  const entries = items.map(item => [hardwareItemKey(item), `${hardwareItemKey(item)} — ${item.name}${item.configurationId ? " (конфігурація)" : ""}`]);
+  if (saved && !entries.some(([article]) => article === saved)) entries.unshift([saved, `${saved} — збережено в проєкті`]);
   const select = byId("hinge-model");
-  addSelectOptions(select, [["", source === "BLUM" ? "Выберите модель или артикул" : "Выберите артикул"], ...entries], saved);
+  addSelectOptions(select, [["", source === "BLUM" ? "Виберіть модель або артикул" : "Виберіть артикул"], ...entries], saved);
   select.disabled = !entries.length;
-  byId("construction-catalog-status").textContent = catalogue?.error || (!catalogue ? "Загрузка каталога…" :
-    [items.length ? `Позиций: ${items.length}` : "Для этого вида и производителя позиции отсутствуют.", hardwareCatalogSources[source]?.note].filter(Boolean).join(" "));
+  byId("construction-catalog-status").textContent = catalogue?.error || (!catalogue ? "Завантаження каталогу…" :
+    [items.length ? `Позицій: ${items.length}` : "Для цього виду та виробника позиції відсутні.", hardwareCatalogSources[source]?.note].filter(Boolean).join(" "));
 }
 byId("construction-hardware-kind").addEventListener("change", syncConstructionOptionsUi);
 byId("construction-hardware-catalog").addEventListener("change", syncConstructionOptionsUi);
@@ -1069,6 +1082,16 @@ byId("blum-installation-clear").onclick = () => {
   const { installation, ...hinges } = options.hinges;
   applyPanelParameters(product, { ...product.parameters, constructionOptions: { ...options, hinges } });
 };
+for (const side of ["left", "right"]) {
+  const input = byId(`blum-arm-cover-${side}`);
+  input.addEventListener("change", () => {
+    const product = selectedProduct();
+    if (product?.type !== "cabinet" || !getHingeInstallation(product).instances.length) return;
+    const options = product.parameters.constructionOptions;
+    const hinges = withHingeArmCover(options.hinges, side, input.checked);
+    applyPanelParameters(product, { ...product.parameters, constructionOptions: { ...options, hinges } });
+  });
+}
 for (const id of constructionOptionsFields) byId(id).addEventListener("change", () => {
   const p = selectedProduct();
   if (!p || p.type !== "cabinet") return;
@@ -1091,13 +1114,14 @@ for (const id of constructionOptionsFields) byId(id).addEventListener("change", 
       choice.article = item?.article || "";
       choice.configurationId = item?.configurationId || "";
       choice.model = item?.name || "";
+      choice.variant = item?.variant || "";
       choice.supplier = item ? source : "";
       choice.manufacturer = item?.manufacturer || manufacturer;
     }
     if (id === "hinge-maker") {
       choice.manufacturer = manufacturer;
       choice.supplier = source;
-      if (!item) Object.assign(choice, { article: "", configurationId: "", model: "" });
+      if (!item) Object.assign(choice, { article: "", configurationId: "", model: "", variant: "" });
     }
     if (kind === "hinges") {
       choice.mounting = byId("hinge-mounting").value;
@@ -1110,15 +1134,15 @@ for (const id of constructionOptionsFields) byId(id).addEventListener("change", 
 });
 const statusBar = document.createElement("div");
 statusBar.id = "status-bar";
-statusBar.setAttribute("aria-label", "Строка сообщений");
-statusBar.innerHTML = '<span>Состояние модели</span><div id="status-errors"></div><div id="status-geometry"></div>';
+statusBar.setAttribute("aria-label", "Рядок повідомлень");
+statusBar.innerHTML = '<span>Стан моделі</span><div id="status-errors"></div><div id="status-geometry"></div>';
 main.insertAdjacentElement("afterend", statusBar);
 statusBar.querySelector("#status-errors").append(byId("errors"));
 statusBar.querySelector("#status-geometry").append(byId("assembly-message"));
 byId("errors").setAttribute("role", "status");
 
 const documentTitle = byId("document-title");
-const syncDocumentTitle = () => { documentTitle.textContent = byId("name").value.trim() || "Без названия"; };
+const syncDocumentTitle = () => { documentTitle.textContent = byId("name").value.trim() || "Без назви"; };
 byId("name").addEventListener("input", syncDocumentTitle);
 syncDocumentTitle();
 
@@ -1369,6 +1393,16 @@ const hardwareBomPanel = createHardwareBomPanel(document, {
   getSelected: selectedProduct,
   getProducts: () => products,
   getHingeInstallation,
+  getPartName: (productId, partId) => {
+    const product = products.find(item => item.id === productId);
+    return product && findPartById(getProductParts(product), partId)?.name;
+  },
+  showPart: (productId, partId) => {
+    const product = products.find(item => item.id === productId);
+    if (!product || !findPartById(getProductParts(product), partId)) return;
+    selectItem(productId, partId);
+    setView("3d", product);
+  },
   update: (product, parameters) => applyPanelParameters(product, parameters),
   download: downloadFile,
   onError: message => { byId("errors").textContent = message; },
@@ -1384,19 +1418,19 @@ const exportV4Panel = createExportV4Panel();
 const workspaceNavigation = mountWorkspaceNavigation({
   document, main, sidebar,
   sections: [
-    { id: "project", label: "Изделия и детали", nodes: [byId("assembly-tree"), byId("assembly-actions"), byId("project-self-check-report")] },
-    { id: "external", label: "Импорт CSV", nodes: [byId("source-panel-external")] },
+    { id: "project", label: "Вироби та деталі", nodes: [byId("assembly-tree"), byId("assembly-actions"), byId("project-self-check-report")] },
+    { id: "external", label: "Імпорт CSV", nodes: [byId("source-panel-external")] },
     { id: "export-v4", labelledBy: "file-menu-export-v4", nodes: [exportV4Panel] },
     { id: "library", labelledBy: "library-menu-templates", nodes: [byId("source-panel-library")] },
     { id: "voice", labelledBy: "library-menu-voice", nodes: [byId("voice-input")] },
-    { id: "set", label: "Мебельный комплект", nodes: [byId("furniture-set")] },
+    { id: "set", label: "Меблевий комплект", nodes: [byId("furniture-set")] },
     { id: "properties", labelledBy: "library-menu-properties", nodes: [byId("assembly-editor")] },
-    { id: "resources", label: "Материалы и раскрой", nodes: [byId("resource-settings")] },
-    { id: "collision", label: "Проверка движения", nodes: [byId("collision-settings")] },
+    { id: "resources", label: "Матеріали та розкрій", nodes: [byId("resource-settings")] },
+    { id: "collision", label: "Перевірка руху", nodes: [byId("collision-settings")] },
     { id: "assembly", labelledBy: "library-menu-assembly", nodes: [byId("assembly-plan")] },
     { id: "export", labelledBy: "export-menu-viyar", nodes: [byId("viyar-export-panel")] },
     { id: "universal", labelledBy: "library-menu-universal", nodes: [universalExportPanel] },
-    { id: "manufacturing", label: "Производство", nodes: [manufacturingPanel] },
+    { id: "manufacturing", label: "Виробництво", nodes: [manufacturingPanel] },
     { id: "precision", labelledBy: "library-menu-precision", nodes: [precisionPanel] },
     { id: "hardware-bom", labelledBy: "library-menu-hardware-bom", nodes: [hardwareBomPanel] },
     { id: "unified-bom", labelledBy: "library-menu-unified-bom", nodes: [interfaceBomPanel] },
@@ -1489,7 +1523,7 @@ if (xrayControls) {
     });
     byId("xray-opacity-value").textContent = xrayState.opacity + "%";
     xrayToolbarButton.setAttribute("aria-pressed", String(xrayState.enabled));
-    xrayToolbarButton.textContent = xrayState.enabled ? "X-Ray: вкл" : "X-Ray: выкл";
+    xrayToolbarButton.textContent = xrayState.enabled ? "X-Ray: увімк." : "X-Ray: вимк.";
     if (typeof applyXrayState === "function" && typeof xrayState !== "undefined") applyXrayState(modelGroup, xrayState);
   };
   xrayToolbarButton.addEventListener("click", () => {
@@ -1523,7 +1557,7 @@ scene.add(grid);
 function readForm() {
   const number = (id) => Number(byId(id).value);
   return {
-    name: byId("name").value.trim().slice(0, 80) || "Корпусное изделие",
+    name: byId("name").value.trim().slice(0, 80) || "Корпусний виріб",
     width: number("width"),
     height: number("height"),
     depth: number("depth"),
@@ -1681,13 +1715,13 @@ function overrideFinish(value) {
   const finish = {};
   if (value.material !== undefined) {
     if (typeof value.material !== "string" || !/^(ЛДСП|ХДФ|[a-z0-9_-]{1,40})$/.test(value.material)) {
-      throw new Error("В проекте есть правка детали с недопустимым материалом.");
+      throw new Error("У проєкті є правка деталі з неприпустимим матеріалом.");
     }
     finish.material = value.material;
   }
   if (value.edges !== undefined) {
     if (!Array.isArray(value.edges) || value.edges.length !== 4 || !value.edges.every((on) => typeof on === "boolean")) {
-      throw new Error("В проекте есть правка детали с недопустимыми кромками.");
+      throw new Error("У проєкті є правка деталі з неприпустимими крайками.");
     }
     finish.edges = [...value.edges];
   }
@@ -1716,7 +1750,7 @@ function newCabinet(parameters, x = 0, z = 0) {
   const product = {
     id,
     type: "cabinet",
-    name: parameters.name || `Изделие ${serial}`,
+    name: parameters.name || `Виріб ${serial}`,
     x,
     z,
     y: 0,
@@ -1740,14 +1774,14 @@ function newDetailId() {
 // A custom panel keeps its stored id on opening. A repeated id inside one cabinet rejects the file.
 function importedDetailId(sourceId, taken) {
   if (typeof sourceId !== "string" || !/^detail-[a-zA-Z0-9_-]{1,64}$/.test(sourceId)) return newDetailId();
-  if (taken.has(sourceId)) throw new Error("В проекте повторяются идентификаторы пользовательских деталей.");
+  if (taken.has(sourceId)) throw new Error("У проєкті повторюються ідентифікатори користувацьких деталей.");
   return sourceId;
 }
 
 function newPanel(parent, values = {}) {
   const cabinet = products.find((item) => item.id === parent);
   if (!cabinet || cabinet.type !== "cabinet") {
-    throw new Error("Сначала выберите корпусное изделие для добавления детали.");
+    throw new Error("Спочатку виберіть корпусний виріб для додавання деталі.");
   }
   const p = cabinet.parameters;
   const sections = cabinetSections(p);
@@ -1755,7 +1789,7 @@ function newPanel(parent, values = {}) {
   const right = p.width - p.thickness;
   return {
     id: newDetailId(),
-    name: values.name || "Новая деталь",
+    name: values.name || "Нова деталь",
     length: values.length ?? right - left,
     width: values.width ?? p.depth - (p.back ? 3 : 0),
     thickness: values.thickness ?? p.thickness,
@@ -1848,21 +1882,21 @@ function drawerLayoutIssues(product) {
   if (p.layout) {
     return [
       ...layoutIssues(p).map((issue) => `${product.name}: ${issue}.`),
-      ...(p.drawers ? [`${product.name}: в корпусе с проёмами эскиза ящики пока не строятся — они появятся вместе с фасадами по проёмам.`] : []),
+      ...(p.drawers ? [`${product.name}: у корпусі з прорізами ескізу шухляди поки не будуються — вони з’являться разом із фасадами по прорізах.`] : []),
     ];
   }
   if (!p.drawers) return [];
   const layout = drawerLayout(p);
-  if (!layout) return [`${product.name}: ящики не помещаются в корпус по высоте или глубине и не построены.`];
+  if (!layout) return [`${product.name}: шухляди не вміщаються в корпус по висоті або глибині й не побудовані.`];
   const issues = [];
   if (p.divider) {
-    issues.push(`${product.name}: секция для ящиков не задана — ящики поставлены в левую секцию у перегородки. Проверьте, что это нужная секция.`);
+    issues.push(`${product.name}: секція для шухляд не задана — шухляди поставлені в ліву секцію біля перегородки. Перевірте, чи це потрібна секція.`);
   }
   if (p.doors) {
-    issues.push(`${product.name}: двери и ящики в одном корпусе. Ящик пока упрощённый (без дна и собственного фасада) и стоит за дверью; конструкцию проверьте вручную.`);
+    issues.push(`${product.name}: двері та шухляди в одному корпусі. Шухляда поки спрощена (без дна та власного фасаду) і стоїть за дверима; конструкцію перевірте вручну.`);
   }
   if (shelfLevels(p).some((shelf) => shelf.sectionIndex === layout.sectionIndex && shelf.spacing < p.thickness)) {
-    issues.push(`${product.name}: полки над зоной ящиков не помещаются — расстояние между ними меньше толщины плиты.`);
+    issues.push(`${product.name}: полиці над зоною шухляд не вміщаються — відстань між ними менша за товщину плити.`);
   }
   return issues;
 }
@@ -2064,8 +2098,8 @@ function findJoint(product, partAId, partBId) {
   const allParts = [...generatedParts(product), ...product.customParts];
   const partA = findPartById(allParts, partAId);
   const partB = findPartById(allParts, partBId);
-  if (!partA || !partB) return { error: "В соединении указана деталь, которой нет в изделии." };
-  if (partA.id === partB.id) return { error: "Выберите две разные детали одного изделия." };
+  if (!partA || !partB) return { error: "У з’єднанні вказана деталь, якої немає у виробі." };
+  if (partA.id === partB.id) return { error: "Виберіть дві різні деталі одного виробу." };
   const boxA = partA.orientation ? partLocalBox(partA, product) : {
     size: [partA.length, partA.thickness, partA.width],
     center: [partA.x, partA.y, partA.z],
@@ -2095,7 +2129,7 @@ function findJoint(product, partAId, partBId) {
     }
   }
   if (!contacts.length) {
-    return { error: "Детали не соприкасаются гранями. Перед конфирматом установите контакт и проверьте положение." };
+    return { error: "Деталі не торкаються гранями. Перед конфірматом установіть контакт і перевірте положення." };
   }
   contacts.sort((a, b) => a.gap - b.gap);
   const contact = contacts[0];
@@ -2121,7 +2155,7 @@ function findJoint(product, partAId, partBId) {
     crossCenter: (cross.min + cross.max) / 2,
   };
   if (seam.max - seam.min < 2 * product.parameters.thickness + 40) {
-    return { error: "Мало места вдоль общего ребра для крепежа с безопасным отступом от краёв." };
+    return { error: "Мало місця вздовж спільного ребра для кріплення з безпечним відступом від країв." };
   }
   return { partA, partB, ...values };
 }
@@ -2136,7 +2170,7 @@ function connectionPositions(product, connection) {
   const span = joint.seamEnd - joint.seamStart;
   if (!Number.isInteger(count) || count < 1 || count > 8 || !Number.isFinite(inset) ||
       inset < 20 || 2 * inset >= span) {
-    return { error: "Проверьте количество крепежа (1–8) и отступ от торцов (20 мм или больше)." };
+    return { error: "Перевірте кількість кріплення (1–8) і відступ від торців (20 мм або більше)." };
   }
   const entries = [];
   for (let index = 0; index < count; index++) {
@@ -2234,10 +2268,10 @@ function overlaps(a, b, tolerance = 2) {
 }
 
 const zoneTypeLabels = {
-  appliance: "техника / препятствие",
-  pipe: "труба / коммуникация",
-  ventilation: "вентиляционный зазор",
-  service: "зона обслуживания",
+  appliance: "техніка / перешкода",
+  pipe: "труба / комунікація",
+  ventilation: "вентиляційний зазор",
+  service: "зона обслуговування",
 };
 const identityAxes = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
 let highlightedEnvironmentZoneIds = new Set();
@@ -2365,7 +2399,7 @@ function getMotionAssemblies(product, settings = projectResources.collisionSetti
       : number === 1 ? "left" : "right";
     return {
       id: `${product.id}:door:${number}`,
-      name: `${product.name} · ${part.name}`,
+      name: `${product.name} · ${partLabel(part.name)}`,
       kind: "door",
       product,
       parts: [{ part, box: boxForPart(part, product) }],
@@ -2470,9 +2504,9 @@ function validEnvironmentZone(zone) {
 }
 
 const assemblyOperationLabels = {
-  install: "Установка детали",
-  fasten: "Крепление / монтаж",
-  inspect: "Контроль операции",
+  install: "Установлення деталі",
+  fasten: "Кріплення / монтаж",
+  inspect: "Контроль операції",
 };
 const approachVectors = {
   front: [0, 0, 1],
@@ -2553,7 +2587,7 @@ function analyzeAssemblyPlan(plan = projectResources.assemblyPlan) {
   const issues = [];
   const operations = plan.operations;
   if (!operations.length) {
-    return { issues: ["Информация: граф операций ещё не создан."], order: [], ranks: new Map(), zones: [] };
+    return { issues: ["Інформація: граф операцій ще не створений."], order: [], ranks: new Map(), zones: [] };
   }
   const byId = new Map(operations.map((operation) => [operation.id, operation]));
   const incoming = new Map(operations.map((operation) => [operation.id, 0]));
@@ -2563,14 +2597,14 @@ function analyzeAssemblyPlan(plan = projectResources.assemblyPlan) {
   for (const operation of operations) {
     for (const dependencyId of operation.dependsOn) {
       if (!byId.has(dependencyId)) {
-        issues.push(`${operation.name}: не найдена предшествующая операция ${dependencyId}.`);
+        issues.push(`${operation.name}: не знайдена попередня операція ${dependencyId}.`);
         continue;
       }
       outgoing.get(dependencyId).push(operation.id);
       incoming.set(operation.id, incoming.get(operation.id) + 1);
     }
     if (!operationTarget(operation)) {
-      issues.push(`${operation.name}: изделие или целевая деталь отсутствуют в проекте.`);
+      issues.push(`${operation.name}: виріб або цільова деталь відсутні в проєкті.`);
     }
   }
 
@@ -2589,7 +2623,7 @@ function analyzeAssemblyPlan(plan = projectResources.assemblyPlan) {
   }
   if (order.length !== operations.length) {
     const cyclic = operations.filter((operation) => incoming.get(operation.id) > 0);
-    issues.push(`Обнаружен цикл зависимостей: ${cyclic.map((operation) => operation.name).join(", ")}.`);
+    issues.push(`Виявлено цикл залежностей: ${cyclic.map((operation) => operation.name).join(", ")}.`);
   }
 
   const installed = new Map();
@@ -2611,12 +2645,12 @@ function analyzeAssemblyPlan(plan = projectResources.assemblyPlan) {
     const dependenciesInstalled = operation.dependsOn.every((id) =>
       sampledOrder.findIndex((item) => item.id === id) < sampledOrder.indexOf(operation));
     if (!dependenciesInstalled) {
-      issues.push(`${operation.name}: предшественники не могут быть завершены до этой операции.`);
+      issues.push(`${operation.name}: попередники не можуть бути завершені до цієї операції.`);
     }
 
     if (operation.kind === "install") {
       if (installed.has(targetKey)) {
-        issues.push(`${operation.name}: деталь «${target.part.name}» уже установлена другой операцией.`);
+        issues.push(`${operation.name}: деталь «${partLabel(target.part.name)}» уже встановлена іншою операцією.`);
         continue;
       }
       const step = Math.max(25, Math.min(50, Math.min(operation.accessWidth, operation.accessHeight) / 2));
@@ -2634,7 +2668,7 @@ function analyzeAssemblyPlan(plan = projectResources.assemblyPlan) {
           }
           const moving = asOrientedBox(target.box, 0, center);
           if (orientedBoxesIntersect(moving, asOrientedBox(other.box))) {
-            issues.push(`${operation.name}: монтажный путь перекрыт уже установленной деталью «${other.part.name}».`);
+            issues.push(`${operation.name}: монтажний шлях перекритий уже встановленою деталлю «${partLabel(other.part.name)}».`);
             break;
           }
         }
@@ -2642,7 +2676,7 @@ function analyzeAssemblyPlan(plan = projectResources.assemblyPlan) {
       for (const { zone: obstruction, box } of environmentZones) {
         if (obstruction.type === "service") continue;
         if (orientedBoxesIntersect(asOrientedBox(zone), asOrientedBox(box), projectResources.collisionSettings.clearance)) {
-          issues.push(`${operation.name}: монтажная зона пересекает «${obstruction.name}» (${zoneTypeLabels[obstruction.type]}).`);
+          issues.push(`${operation.name}: монтажна зона перетинає «${obstruction.name}» (${zoneTypeLabels[obstruction.type]}).`);
         }
       }
       installed.set(targetKey, target);
@@ -2650,20 +2684,20 @@ function analyzeAssemblyPlan(plan = projectResources.assemblyPlan) {
     }
 
     if (!installed.has(targetKey)) {
-      issues.push(`${operation.name}: целевая деталь «${target.part.name}» должна быть установлена раньше.`);
+      issues.push(`${operation.name}: цільова деталь «${partLabel(target.part.name)}» має бути встановлена раніше.`);
     }
     const accessBox = operationZone(operation, target);
     for (const [installedKey, other] of installed) {
       if (installedKey !== targetKey &&
           orientedBoxesIntersect(asOrientedBox(accessBox), asOrientedBox(other.box),
             projectResources.collisionSettings.clearance)) {
-        issues.push(`${operation.name}: зона доступа к детали перекрыта «${other.part.name}».`);
+        issues.push(`${operation.name}: зона доступу до деталі перекрита «${partLabel(other.part.name)}».`);
       }
     }
     for (const { zone: obstruction, box } of environmentZones) {
       if (obstruction.type === "service") continue;
       if (orientedBoxesIntersect(asOrientedBox(accessBox), asOrientedBox(box), projectResources.collisionSettings.clearance)) {
-        issues.push(`${operation.name}: монтажная зона пересекает «${obstruction.name}».`);
+        issues.push(`${operation.name}: монтажна зона перетинає «${obstruction.name}».`);
       }
     }
   }
@@ -2677,7 +2711,7 @@ function analyzeAssemblyPlan(plan = projectResources.assemblyPlan) {
   for (const product of products) {
     for (const part of getProductParts(product)) {
       if (!installedByPlan.has(`${product.id}:${part.id}`)) {
-        issues.push(`Информация: деталь «${product.name} · ${part.name}» не включена в граф монтажа.`);
+        issues.push(`Інформація: деталь «${product.name} · ${partLabel(part.name)}» не включена в граф монтажу.`);
       }
     }
   }
@@ -2685,7 +2719,7 @@ function analyzeAssemblyPlan(plan = projectResources.assemblyPlan) {
 }
 
 function issueSet(issues) {
-  return new Set(issues.filter((issue) => !issue.startsWith("Информация:")));
+  return new Set(issues.filter((issue) => !issue.startsWith("Інформація:")));
 }
 
 function proposeConstructionChanges() {
@@ -2717,9 +2751,9 @@ function proposeConstructionChanges() {
       .slice(0, 4);
     for (const operation of affectedOperations) {
       for (const [approach, label] of [
-        ["front", "спереди (+Z)"], ["back", "сзади (-Z)"],
-        ["left", "слева (-X)"], ["right", "справа (+X)"],
-        ["top", "сверху (+Y)"], ["bottom", "снизу (-Y)"],
+        ["front", "спереду (+Z)"], ["back", "ззаду (-Z)"],
+        ["left", "зліва (-X)"], ["right", "справа (+X)"],
+        ["top", "зверху (+Y)"], ["bottom", "знизу (-Y)"],
       ]) {
         if (approach === operation.approach) continue;
         const plan = structuredClone(projectResources.assemblyPlan);
@@ -2728,11 +2762,11 @@ function proposeConstructionChanges() {
         const result = analyzeAssemblyPlan(plan);
         addProposal({
           key: `approach:${operation.id}:${approach}`,
-          title: `Изменить подход к операции «${operation.name}»`,
-          summary: `Текущий подход: ${operation.approach}; вариант: ${label}.`,
+          title: `Змінити підхід до операції «${operation.name}»`,
+          summary: `Поточний підхід: ${operation.approach}; варіант: ${label}.`,
           consequences: [
-            `Монтажная зона и путь движения будут построены с новой стороны детали.`,
-            "Размеры деталей, материал и их положение не изменятся.",
+            `Монтажна зона та шлях руху будуть побудовані з нової сторони деталі.`,
+            "Розміри деталей, матеріал і їхнє положення не зміняться.",
           ],
           plan,
           beforeIssues: baselinePlanIssues,
@@ -2749,11 +2783,11 @@ function proposeConstructionChanges() {
         const result = analyzeAssemblyPlan(plan);
         addProposal({
           key: `travel:${operation.id}:${newTravel}`,
-          title: `Сократить подход для «${operation.name}»`,
-          summary: `Длина хода: ${operation.travel} → ${newTravel} мм.`,
+          title: `Скоротити підхід для «${operation.name}»`,
+          summary: `Довжина ходу: ${operation.travel} → ${newTravel} мм.`,
           consequences: [
-            `Расчётная монтажная зона уменьшится на ${operation.travel - newTravel} мм по направлению подхода.`,
-            "Проверьте, достаточно ли этого хода для реального инструмента и установки детали.",
+            `Розрахункова монтажна зона зменшиться на ${operation.travel - newTravel} мм за напрямком підходу.`,
+            "Перевірте, чи достатньо цього ходу для реального інструмента й установлення деталі.",
           ],
           plan,
           beforeIssues: baselinePlanIssues,
@@ -2763,7 +2797,7 @@ function proposeConstructionChanges() {
 
       const blockingParts = getProductParts(products.find((item) => item.id === operation.productId) || {})
         .filter((part) => planErrors.some((issue) =>
-          issue.startsWith(`${operation.name}: монтажный путь перекрыт уже установленной деталью «${part.name}».`)));
+          issue.startsWith(`${operation.name}: монтажний шлях перекритий уже встановленою деталлю «${partLabel(part.name)}».`)));
       for (const part of blockingParts) {
         const blocker = projectResources.assemblyPlan.operations.find((candidate) =>
           candidate.kind === "install" && candidate.productId === operation.productId &&
@@ -2778,11 +2812,11 @@ function proposeConstructionChanges() {
         const result = analyzeAssemblyPlan(plan);
         addProposal({
           key: `order:${operation.id}:${blocker.id}`,
-          title: `Установить «${operation.name}» раньше детали «${part.name}»`,
-          summary: `Изменить зависимость: ${operation.name} → ${blocker.name}.`,
+          title: `Установити «${operation.name}» раніше деталі «${partLabel(part.name)}»`,
+          summary: `Змінити залежність: ${operation.name} → ${blocker.name}.`,
           consequences: [
-            `Деталь «${part.name}» будет устанавливаться после целевой детали проблемной операции.`,
-            "Габариты и материалы не изменятся; повторно проверяется весь порядок зависимостей.",
+            `Деталь «${partLabel(part.name)}» установлюватиметься після цільової деталі проблемної операції.`,
+            "Габарити та матеріали не зміняться; повторно перевіряється весь порядок залежностей.",
           ],
           plan,
           beforeIssues: baselinePlanIssues,
@@ -2800,10 +2834,10 @@ function proposeConstructionChanges() {
     const originalHighlights = highlightedEnvironmentZoneIds;
     const motionOptions = [
       ...(originalSettings.doorOpenAngle > 30
-        ? [{ key: "doorOpenAngle", value: Math.max(30, originalSettings.doorOpenAngle - 15), label: "Уменьшить угол открывания фасада" }]
+        ? [{ key: "doorOpenAngle", value: Math.max(30, originalSettings.doorOpenAngle - 15), label: "Зменшити кут відкривання фасаду" }]
         : []),
       ...(originalSettings.drawerExtension > 50
-        ? [{ key: "drawerExtension", value: Math.max(50, originalSettings.drawerExtension - 50), label: "Уменьшить выдвижение ящика" }]
+        ? [{ key: "drawerExtension", value: Math.max(50, originalSettings.drawerExtension - 50), label: "Зменшити висування шухляди" }]
         : []),
     ];
     for (const option of motionOptions) {
@@ -2813,12 +2847,12 @@ function proposeConstructionChanges() {
       addProposal({
         key: `motion:${option.key}:${option.value}`,
         title: option.label,
-        summary: `${option.key === "doorOpenAngle" ? "Угол открывания" : "Ход ящика"}: ${originalSettings[option.key]} → ${option.value}${option.key === "doorOpenAngle" ? "°" : " мм"}.`,
+        summary: `${option.key === "doorOpenAngle" ? "Кут відкривання" : "Хід шухляди"}: ${originalSettings[option.key]} → ${option.value}${option.key === "doorOpenAngle" ? "°" : " мм"}.`,
         consequences: [
           option.key === "doorOpenAngle"
-            ? `Фасад будет открываться на ${originalSettings.doorOpenAngle - option.value}° меньше.`
-            : `Ящик будет выдвигаться на ${originalSettings.drawerExtension - option.value} мм меньше.`,
-          "Габариты корпуса и спецификация деталей не изменятся; свободный проём станет меньше.",
+            ? `Фасад відкриватиметься на ${originalSettings.doorOpenAngle - option.value}° менше.`
+            : `Шухляда висуватиметься на ${originalSettings.drawerExtension - option.value} мм менше.`,
+          "Габарити корпуса та специфікація деталей не зміняться; вільний проріз стане меншим.",
         ],
         collisionSettings: { ...projectResources.collisionSettings },
         beforeIssues: [...baselinePlanIssues, ...baselineMotionIssues],
@@ -2854,8 +2888,8 @@ function checkMotionAndZones() {
     const endpoints = [0, 1].map((progress) =>
       item.motion.parts.map((entry) => motionPose(item.motion, entry, progress, settings)));
     return { item, boxes: item.motion.parts.flatMap((entry, index) => [
-      { productId: item.product.id, label: `${item.product.name} · ${entry.part.name} (закрыто)`, box: endpoints[0][index] },
-      { productId: item.product.id, label: `${item.product.name} · ${entry.part.name} (открыто)`, box: endpoints[1][index] },
+      { productId: item.product.id, label: `${item.product.name} · ${partLabel(entry.part.name)} (закрито)`, box: endpoints[0][index] },
+      { productId: item.product.id, label: `${item.product.name} · ${partLabel(entry.part.name)} (відкрито)`, box: endpoints[1][index] },
     ]) };
   });
   const highlighted = new Set();
@@ -2864,7 +2898,7 @@ function checkMotionAndZones() {
     for (const { zone, box: zoneBox } of zoneBoxes) {
       if (!orientedBoxesIntersect(asOrientedBox(box), asOrientedBox(zoneBox), settings.clearance)) continue;
       highlighted.add(zone.id);
-      issues.push(`${product.name} · ${part.name}: пересечение с зоной «${zone.name}» (${zoneTypeLabels[zone.type]}); зазор ${settings.clearance} мм.`);
+      issues.push(`${product.name} · ${partLabel(part.name)}: перетин із зоною «${zone.name}» (${zoneTypeLabels[zone.type]}); зазор ${settings.clearance} мм.`);
     }
   }
 
@@ -2888,7 +2922,7 @@ function checkMotionAndZones() {
           const key = `${current.motion.id}:${fixed.product.id}:${fixed.part.id}`;
           if (!motionHits.has(key)) {
             motionHits.add(key);
-            issues.push(`${current.motion.name}: траектория движения пересекает ${fixed.product.name} · ${fixed.part.name} (зазор ${settings.clearance} мм).`);
+            issues.push(`${current.motion.name}: траєкторія руху перетинає ${fixed.product.name} · ${partLabel(fixed.part.name)} (зазор ${settings.clearance} мм).`);
           }
         }
         for (const { zone, box } of zoneBoxes) {
@@ -2897,7 +2931,7 @@ function checkMotionAndZones() {
           if (!motionHits.has(key)) {
             motionHits.add(key);
             highlighted.add(zone.id);
-            issues.push(`${current.motion.name}: траектория пересекает зону «${zone.name}» (${zoneTypeLabels[zone.type]}).`);
+            issues.push(`${current.motion.name}: траєкторія перетинає зону «${zone.name}» (${zoneTypeLabels[zone.type]}).`);
           }
         }
         for (const other of otherMovingParts) {
@@ -2907,7 +2941,7 @@ function checkMotionAndZones() {
           const key = `${current.motion.id}:${other.label}`;
           if (!motionHits.has(key)) {
             motionHits.add(key);
-            issues.push(`${current.motion.name}: возможный конфликт движения с ${other.label}.`);
+            issues.push(`${current.motion.name}: можливий конфлікт руху з ${other.label}.`);
           }
         }
       }
@@ -2927,19 +2961,19 @@ function checkMotionAndZones() {
           for (const fixed of fixedParts) {
             if (fixed.product.id === product.id && targets.has(fixed.part.id)) continue;
             if (orientedBoxesIntersect(asOrientedBox(corridor), asOrientedBox(fixed.box), settings.clearance)) {
-              issues.push(`${product.name} · ${connection.name || "крепёж"}: зона доступа инструмента к крепежу может быть перекрыта деталью «${fixed.part.name}».`);
+              issues.push(`${product.name} · ${connection.name || "кріплення"}: зона доступу інструмента до кріплення може бути перекрита деталлю «${fixed.part.name}».`);
             }
           }
           for (const { zone, box } of zoneBoxes) {
             if (!orientedBoxesIntersect(asOrientedBox(corridor), asOrientedBox(box), settings.clearance)) continue;
             highlighted.add(zone.id);
-            issues.push(`${product.name} · ${connection.name || "крепёж"}: зона доступа инструмента пересекается с «${zone.name}».`);
+            issues.push(`${product.name} · ${connection.name || "кріплення"}: зона доступу інструмента перетинається з «${zone.name}».`);
           }
         }
       }
     }
     if (!accessChecks) {
-      issues.push("Информация: нет рассчитанных соединений для проверки доступа к крепежу.");
+      issues.push("Інформація: немає розрахованих з’єднань для перевірки доступу до кріплення.");
     }
   }
 
@@ -2957,10 +2991,10 @@ function validateProject(analysis = latestAssemblyAnalysis, collision = undefine
   const issues = [];
   for (const product of products) {
     if (product.type === "cabinet" && !validCabinet(product.parameters)) {
-      issues.push(`${product.name}: проверьте размеры и количество элементов.`);
+      issues.push(`${product.name}: перевірте розміри та кількість елементів.`);
     }
     if (product.type === "cabinet" && !validCabinetPlacement(product)) {
-      issues.push(`${product.name}: недопустимы координаты или поворот корпуса.`);
+      issues.push(`${product.name}: неприпустимі координати або поворот корпуса.`);
     }
     if (product.type !== "cabinet") continue;
     const connectedHardware = new Set((product.connections || [])
@@ -2968,7 +3002,7 @@ function validateProject(analysis = latestAssemblyAnalysis, collision = undefine
     if (((product.rotationY || 0) !== 0 || (product.y || 0) !== 0) &&
         (product.hardwareComponents || []).some((component) =>
           component.installationPoint?.kind === "part-reference" && !connectedHardware.has(component.id))) {
-      issues.push(`${product.name}: у части фурнитуры сохранено только текстовое место установки; геометрия и ориентация компонента не заданы и не преобразуются.`);
+      issues.push(`${product.name}: у частини фурнітури збережено лише текстове місце встановлення; геометрія та орієнтація компонента не задані й не перетворюються.`);
     }
     const p = product.parameters;
     issues.push(...drawerLayoutIssues(product));
@@ -2978,7 +3012,7 @@ function validateProject(analysis = latestAssemblyAnalysis, collision = undefine
       ...product.customParts.map((part) => panelBox(part, product)),
     ];
     if (worldBoxes.some(boxBelowFloor)) {
-      issues.push(`${product.name}: корпус или деталь находится ниже уровня пола (Y=0).`);
+      issues.push(`${product.name}: корпус або деталь знаходиться нижче рівня підлоги (Y=0).`);
     }
     for (const detail of product.customParts) {
       if (
@@ -2986,7 +3020,7 @@ function validateProject(analysis = latestAssemblyAnalysis, collision = undefine
         detail.length <= 0 || detail.width <= 0 || detail.thickness <= 0 ||
         detail.length > p.width || detail.width > p.depth || detail.thickness > p.height
       ) {
-        issues.push(`${detail.name}: недопустимый размер детали.`);
+        issues.push(`${detail.name}: неприпустимий розмір деталі.`);
         continue;
       }
       const box = panelBox(detail, product);
@@ -2995,21 +3029,21 @@ function validateProject(analysis = latestAssemblyAnalysis, collision = undefine
         detail.y - detail.thickness / 2 < 0 ||
         detail.y + detail.thickness / 2 > p.height ||
         Math.abs(detail.z) + detail.width / 2 > p.depth / 2
-      ) issues.push(`${detail.name}: деталь выходит за габариты изделия.`);
+      ) issues.push(`${detail.name}: деталь виходить за габарити виробу.`);
       if (generated.some(({ box: part }) => overlaps(box, part))) {
-        issues.push(`${detail.name}: возможное пересечение с базовыми деталями (допуск 2 мм).`);
+        issues.push(`${detail.name}: можливий перетин із базовими деталями (допуск 2 мм).`);
       }
     }
     for (let i = 0; i < product.customParts.length; i++) {
       for (let j = i + 1; j < product.customParts.length; j++) {
         if (overlaps(panelBox(product.customParts[i], product), panelBox(product.customParts[j], product))) {
-          issues.push(`${product.customParts[i].name} и ${product.customParts[j].name}: детали пересекаются.`);
+          issues.push(`${product.customParts[i].name} і ${product.customParts[j].name}: деталі перетинаються.`);
         }
       }
     }
     for (const connection of product.connections || []) {
       const joint = connectionPositions(product, connection);
-      if (joint.error) issues.push(`${connection.name || "Соединение"}: ${joint.error}`);
+      if (joint.error) issues.push(`${connection.name || "З’єднання"}: ${joint.error}`);
     }
   }
   const cabinets = products.filter((item) => item.type === "cabinet" && validCabinet(item.parameters));
@@ -3017,7 +3051,7 @@ function validateProject(analysis = latestAssemblyAnalysis, collision = undefine
     for (let j = i + 1; j < cabinets.length; j++) {
       const a = cabinets[i], b = cabinets[j];
       if (cabinetModulesOverlap(a, b)) {
-        issues.push(`${a.name} и ${b.name}: габариты изделий пересекаются.`);
+        issues.push(`${a.name} і ${b.name}: габарити виробів перетинаються.`);
       }
     }
   }
@@ -3025,8 +3059,8 @@ function validateProject(analysis = latestAssemblyAnalysis, collision = undefine
   issues.push(...materialThicknessIssues(products.flatMap((product) =>
     getProductParts(product).map((part) => ({ product, part })))));
   const motion = collision ? collision.issues : validateMotionAndZones();
-  issues.push(...motion.filter((issue) => !issue.startsWith("Информация:")));
-  issues.push(...analysis.issues.filter((issue) => !issue.startsWith("Информация:")));
+  issues.push(...motion.filter((issue) => !issue.startsWith("Інформація:")));
+  issues.push(...analysis.issues.filter((issue) => !issue.startsWith("Інформація:")));
   return [...new Set(issues)];
 }
 
@@ -3034,17 +3068,17 @@ function displayGeometryIssues(issues) {
   const message = byId("assembly-message");
   message.className = issues.length ? "error" : "valid";
   message.textContent = issues.length
-    ? `Проверка выявила ${issues.length} замечаний:\n${issues.slice(0, 5).join("\n")}${issues.length > 5 ? "\n…" : ""}`
-    : "Проверка габаритов и пересечений пройдена. Это предварительная геометрическая проверка, не производственный допуск.";
+    ? `Перевірка виявила ${issues.length} зауважень:\n${issues.slice(0, 5).join("\n")}${issues.length > 5 ? "\n…" : ""}`
+    : "Перевірку габаритів і перетинів пройдено. Це попередня геометрична перевірка, а не виробничий допуск.";
   const report = byId("collision-report");
   if (report) {
     const findings = latestCollisionIssues;
-    const warnings = findings.filter((item) => !item.startsWith("Информация:"));
-    const information = findings.filter((item) => item.startsWith("Информация:"));
+    const warnings = findings.filter((item) => !item.startsWith("Інформація:"));
+    const information = findings.filter((item) => item.startsWith("Інформація:"));
     report.className = warnings.length ? "error" : "valid";
     report.textContent = warnings.length
-      ? `Результат расширенной проверки: ${warnings.length} замечаний.\n${warnings.slice(0, 30).map((item) => `• ${item}`).join("\n")}${warnings.length > 30 ? "\n… показаны первые 30" : ""}\n\nПроверка основана на прямоугольных объёмах и дискретных шагах; это не подтверждение производственной пригодности.`
-      : `Препятствий на проверенных траекториях не обнаружено. Результат предварительный; проверьте реальные зазоры и данные фурнитуры.${information.length ? `\n${information.join("\n")}` : ""}`;
+      ? `Результат розширеної перевірки: ${warnings.length} зауважень.\n${warnings.slice(0, 30).map((item) => `• ${item}`).join("\n")}${warnings.length > 30 ? "\n… показані перші 30" : ""}\n\nПеревірка ґрунтується на прямокутних об’ємах і дискретних кроках; це не підтвердження виробничої придатності.`
+      : `Перешкод на перевірених траєкторіях не виявлено. Результат попередній; перевірте реальні зазори та дані фурнітури.${information.length ? `\n${information.join("\n")}` : ""}`;
   }
 }
 
@@ -3167,7 +3201,7 @@ function dependencyRules() {
     openings: (product) => product.parameters.layout
       ? resolveLayout(product.parameters.layout, cabinetInterior(product.parameters), product.parameters.thickness).openings
       : cabinetSections(product.parameters),
-    scope: (product) => validCabinet(product.parameters) ? null : "Параметры корпуса вне области правил построения.",
+    scope: (product) => validCabinet(product.parameters) ? null : "Параметри корпуса поза областю правил побудови.",
     panels: (product) => {
       if (!cache.has(product.id)) cache.set(product.id, generatedParts(product));
       return cache.get(product.id);
@@ -3258,7 +3292,7 @@ function drawModel(parts = new Map()) {
   if (byId("assembly-plan").open && projectResources.collisionSettings.showSweptEnvelope) {
     for (const { operation, zone } of latestAssemblyAnalysis.zones) {
       const hasIssue = latestAssemblyAnalysis.issues.some((issue) =>
-        !issue.startsWith("Информация:") && issue.startsWith(`${operation.name}:`));
+        !issue.startsWith("Інформація:") && issue.startsWith(`${operation.name}:`));
       addOverlayBox(zone, hasIssue ? 0xff625d : 0x65d6a5, 0.11);
     }
   }
@@ -3320,8 +3354,8 @@ function renderUndoControls() {
   if (!undoButton || !redoButton) return;
   undoButton.disabled = !undoHistory.undoCount;
   redoButton.disabled = !undoHistory.redoCount;
-  undoButton.title = `Отменить (Ctrl+Z) · шагов: ${undoHistory.undoCount}`;
-  redoButton.title = `Повторить (Ctrl+Y) · шагов: ${undoHistory.redoCount}`;
+  undoButton.title = `Скасувати (Ctrl+Z) · кроків: ${undoHistory.undoCount}`;
+  redoButton.title = `Повторити (Ctrl+Y) · кроків: ${undoHistory.redoCount}`;
 }
 
 function stepUndoHistory(direction) {
@@ -3436,7 +3470,7 @@ function updateProjectSpecification() {
     groups.set(key, row);
   }
   byId("parts").innerHTML = [...groups.values()]
-    .map((row) => `<tr><td>${escapeHtmlText(row.name)}</td><td>${row.size}</td><td>${row.quantity}</td></tr>`)
+    .map((row) => `<tr><td>${escapeHtmlText(partLabel(row.name))}</td><td>${row.size}</td><td>${row.quantity}</td></tr>`)
     .join("");
   const p = product.parameters;
   const area = items.filter((part) => part.material !== "ХДФ")
@@ -3463,7 +3497,7 @@ function getProductParts(product) {
 
 function materialLabel(material) {
   return projectResources.materials.find((item) => item.code === material)?.name ||
-    ({ oak: "Дуб натуральный", white: "Белый", graphite: "Графит", "ЛДСП": "ЛДСП", "ХДФ": "ХДФ" })[material] || material || "Не указан";
+    ({ oak: "Дуб натуральний", white: "Білий", graphite: "Графіт", "ЛДСП": "ЛДСП", "ХДФ": "ХДФ" })[material] || material || "Не вказано";
 }
 
 function materialDisplayColor(code, fallback = colors.oak, materials = projectResources.materials) {
@@ -3476,7 +3510,7 @@ function materialDisplayColor(code, fallback = colors.oak, materials = projectRe
 function caseMaterialOptions(current) {
   const options = projectResources.materials.filter((item) => item.code !== "hdf")
     .map((item) => [item.code, item.name]);
-  if (current && !options.some(([code]) => code === current)) options.push([current, `${current} — нет в каталоге`]);
+  if (current && !options.some(([code]) => code === current)) options.push([current, `${current} — немає в каталозі`]);
   return options;
 }
 
@@ -3497,7 +3531,7 @@ function materialThicknessIssues(entries, materials = projectResources.materials
   for (const { product, part } of entries) {
     const material = materials.find((item) => item.code === projectMaterialCode(product, part));
     if (material?.thickness > 0 && Math.abs(part.thickness - material.thickness) > 0.001) {
-      issues.push(`${product.name} · ${part.name}: толщина детали ${part.thickness} мм не совпадает с толщиной материала «${material.name}» ${material.thickness} мм.`);
+      issues.push(`${product.name} · ${partLabel(part.name)}: товщина деталі ${part.thickness} мм не збігається з товщиною матеріалу «${material.name}» ${material.thickness} мм.`);
     }
   }
   return issues;
@@ -3505,16 +3539,16 @@ function materialThicknessIssues(entries, materials = projectResources.materials
 
 function partEdgeLabel(part) {
   return ["L1", "L2", "W1", "W2"]
-    .map((label, index) => `${label}:${part.edges?.[index] ? "да" : "нет"}`)
+    .map((label, index) => `${label}:${part.edges?.[index] ? "так" : "ні"}`)
     .join(", ");
 }
 
 function componentReference(product, component) {
   const point = component.installationPoint;
   const parts = getProductParts(product);
-  const nameOf = (id) => findPartById(parts, id)?.name || id || "не указана";
+  const nameOf = (id) => findPartById(parts, id)?.name || id || "не вказана";
   if (point.kind === "joint-edge") {
-    return `Общее ребро: ${nameOf(point.partAId)} / ${nameOf(point.partBId)}; отступ ${point.edgeInset} мм; позиция ${(point.distribution?.index ?? 0) + 1}/${point.distribution?.count ?? 1}`;
+    return `Спільне ребро: ${nameOf(point.partAId)} / ${nameOf(point.partBId)}; відступ ${point.edgeInset} мм; позиція ${(point.distribution?.index ?? 0) + 1}/${point.distribution?.count ?? 1}`;
   }
   return `${nameOf(point.partId)}; ${point.reference}`;
 }
@@ -3544,7 +3578,7 @@ function addLiftSpecificationItem(record, calculationId = null) {
     article: candidate.article ?? null,
     summary: record.summary,
     quantity: candidate.quantity,
-    unit: candidate.unit || (record.system === "giff" ? "шт." : "позиция"),
+    unit: candidate.unit || (record.system === "giff" ? "шт." : "позиція"),
     addedAt: new Date().toISOString(),
   };
   editResources((resources) => {
@@ -3565,11 +3599,11 @@ function removeLiftSpecificationItem(id) {
 
 function specificationRows() {
   const rows = [[
-    "Тип записи", "Изделие_ID", "Изделие", "Элемент_ID", "Наименование", "Материал",
-    "Длина_X_мм", "Ширина_Z_мм", "Толщина_Y_мм", "Диаметр_мм", "Ширина_мм", "Высота_мм",
-    "Кромки_L1_L2_W1_W2", "Количество", "Группа", "Тип", "Модель_артикул",
-    "Ссылка_на_элементы", "Операции", "Единица", "Валюта", "Поставщик", "Цена", "Технические_свойства",
-    "Канал_данных", "Источник_данных", "Статус_цены", "Источник_цены", "Дата_цены", "Цена_действует_до",
+    "Тип запису", "Виріб_ID", "Виріб", "Елемент_ID", "Найменування", "Матеріал",
+    "Довжина_X_мм", "Ширина_Z_мм", "Товщина_Y_мм", "Діаметр_мм", "Ширина_мм", "Висота_мм",
+    "Крайки_L1_L2_W1_W2", "Кількість", "Група", "Тип", "Модель_артикул",
+    "Посилання_на_елементи", "Операції", "Одиниця", "Валюта", "Постачальник", "Ціна", "Технічні_властивості",
+    "Канал_даних", "Джерело_даних", "Статус_ціни", "Джерело_ціни", "Дата_ціни", "Ціна_діє_до",
   ]];
   for (const product of products) {
     if (/^3860-[12]SB$/.test(product.parameters?.construction?.id)) {
@@ -3590,12 +3624,12 @@ function specificationRows() {
     }
     const parts = getProductParts(product);
     const sourceLabel = product.sourceInfo?.kind === "external-csv"
-      ? "Внешний CSV"
+      ? "Зовнішній CSV"
       : product.sourceInfo?.kind === "personal-library"
-        ? "Личная библиотека"
+        ? "Особиста бібліотека"
         : product.sourceInfo?.kind === "builtin-library"
-          ? "Библиотека FURNIX"
-          : "Проект FURNIX";
+          ? "Бібліотека FURNIX"
+          : "Проєкт FURNIX";
     const sourceName = product.sourceInfo?.reference
       ? `${product.sourceInfo.reference} (${product.sourceInfo.name})`
       : product.sourceInfo?.name || "";
@@ -3603,9 +3637,9 @@ function specificationRows() {
       const materialCode = projectMaterialCode(product, part);
       const materialData = projectResources.materials.find((item) => item.code === materialCode);
       rows.push([
-        "Деталь", product.id, product.name, part.id, part.name, materialData?.name || materialLabel(part.material || product.parameters.color),
+        "Деталь", product.id, product.name, part.id, partLabel(part.name), materialData?.name || materialLabel(part.material || product.parameters.color),
         part.length, part.width, part.thickness, "", "", "", partEdgeLabel(part), 1,
-        "", "", "", "", "Не заданы в модели", materialData?.unit || "", materialData?.currency || "",
+        "", "", "", "", "Не задані в моделі", materialData?.unit || "", materialData?.currency || "",
         materialData?.supplier || "", materialData?.price ?? "", materialData?.technology || "",
         sourceLabel, sourceName, materialData?.priceStatus || "needs-review",
         materialData?.priceSource || "", materialData?.priceDate || "", materialData?.priceValidUntil || "",
@@ -3613,23 +3647,23 @@ function specificationRows() {
     }
     for (const component of product.hardwareComponents || []) {
       rows.push([
-        "Фурнитура", product.id, product.name, component.id, `${hardwareTypeLabels[component.type] || component.type}: ${component.model}`,
-        "Металл", component.dimensions.length ?? "", "", "", component.dimensions.diameter ?? "",
+        "Фурнітура", product.id, product.name, component.id, `${hardwareTypeLabels[component.type] || component.type}: ${component.model}`,
+        "Метал", component.dimensions.length ?? "", "", "", component.dimensions.diameter ?? "",
         component.dimensions.width ?? "", component.dimensions.height ?? "", "", 1,
         hardwareCategoryLabels[component.category] || component.category, component.type, component.model,
-        componentReference(product, component), "Отверстия и операции не заданы", "", "", "", "", "",
+        componentReference(product, component), "Отвори та операції не задані", "", "", "", "", "",
         sourceLabel, sourceName, "", "", "", "",
       ]);
     }
   }
   for (const item of projectResources.liftSpecificationItems || []) {
     rows.push([
-      "Подъёмник", "lift", item.systemName, item.id, item.modelName, "",
+      "Підйомник", "lift", item.systemName, item.id, item.modelName, "",
       "", "", "", "", "", "", "", item.quantity,
-      "Подъёмники", item.system, item.article || "", item.summary,
-      "Производственные операции не заданы", item.unit, "", "Häfele / GIFF", "",
+      "Підйомники", item.system, item.article || "", item.summary,
+      "Виробничі операції не задані", item.unit, "", "Häfele / GIFF", "",
       JSON.stringify({ system: item.system, summary: item.summary, calculationId: item.calculationId }),
-      "FURNIX", "Сохранённый расчёт подъёмника", "needs-review", "", "", "",
+      "FURNIX", "Збережений розрахунок підйомника", "needs-review", "", "", "",
     ]);
   }
   return rows;
@@ -3650,24 +3684,24 @@ function resourceForm() {
   form.elements.namedItem("revision").replaceChildren(...projectResources.history.map((item) => {
     const option = document.createElement("option");
     option.value = item.revision;
-    option.textContent = `Редакция ${item.revision} · ${item.savedAt}`;
+    option.textContent = `Редакція ${item.revision} · ${item.savedAt}`;
     return option;
   }));
   const catalog = byId("material-catalog");
-  catalog.innerHTML = `<p>Цена и ее источник вводятся вручную или подставляются из прайс-листа ниже. Для включения в расчет материалов используйте цену за лист; неподтвержденные цены не считаются подтвержденной сметой.</p>
+  catalog.innerHTML = `<p>Ціна та її джерело вводяться вручну або підставляються з прайс-листа нижче. Для включення в розрахунок матеріалів використовуйте ціну за лист; непідтверджені ціни не вважаються підтвердженим кошторисом.</p>
     <div id="material-add">
-      <strong>Новый материал</strong>
+      <strong>Новий матеріал</strong>
       <label>Код<input id="material-new-code" maxlength="40" placeholder="egger-w1000"></label>
-      <label>Название<input id="material-new-name" maxlength="120" placeholder="ЛДСП Egger W1000 белый"></label>
-      <label>Толщина, мм<input id="material-new-thickness" type="number" min="0" max="100" step="0.1"></label>
+      <label>Назва<input id="material-new-name" maxlength="120" placeholder="ЛДСП Egger W1000 білий"></label>
+      <label>Товщина, мм<input id="material-new-thickness" type="number" min="0" max="100" step="0.1"></label>
       <label>Лист X, мм<input id="material-new-sheet-width" type="number" min="0" max="10000" step="1"></label>
       <label>Лист Y, мм<input id="material-new-sheet-length" type="number" min="0" max="10000" step="1"></label>
-      <label>Текстура<select id="material-new-grain"><option value="directional">Направленная</option><option value="none">Не учитывать</option></select></label>
-      <label>Цвет в 3D<input id="material-new-color" type="color" value="#c8c8c8"></label>
-      <button type="button" id="material-add-button">Добавить материал</button>
-      <p class="note">Код — латиница, цифры, «-» и «_», до 40 символов; после добавления не меняется. Толщина 0 или пусто — не задана. Пустой формат листа — используется формат из основных настроек.</p>
+      <label>Текстура<select id="material-new-grain"><option value="directional">Спрямована</option><option value="none">Не враховувати</option></select></label>
+      <label>Колір у 3D<input id="material-new-color" type="color" value="#c8c8c8"></label>
+      <button type="button" id="material-add-button">Додати матеріал</button>
+      <p class="note">Код — латиниця, цифри, «-» і «_», до 40 символів; після додавання не змінюється. Товщина 0 або порожньо — не задана. Порожній формат листа — використовується формат з основних налаштувань.</p>
     </div>
-    <table><thead><tr><th>Материал</th><th>Толщина, мм</th><th>Цвет 3D</th><th>Ед.</th><th>Валюта</th><th>Поставщик</th><th>Цена</th><th>Статус цены</th><th>Источник</th><th>Дата цены</th><th>Действует до</th><th>Текстура</th><th>Лист X</th><th>Лист Y</th><th>Тех. свойства</th></tr></thead>
+    <table><thead><tr><th>Матеріал</th><th>Товщина, мм</th><th>Колір 3D</th><th>Од.</th><th>Валюта</th><th>Постачальник</th><th>Ціна</th><th>Статус ціни</th><th>Джерело</th><th>Дата ціни</th><th>Діє до</th><th>Текстура</th><th>Лист X</th><th>Лист Y</th><th>Тех. властивості</th></tr></thead>
     <tbody>${projectResources.materials.map(materialRowHtml).join("")}</tbody></table>`;
   for (const material of projectResources.materials) {
     const row = catalog.querySelector(`tr[data-material="${CSS.escape(material.code)}"]`);
@@ -3690,24 +3724,24 @@ function materialRowHtml(material) {
     ? material.color
     : `#${materialDisplayColor(material.code, colors.oak, []).toString(16).padStart(6, "0")}`;
   return `<tr data-material="${escapeHtmlText(material.code)}">
-      <td><input data-field="name" maxlength="120" value="${escapeHtmlText(material.name)}" aria-label="Название материала ${escapeHtmlText(material.code)}"><br><small>${escapeHtmlText(material.code)}</small>
-        ${material.code === "hdf" ? "<br><small>задние стенки</small>" : `<br><button type="button" data-material-remove="${escapeHtmlText(material.code)}">Удалить</button>`}</td>
-      <td><input data-field="thickness" type="number" min="0" max="100" step="0.1" value="${escapeHtmlText(material.thickness || "")}" aria-label="Толщина ${escapeHtmlText(material.name)}"></td>
-      <td><input data-field="color" type="color" value="${escapeHtmlText(color)}" aria-label="Цвет в 3D ${escapeHtmlText(material.name)}"></td>
-      <td><input data-field="unit" value="${escapeHtmlText(material.unit)}" aria-label="Единица ${escapeHtmlText(material.name)}"></td>
+      <td><input data-field="name" maxlength="120" value="${escapeHtmlText(material.name)}" aria-label="Назва матеріалу ${escapeHtmlText(material.code)}"><br><small>${escapeHtmlText(material.code)}</small>
+        ${material.code === "hdf" ? "<br><small>задні стінки</small>" : `<br><button type="button" data-material-remove="${escapeHtmlText(material.code)}">Видалити</button>`}</td>
+      <td><input data-field="thickness" type="number" min="0" max="100" step="0.1" value="${escapeHtmlText(material.thickness || "")}" aria-label="Товщина ${escapeHtmlText(material.name)}"></td>
+      <td><input data-field="color" type="color" value="${escapeHtmlText(color)}" aria-label="Колір у 3D ${escapeHtmlText(material.name)}"></td>
+      <td><input data-field="unit" value="${escapeHtmlText(material.unit)}" aria-label="Одиниця ${escapeHtmlText(material.name)}"></td>
       <td><input data-field="currency" value="${escapeHtmlText(material.currency)}" aria-label="Валюта ${escapeHtmlText(material.name)}"></td>
-      <td><input data-field="supplier" value="${escapeHtmlText(material.supplier)}" aria-label="Поставщик ${escapeHtmlText(material.name)}"></td>
-      <td><input data-field="price" type="number" min="0" step="any" value="${escapeHtmlText(material.price)}" aria-label="Цена ${escapeHtmlText(material.name)}"></td>
-      <td><select data-field="priceStatus" aria-label="Статус цены ${escapeHtmlText(material.name)}">
-        <option value="needs-review">Требует проверки</option><option value="confirmed">Подтверждена вручную</option>
-        <option value="expired">Устарела</option></select></td>
-      <td><input data-field="priceSource" maxlength="500" value="${escapeHtmlText(material.priceSource || "")}" aria-label="Источник цены ${escapeHtmlText(material.name)}"></td>
-      <td><input data-field="priceDate" type="date" value="${escapeHtmlText(material.priceDate || "")}" aria-label="Дата цены ${escapeHtmlText(material.name)}"></td>
-      <td><input data-field="priceValidUntil" type="date" value="${escapeHtmlText(material.priceValidUntil || "")}" aria-label="Срок действия цены ${escapeHtmlText(material.name)}"></td>
-      <td><select data-field="grain" aria-label="Текстура ${escapeHtmlText(material.name)}"><option value="directional">Направленная</option><option value="none">Не учитывать</option></select></td>
+      <td><input data-field="supplier" value="${escapeHtmlText(material.supplier)}" aria-label="Постачальник ${escapeHtmlText(material.name)}"></td>
+      <td><input data-field="price" type="number" min="0" step="any" value="${escapeHtmlText(material.price)}" aria-label="Ціна ${escapeHtmlText(material.name)}"></td>
+      <td><select data-field="priceStatus" aria-label="Статус ціни ${escapeHtmlText(material.name)}">
+        <option value="needs-review">Потребує перевірки</option><option value="confirmed">Підтверджена вручну</option>
+        <option value="expired">Застаріла</option></select></td>
+      <td><input data-field="priceSource" maxlength="500" value="${escapeHtmlText(material.priceSource || "")}" aria-label="Джерело ціни ${escapeHtmlText(material.name)}"></td>
+      <td><input data-field="priceDate" type="date" value="${escapeHtmlText(material.priceDate || "")}" aria-label="Дата ціни ${escapeHtmlText(material.name)}"></td>
+      <td><input data-field="priceValidUntil" type="date" value="${escapeHtmlText(material.priceValidUntil || "")}" aria-label="Термін дії ціни ${escapeHtmlText(material.name)}"></td>
+      <td><select data-field="grain" aria-label="Текстура ${escapeHtmlText(material.name)}"><option value="directional">Спрямована</option><option value="none">Не враховувати</option></select></td>
       <td><input data-field="sheetWidth" type="number" min="0" max="10000" step="1" value="${escapeHtmlText(material.sheetWidth || "")}" aria-label="Лист X ${escapeHtmlText(material.name)}"></td>
       <td><input data-field="sheetLength" type="number" min="0" max="10000" step="1" value="${escapeHtmlText(material.sheetLength || "")}" aria-label="Лист Y ${escapeHtmlText(material.name)}"></td>
-      <td><input data-field="technology" value="${escapeHtmlText(material.technology || "")}" aria-label="Технологические свойства ${escapeHtmlText(material.name)}"></td>
+      <td><input data-field="technology" value="${escapeHtmlText(material.technology || "")}" aria-label="Технологічні властивості ${escapeHtmlText(material.name)}"></td>
     </tr>`;
 }
 
@@ -3718,16 +3752,16 @@ function newCatalogMaterial(values, existingCodes) {
   const sheetWidth = values.sheetWidth === "" ? 0 : Number(values.sheetWidth);
   const sheetLength = values.sheetLength === "" ? 0 : Number(values.sheetLength);
   if (!materialCodePattern.test(code)) {
-    throw new Error("Код материала: латиница в нижнем регистре, цифры, «-» и «_», до 40 символов.");
+    throw new Error("Код матеріалу: латиниця в нижньому регістрі, цифри, «-» і «_», до 40 символів.");
   }
-  if (existingCodes.includes(code)) throw new Error(`Материал с кодом «${code}» уже есть в каталоге.`);
-  if (!name || name.length > 120) throw new Error("Укажите название материала (до 120 символов).");
-  if (!Number.isFinite(thickness) || thickness < 0 || thickness > 100) throw new Error("Толщина материала — от 0 до 100 мм.");
+  if (existingCodes.includes(code)) throw new Error(`Матеріал із кодом «${code}» уже є в каталозі.`);
+  if (!name || name.length > 120) throw new Error("Укажіть назву матеріалу (до 120 символів).");
+  if (!Number.isFinite(thickness) || thickness < 0 || thickness > 100) throw new Error("Товщина матеріалу — від 0 до 100 мм.");
   if (![sheetWidth, sheetLength].every((value) => Number.isFinite(value) && value >= 0 && value <= 10000)) {
-    throw new Error("Формат листа — от 0 до 10000 мм.");
+    throw new Error("Формат листа — від 0 до 10000 мм.");
   }
-  if (!["directional", "none"].includes(values.grain)) throw new Error("Выберите текстуру материала.");
-  if (!materialColorPattern.test(values.color)) throw new Error("Цвет в 3D задаётся в виде #rrggbb.");
+  if (!["directional", "none"].includes(values.grain)) throw new Error("Виберіть текстуру матеріалу.");
+  if (!materialColorPattern.test(values.color)) throw new Error("Колір у 3D задається у вигляді #rrggbb.");
   return {
     code, name, thickness, color: values.color.toLowerCase(),
     unit: "лист", currency: "", supplier: "", price: "", priceSource: "", priceDate: "", priceValidUntil: "",
@@ -3795,21 +3829,21 @@ async function loadPriceListIndex() {
     const response = await fetch("prices/index.json", { cache: "no-store" });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const index = await response.json();
-    if (!validPriceListIndex(index)) throw new Error("формат индекса не распознан");
+    if (!validPriceListIndex(index)) throw new Error("формат індексу не розпізнано");
     priceListIndex = index;
     const select = byId("price-list-select");
     addSelectOptions(select, index.lists.map((entry, position) => [String(position),
-      `${entry.category} · ${entry.supplier} · ${entry.stats.items} поз. · файл от ${entry.fileDate}`]), select.value);
+      `${entry.category} · ${entry.supplier} · ${entry.stats.items} поз. · файл від ${entry.fileDate}`]), select.value);
     sources.textContent = index.lists.length
-      ? `Установлено прайс-листов: ${index.lists.length}, позиций: ${index.lists.reduce((sum, entry) => sum + entry.stats.items, 0)}. Валюта: ${[...new Set(index.lists.map((entry) => entry.currency))].join(", ")}. Без единицы измерения: ${index.lists.reduce((sum, entry) => sum + (entry.stats.withoutUnit || 0), 0)} поз., без цены: ${index.lists.reduce((sum, entry) => sum + (entry.stats.withoutPrice || 0), 0)} поз. — такие позиции не используются в расчётах, пока не будут уточнены.`
-      : "Прайс-листы не установлены.";
+      ? `Установлено прайс-листів: ${index.lists.length}, позицій: ${index.lists.reduce((sum, entry) => sum + entry.stats.items, 0)}. Валюта: ${[...new Set(index.lists.map((entry) => entry.currency))].join(", ")}. Без одиниці виміру: ${index.lists.reduce((sum, entry) => sum + (entry.stats.withoutUnit || 0), 0)} поз., без ціни: ${index.lists.reduce((sum, entry) => sum + (entry.stats.withoutPrice || 0), 0)} поз. — такі позиції не використовуються в розрахунках, доки не будуть уточнені.`
+      : "Прайс-листи не встановлені.";
   } catch (error) {
     priceListIndex = null;
-    sources.textContent = `Прайс-листы не загружены (${error.message}). Откройте FURNIX через локальный сервер и проверьте папку prices/.`;
+    sources.textContent = `Прайс-листи не завантажені (${error.message}). Відкрийте FURNIX через локальний сервер і перевірте папку prices/.`;
   }
   try {
     const entries = priceListIndex?.lists.filter(entry => entry.category === "Мебельная фурнитура") || [];
-    if (!entries.length) throw new Error("Прайс мебельной фурнитуры недоступен.");
+    if (!entries.length) throw new Error("Прайс меблевої фурнітури недоступний.");
     const lists = await Promise.all(entries.map(loadPriceList));
     constructionCatalogs.set("KRONAS", {items: lists.flatMap(list => list.items)});
   } catch (error) {
@@ -3825,10 +3859,10 @@ async function loadAdditionalHardwareCatalogs() {
         const response = await fetch(source.path);
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const data = await response.json();
-        if (data.supplier !== id || !Array.isArray(data.items)) throw new Error("неизвестный формат");
+        if (data.supplier !== id || !Array.isArray(data.items)) throw new Error("невідомий формат");
         constructionCatalogs.set(id, {items: data.items.map(item => ({...item, manufacturer: data.supplier}))});
       } catch (error) {
-        constructionCatalogs.set(id, {error: `Каталог ${id} не загружен (${error.message}).`});
+        constructionCatalogs.set(id, {error: `Каталог ${id} не завантажений (${error.message}).`});
       }
     }));
   syncConstructionOptionsUi();
@@ -3837,9 +3871,9 @@ async function loadAdditionalHardwareCatalogs() {
 async function loadPriceList(entry) {
   if (!priceListCache.has(entry.path)) {
     const response = await fetch(`prices/${entry.path}`, { cache: "no-store" });
-    if (!response.ok) throw new Error(`прайс «${entry.category}» не загружен (HTTP ${response.status})`);
+    if (!response.ok) throw new Error(`прайс «${entry.category}» не завантажений (HTTP ${response.status})`);
     const list = await response.json();
-    if (!validPriceList(list)) throw new Error(`прайс «${entry.category}» имеет неизвестный формат`);
+    if (!validPriceList(list)) throw new Error(`прайс «${entry.category}» має невідомий формат`);
     priceListCache.set(entry.path, list);
   }
   return priceListCache.get(entry.path);
@@ -3863,27 +3897,27 @@ async function renderPriceListResults() {
     const found = searchPriceItems(list.items, query);
     if (!query.trim()) {
       results.replaceChildren();
-      status.textContent = `Прайс «${list.category}»: ${list.items.length} позиций. Введите артикул или слова из названия.`;
+      status.textContent = `Прайс «${list.category}»: ${list.items.length} позицій. Введіть артикул або слова з назви.`;
       return;
     }
     const materialOptions = projectResources.materials
       .map((material) => `<option value="${escapeHtmlText(material.code)}">${escapeHtmlText(material.name)}</option>`).join("");
     results.innerHTML = found.items.length
-      ? `<table><thead><tr><th>Артикул</th><th>Название</th><th>Группа</th><th>Цена, ${escapeHtmlText(list.currency)}</th><th>Ед.</th><th>В FURNIX</th></tr></thead><tbody>${found.items.map((item) => `<tr>
+      ? `<table><thead><tr><th>Артикул</th><th>Назва</th><th>Група</th><th>Ціна, ${escapeHtmlText(list.currency)}</th><th>Од.</th><th>У FURNIX</th></tr></thead><tbody>${found.items.map((item) => `<tr>
         <td>${escapeHtmlText(item.article)}</td>
         <td>${escapeHtmlText(item.name)}</td>
         <td>${escapeHtmlText(item.group || "")}</td>
-        <td>${item.price === null ? "нет цены" : escapeHtmlText(item.price)}</td>
-        <td>${item.unit === null ? "не указана" : escapeHtmlText(item.unit)}</td>
+        <td>${item.price === null ? "немає ціни" : escapeHtmlText(item.price)}</td>
+        <td>${item.unit === null ? "не вказана" : escapeHtmlText(item.unit)}</td>
         <td>${priceItemAssignable(item)
-          ? `<select data-price-material aria-label="Материал для артикула ${escapeHtmlText(item.article)}">${materialOptions}</select><button type="button" data-price-assign="${escapeHtmlText(item.article)}">Назначить материалу</button>`
+          ? `<select data-price-material aria-label="Матеріал для артикула ${escapeHtmlText(item.article)}">${materialOptions}</select><button type="button" data-price-assign="${escapeHtmlText(item.article)}">Призначити матеріалу</button>`
           : "—"}</td>
       </tr>`).join("")}</tbody></table>`
-      : "<p>Ничего не найдено.</p>";
-    status.textContent = `Найдено: ${found.total}${found.total > found.items.length ? `, показаны первые ${found.items.length}` : ""}. Назначить материалу можно плиту с ценой за лист и форматом в названии.`;
+      : "<p>Нічого не знайдено.</p>";
+    status.textContent = `Знайдено: ${found.total}${found.total > found.items.length ? `, показані перші ${found.items.length}` : ""}. Призначити матеріалу можна плиту з ціною за лист і форматом у назві.`;
   } catch (error) {
     results.replaceChildren();
-    status.textContent = `Ошибка прайс-листа: ${error.message}.`;
+    status.textContent = `Помилка прайс-листа: ${error.message}.`;
   }
 }
 
@@ -3893,7 +3927,7 @@ async function assignPriceItemToMaterial(article, materialCode) {
   const status = byId("price-list-status");
   const row = byId("material-catalog").querySelector(`tr[data-material="${CSS.escape(materialCode)}"]`);
   if (!item || !priceItemAssignable(item) || !row) {
-    status.textContent = "Позицию нельзя назначить материалу: нужна плита с ценой за лист и форматом в названии.";
+    status.textContent = "Позицію не можна призначити матеріалу: потрібна плита з ціною за лист і форматом у назві.";
     return;
   }
   const fields = priceItemMaterialFields(item, list);
@@ -3906,9 +3940,9 @@ async function assignPriceItemToMaterial(article, materialCode) {
     .filter((part) => projectMaterialCode(product, part) === materialCode)
     .map((part) => part.thickness)))];
   const thicknessNote = usedThicknesses.length && !usedThicknesses.includes(item.attributes.thickness)
-    ? `\nВнимание: в прайсе толщина ${item.attributes.thickness} мм, а детали проекта из этого материала имеют толщину ${usedThicknesses.join(", ")} мм. Проверьте, та ли позиция выбрана.`
+    ? `\nУвага: у прайсі товщина ${item.attributes.thickness} мм, а деталі проєкту з цього матеріалу мають товщину ${usedThicknesses.join(", ")} мм. Перевірте, чи ту позицію вибрано.`
     : "";
-  status.textContent = `Материал «${material?.name || materialCode}»: подставлены цена ${item.price} ${list.currency} за лист, формат ${item.attributes.sheetWidth}×${item.attributes.sheetLength} мм, поставщик ${list.supplier}, источник — арт. ${item.article}, дата файла ${list.fileDate}. Статус цены — «Требует проверки». Нажмите «Сохранить ресурсы и настройки», чтобы записать изменения в проект.${thicknessNote}`;
+  status.textContent = `Матеріал «${material?.name || materialCode}»: підставлені ціна ${item.price} ${list.currency} за лист, формат ${item.attributes.sheetWidth}×${item.attributes.sheetLength} мм, постачальник ${list.supplier}, джерело — арт. ${item.article}, дата файлу ${list.fileDate}. Статус ціни — «Потребує перевірки». Натисніть «Зберегти ресурси та налаштування», щоб записати зміни в проєкт.${thicknessNote}`;
 }
 
 byId("price-list-select").addEventListener("change", renderPriceListResults);
@@ -3942,7 +3976,7 @@ function readResourceForm() {
       cutSettings.minRemnant < 0 || cutSettings.minRemnant > 3000 ||
       cutSettings.machineLength < 0 || cutSettings.machineLength > 10000 ||
       cutSettings.machineWidth < 0 || cutSettings.machineWidth > 10000) {
-    throw new Error("Проверьте припуск, минимальный остаток и ограничения станка.");
+    throw new Error("Перевірте припуск, мінімальний залишок та обмеження верстата.");
   }
   const materials = [...byId("material-catalog").querySelectorAll("tbody tr")].map((row) => {
     const values = Object.fromEntries([...row.querySelectorAll("[data-field]")].map((input) =>
@@ -3954,7 +3988,7 @@ function readResourceForm() {
     if (!values.name || values.name.length > 120 ||
         !Number.isFinite(thickness) || thickness < 0 || thickness > 100 ||
         !materialColorPattern.test(values.color)) {
-      throw new Error(`Материал «${row.dataset.material}»: проверьте название, толщину (0–100 мм) и цвет.`);
+      throw new Error(`Матеріал «${row.dataset.material}»: перевірте назву, товщину (0–100 мм) і колір.`);
     }
     if (!values.unit || values.unit.length > 20 || values.currency.length > 8 ||
         values.supplier.length > 120 || values.technology.length > 200 ||
@@ -3966,7 +4000,7 @@ function readResourceForm() {
         !Number.isFinite(sheetWidth) || !Number.isFinite(sheetLength) ||
         sheetWidth < 0 || sheetWidth > 10000 || sheetLength < 0 || sheetLength > 10000 ||
         !["directional", "none"].includes(values.grain)) {
-      throw new Error("Проверьте единицы, валюту, поставщика, цену и технические свойства материала.");
+      throw new Error("Перевірте одиниці, валюту, постачальника, ціну та технічні властивості матеріалу.");
     }
     const source = projectResources.materials.find((item) => item.code === row.dataset.material);
     return {
@@ -3990,13 +4024,13 @@ function readResourceForm() {
     };
   });
   const codes = materials.map((material) => material.code);
-  if (!codes.includes("hdf")) throw new Error("Материал hdf нужен для задних стенок и не может быть удалён.");
+  if (!codes.includes("hdf")) throw new Error("Матеріал hdf потрібен для задніх стінок і не може бути видалений.");
   const used = [...new Set(products.flatMap((product) =>
     getProductParts(product).map((part) => projectMaterialCode(product, part))))];
   const missing = used.filter((code) => !codes.includes(code) &&
     projectResources.materials.some((material) => material.code === code));
   if (missing.length) {
-    throw new Error(`Материал ${missing.map((code) => `«${code}»`).join(", ")} используется в проекте и не может быть удалён. Сначала смените материал корпусов и деталей.`);
+    throw new Error(`Матеріал ${missing.map((code) => `«${code}»`).join(", ")} використовується в проєкті й не може бути видалений. Спочатку змініть матеріал корпусів і деталей.`);
   }
   const remnants =form.elements.namedItem("remnants").value.split(/\r?\n/)
     .map((line) => line.trim()).filter(Boolean).map((line, index) => {
@@ -4006,14 +4040,14 @@ function readResourceForm() {
           ![thickness, width, length].every(Number.isFinite) ||
           thickness <= 0 || thickness > 100 || width <= 0 || width > 10000 ||
           length <= 0 || length > 10000) {
-        throw new Error(`Некорректный остаток «${line}». Формат: код,толщина,ширина,длина.`);
+        throw new Error(`Некоректний залишок «${line}». Формат: код,товщина,ширина,довжина.`);
       }
       return { id: `remnant-${index + 1}-${material}-${thickness}-${width}-${length}`, material, thickness, width, length };
     });
   if (remnants.some((item) =>
     (cutSettings.machineWidth && item.width > cutSettings.machineWidth) ||
     (cutSettings.machineLength && item.length > cutSettings.machineLength))) {
-    throw new Error("Размер введённого остатка превышает заданные ограничения станка.");
+    throw new Error("Розмір уведеного залишку перевищує задані обмеження верстата.");
   }
   return { cutSettings, materials, remnants };
 }
@@ -4027,9 +4061,9 @@ function saveSupplierProfile() {
   const profile = {
     ...(projectResources.supplierProfile || defaultSupplierProfile()),
     id: String(form.elements.namedItem("supplier-id").value || "custom-supplier").trim() || "custom-supplier",
-    name: String(form.elements.namedItem("supplier-name").value || "").trim() || "Новый подрядчик",
-    country: String(form.elements.namedItem("supplier-country").value || "").trim() || "Не указано",
-    orderChannel: String(form.elements.namedItem("supplier-order").value || "").trim() || "Не указано",
+    name: String(form.elements.namedItem("supplier-name").value || "").trim() || "Новий підрядник",
+    country: String(form.elements.namedItem("supplier-country").value || "").trim() || "Не вказано",
+    orderChannel: String(form.elements.namedItem("supplier-order").value || "").trim() || "Не вказано",
     status: String(form.elements.namedItem("supplier-status").value || "needs-confirmation").trim(),
     services: parseList(form.elements.namedItem("supplier-services").value),
     acceptedFormats: parseList(form.elements.namedItem("supplier-formats").value),
@@ -4040,59 +4074,59 @@ function saveSupplierProfile() {
     }),
   };
   if (!validSupplierProfile(profile)) {
-    throw new Error("Проверьте поля профиля: id, название, страна, канал, услуги и ссылки должны быть корректными.");
+    throw new Error("Перевірте поля профілю: id, назва, країна, канал, послуги та посилання мають бути коректними.");
   }
   editResources((resources) => { resources.supplierProfile = profile; });
   renderSupplierProfile();
   renderEstimateHistory();
-  byId("resource-status").textContent = `Профиль подрядчика ${profile.name} сохранён. Он не считается производственно подтверждённым без проверки актуальной документации и тарифов.`;
+  byId("resource-status").textContent = `Профіль підрядника ${profile.name} збережений. Він не вважається виробничо підтвердженим без перевірки актуальної документації та тарифів.`;
   byId("resource-status").className = "note";
 }
 
 function renderSupplierProfile() {
   const profile = projectResources.supplierProfile || defaultSupplierProfile();
   byId("supplier-profile").innerHTML = `
-    <h3>Профиль подрядчика</h3>
+    <h3>Профіль підрядника</h3>
     <form id="supplier-profile-form">
-      <label>Идентификатор профиля
+      <label>Ідентифікатор профілю
         <input name="supplier-id" value="${escapeHtmlText(profile.id)}" maxlength="80">
       </label>
-      <label>Название подрядчика
+      <label>Назва підрядника
         <input name="supplier-name" value="${escapeHtmlText(profile.name)}" maxlength="120">
       </label>
-      <label>Страна
+      <label>Країна
         <input name="supplier-country" value="${escapeHtmlText(profile.country)}" maxlength="80">
       </label>
-      <label>Канал заказа
+      <label>Канал замовлення
         <input name="supplier-order" value="${escapeHtmlText(profile.orderChannel)}" maxlength="120">
       </label>
       <label>Статус
         <select name="supplier-status">
-          <option value="needs-confirmation" ${profile.status === "needs-confirmation" ? "selected" : ""}>Нужно подтвердить</option>
-          <option value="verified" ${profile.status === "verified" ? "selected" : ""}>Подтверждён</option>
-          <option value="ready-for-test" ${profile.status === "ready-for-test" ? "selected" : ""}>Готов к пилоту</option>
-          <option value="inactive" ${profile.status === "inactive" ? "selected" : ""}>Неактивен</option>
+          <option value="needs-confirmation" ${profile.status === "needs-confirmation" ? "selected" : ""}>Потрібно підтвердити</option>
+          <option value="verified" ${profile.status === "verified" ? "selected" : ""}>Підтверджений</option>
+          <option value="ready-for-test" ${profile.status === "ready-for-test" ? "selected" : ""}>Готовий до пілота</option>
+          <option value="inactive" ${profile.status === "inactive" ? "selected" : ""}>Неактивний</option>
         </select>
       </label>
-      <label>Услуги (через запятую)
+      <label>Послуги (через кому)
         <input name="supplier-services" value="${escapeHtmlText(profile.services.join(", "))}" maxlength="500">
       </label>
-      <label>Поддерживаемые форматы (через запятую)
+      <label>Підтримувані формати (через кому)
         <input name="supplier-formats" value="${escapeHtmlText(profile.acceptedFormats.join(", "))}" maxlength="500">
       </label>
-      <label>Дата последней проверки
+      <label>Дата останньої перевірки
         <input name="supplier-last-verified" type="date" value="${escapeHtmlText(profile.lastVerifiedAt || "")}">
       </label>
-      <label>Ссылки справки (через запятую)
+      <label>Посилання довідки (через кому)
         <input name="supplier-sources" value="${escapeHtmlText(profile.sources.join(", "))}" maxlength="1200">
       </label>
-      <button type="button" id="supplier-profile-save">Сохранить профиль</button>
+      <button type="button" id="supplier-profile-save">Зберегти профіль</button>
     </form>
-    <p class="unverified">Черновик · данные фирмы считаются подтверждёнными только после сверки с реальным профилем подрядчика и актуальными документами.</p>
-    <p>Публично заявленные услуги: ${profile.services.map(escapeHtmlText).join(", ")}. Канал: ${escapeHtmlText(profile.orderChannel)}.</p>
-    <p>В справке опубликован CSV-формат списка деталей; перед производственным заказом сверьте импорт и правила в кабинете подрядчика. FURNIX не отправляет заказ автоматически.</p>
-    <p>Источники справки: ${profile.sources.map((url, index) =>
-    `<a href="${escapeHtmlText(url)}" target="_blank" rel="noopener noreferrer">Источник ${index + 1}</a>`).join(" · ")}</p>`;
+    <p class="unverified">Чернетка · дані фірми вважаються підтвердженими лише після звірки з реальним профілем підрядника та актуальними документами.</p>
+    <p>Публічно заявлені послуги: ${profile.services.map(escapeHtmlText).join(", ")}. Канал: ${escapeHtmlText(profile.orderChannel)}.</p>
+    <p>У довідці опублікований CSV-формат списку деталей; перед виробничим замовленням звірте імпорт і правила в кабінеті підрядника. FURNIX не надсилає замовлення автоматично.</p>
+    <p>Джерела довідки: ${profile.sources.map((url, index) =>
+    `<a href="${escapeHtmlText(url)}" target="_blank" rel="noopener noreferrer">Джерело ${index + 1}</a>`).join(" · ")}</p>`;
   byId("supplier-profile-save")?.addEventListener("click", saveSupplierProfile);
 }
 const selectedEstimateIds = new Set();
@@ -4104,7 +4138,7 @@ function renderEstimateHistory() {
   for (const id of selectedEstimateIds) if (!storedIds.has(id)) selectedEstimateIds.delete(id);
   const archiveButton = byId("estimate-archive-selected");
   if (archiveButton) {
-    archiveButton.textContent = `Архивировать выбранные (${selectedEstimateIds.size})`;
+    archiveButton.textContent = `Архівувати вибрані (${selectedEstimateIds.size})`;
     archiveButton.disabled = !selectedEstimateIds.size;
   }
   root.replaceChildren(...projectResources.estimates.slice().reverse().map((estimate) => {
@@ -4112,14 +4146,14 @@ function renderEstimateHistory() {
     row.className = "estimate-row";
     const totals = estimate.totals.length
       ? estimate.totals.map(({ currency, amount }) => `${amount.toFixed(2)} ${currency}`).join(" · ")
-      : "Нет рассчитанной стоимости";
-    row.innerHTML = `<strong>Смета v${estimate.revision} · ${escapeHtmlText(new Date(estimate.createdAt).toLocaleString())}</strong>
+      : "Немає розрахованої вартості";
+    row.innerHTML = `<strong>Кошторис v${estimate.revision} · ${escapeHtmlText(new Date(estimate.createdAt).toLocaleString())}</strong>
       <span>${estimate.status === "materials-priced"
-    ? "Листовые материалы оценены; смета не полная"
-    : "Черновик с пробелами"} · ${escapeHtmlText(totals)}</span>
-      <label><input type="checkbox" data-select-estimate="${escapeHtmlText(estimate.id)}"${selectedEstimateIds.has(estimate.id) ? " checked" : ""}> выбрать</label>
-      <button type="button" data-export-estimate="${escapeHtmlText(estimate.id)}">Скачать JSON</button>
-      <button type="button" data-archive-estimate="${escapeHtmlText(estimate.id)}">В архив</button>`;
+    ? "Листові матеріали оцінені; кошторис не повний"
+    : "Чернетка з прогалинами"} · ${escapeHtmlText(totals)}</span>
+      <label><input type="checkbox" data-select-estimate="${escapeHtmlText(estimate.id)}"${selectedEstimateIds.has(estimate.id) ? " checked" : ""}> вибрати</label>
+      <button type="button" data-export-estimate="${escapeHtmlText(estimate.id)}">Скачати JSON</button>
+      <button type="button" data-archive-estimate="${escapeHtmlText(estimate.id)}">В архів</button>`;
     return row;
   }));
 }
@@ -4146,16 +4180,16 @@ function estimateArchiveFile(estimates, now = new Date()) {
 
 function estimateArchiveMessage(estimates, fileName, remove) {
   const versions = estimates.slice().sort((a, b) => a.revision - b.revision)
-    .map((estimate) => `v${estimate.revision} от ${new Date(estimate.createdAt).toLocaleString()}`);
-  return `Архивировать ${estimates.length === 1 ? "смету" : `сметы проекта (${estimates.length} шт.)`} в файл ${fileName}?\n\n${versions.join("\n")}\n\n${remove
-    ? "После скачивания эти сметы будут удалены из проекта."
-    : "Сметы останутся в проекте."}`;
+    .map((estimate) => `v${estimate.revision} від ${new Date(estimate.createdAt).toLocaleString()}`);
+  return `Архівувати ${estimates.length === 1 ? "кошторис" : `кошториси проєкту (${estimates.length} шт.)`} у файл ${fileName}?\n\n${versions.join("\n")}\n\n${remove
+    ? "Після скачування ці кошториси будуть видалені з проєкту."
+    : "Кошториси залишаться в проєкті."}`;
 }
 
 // Asks before every archive; returns a status line, or "" when the user declined.
 function archiveEstimates(ids, remove) {
   const chosen = projectResources.estimates.filter((estimate) => ids.includes(estimate.id));
-  if (!chosen.length) throw new Error("Выберите хотя бы одну смету для архива.");
+  if (!chosen.length) throw new Error("Виберіть хоча б один кошторис для архіву.");
   const file = estimateArchiveFile(chosen);
   if (!confirm(estimateArchiveMessage(chosen, file.name, remove))) return "";
   downloadFile(file.name, file.data, "application/json");
@@ -4166,13 +4200,13 @@ function archiveEstimates(ids, remove) {
     });
   }
   for (const id of ids) selectedEstimateIds.delete(id);
-  return `В архив ${file.name}: ${versions}.${remove
-    ? " Сметы удалены из проекта; сохраните проект JSON, чтобы записать изменение на диск."
-    : " Сметы остались в проекте."}`;
+  return `В архів ${file.name}: ${versions}.${remove
+    ? " Кошториси видалені з проєкту; збережіть проєкт JSON, щоб записати зміну на диск."
+    : " Кошториси залишилися в проєкті."}`;
 }
 
 function sheetPriceUnit(unit) {
-  return ["лист", "листы", "листов", "sheet", "sheets"].includes(unit.trim().toLowerCase());
+  return ["лист", "аркуші", "аркушів", "sheet", "sheets"].includes(unit.trim().toLowerCase());
 }
 
 const estimateLimit = 50;
@@ -4184,7 +4218,7 @@ function estimatesRemovedOnAdd(estimates, limit = estimateLimit) {
 
 function estimateRemovalMessage(removed) {
   const oldest = removed[0];
-  return `В проекте хранится не больше ${estimateLimit} смет. Самая старая смета от ${new Date(oldest.createdAt).toLocaleString()} (v${oldest.revision}) будет удалена.${removed.length > 1 ? ` Всего удаляется смет: ${removed.length}.` : ""}\n\nСначала скачать старые сметы файлом?\nOK — скачать и продолжить, Отмена — продолжить без скачивания.`;
+  return `У проєкті зберігається не більше ${estimateLimit} кошторисів. Найстаріший кошторис від ${new Date(oldest.createdAt).toLocaleString()} (v${oldest.revision}) буде видалений.${removed.length > 1 ? ` Усього видаляється кошторисів: ${removed.length}.` : ""}\n\nСпочатку скачати старі кошториси файлом?\nOK — скачати та продовжити, Скасувати — продовжити без скачування.`;
 }
 
 function estimateFile(estimate) {
@@ -4197,7 +4231,7 @@ function estimateFile(estimate) {
 // beforeRemove(removed) is called only when the new version pushes old ones out of the history.
 function makeEstimate(beforeRemove = () => {}) {
   if (cutPlanSignature !== currentCutSignature() || !cutPlanResult.length) {
-    throw new Error("Смету по материалам можно зафиксировать только после актуального расчета раскроя.");
+    throw new Error("Кошторис за матеріалами можна зафіксувати лише після актуального розрахунку розкрою.");
   }
   const { materials, cutSettings } = readResourceForm();
   const now = new Date();
@@ -4211,7 +4245,7 @@ function makeEstimate(beforeRemove = () => {}) {
   const lines = [...sheetCounts].map(([key, quantity]) => {
     const [materialCode, thickness, width, length] = key.split("|");
     const material = materials.find((item) => item.code === materialCode);
-    if (!material) throw new Error(`Материал «${materialCode}» отсутствует в каталоге.`);
+    if (!material) throw new Error(`Матеріал «${materialCode}» відсутній у каталозі.`);
     const expiredByDate = material.priceValidUntil && material.priceValidUntil < today;
     const priceStatus = expiredByDate ? "expired" : (material.priceStatus || "needs-review");
     const unitPrice = material.price !== "" && sheetPriceUnit(material.unit) ? material.price : null;
@@ -4233,10 +4267,10 @@ function makeEstimate(beforeRemove = () => {}) {
       priceDate: material.priceDate || "",
       priceValidUntil: material.priceValidUntil || "",
       excludedReason: priced ? "" : (priceStatus === "expired"
-        ? "Цена просрочена; она сохранена в снимке, но исключена из текущей суммы."
+        ? "Ціна прострочена; вона збережена у знімку, але виключена з поточної суми."
         : unitPrice === null
-          ? "Нужна цена за лист; иная единица не пересчитывается автоматически."
-          : "Не указана валюта."),
+          ? "Потрібна ціна за лист; інша одиниця не перераховується автоматично."
+          : "Не вказана валюта."),
     };
   });
   const currencies = [...new Set(lines.filter((line) => line.amount !== null).map((line) => line.currency))];
@@ -4268,9 +4302,9 @@ function makeEstimate(beforeRemove = () => {}) {
     lines,
     totals,
     exclusions: [
-      "Кромка и услуги раскроя, присадки, фрезеровки не оценены.",
-      "Не включены фурнитура, доставка, налоги и скидки.",
-      "Профиль ВИЯР не подтверждает формат импорта, цены или условия конкретного филиала.",
+      "Крайка та послуги розкрою, присадки, фрезерування не оцінені.",
+      "Не включені фурнітура, доставка, податки та знижки.",
+      "Профіль ВІЯР не підтверджує формат імпорту, ціни чи умови конкретної філії.",
     ],
   };
   const removed = estimatesRemovedOnAdd(projectResources.estimates);
@@ -4493,7 +4527,7 @@ function runSelfChecks() {
   const samplePlan = {
     operations: [{
       id: "op-check-1",
-      name: "Проверка корпуса",
+      name: "Перевірка корпуса",
       kind: "install",
       productId: product.id,
       targetPartId: firstPartId,
@@ -4506,7 +4540,7 @@ function runSelfChecks() {
   };
   const sampleMaterials = [{
     code: "oak",
-    name: "Дуб натуральный ЛДСП",
+    name: "Дуб натуральний ЛДСП",
     unit: "лист",
     currency: "UAH",
     supplier: "Тест",
@@ -4678,15 +4712,15 @@ function runSelfChecks() {
         const local = boundsOf(partLocalBox(part, item));
         return local[0].min >= -p.width / 2 + p.thickness && local[0].max <= -p.thickness / 2;
       }) && poses.length === 16 && poses.every((pose) => !orientedBoxesIntersect(pose, boxOf("Перегородка"))) &&
-        hasIssue(item, "секция для ящиков не задана") &&
-        !hasIssue({ ...item, parameters: { ...p, divider: false } }, "секция для ящиков не задана"),
+        hasIssue(item, "секція для шухляд не задана") &&
+        !hasIssue({ ...item, parameters: { ...p, divider: false } }, "секція для шухляд не задана"),
       shelves: shelves.length === 3 && poses.every((pose) => !shelves.some((box) => orientedBoxesIntersect(pose, box))) &&
         drawerPoses(tallStack).length === 32 &&
         drawerPoses(tallStack).every((pose) => !orientedBoxesIntersect(pose, partBox(generatedParts(tallStack)
           .find((part) => part.name === "Крыша"), tallStack))) &&
-        drawerLayoutIssues(item).every((issue) => !issue.includes("полки над зоной")),
-      doors: doorFront > drawerFront && hasIssue(withDoors, "двери и ящики в одном корпусе") &&
-        !hasIssue(item, "двери и ящики в одном корпусе"),
+        drawerLayoutIssues(item).every((issue) => !issue.includes("полиці над зоною")),
+      doors: doorFront > drawerFront && hasIssue(withDoors, "двері та шухляди в одному корпусі") &&
+        !hasIssue(item, "двері та шухляди в одному корпусі"),
     };
   });
   // Menu bar on the live page: one open menu, switching, second click, outside click, Escape, command, nested menu.
@@ -4700,12 +4734,12 @@ function runSelfChecks() {
     menuSummary(file).click();
     results.push(openNames().join() === "Файл" && ariaMatches());
     menuSummary(edit).click();
-    results.push(openNames().join() === "Правка" && ariaMatches());
+    results.push(openNames().join() === "Редагування" && ariaMatches());
     menuSummary(edit).click();
     results.push(openNames().length === 0 && ariaMatches());
     menuSummary(file).click();
     menuSummary(edit).dispatchEvent(new PointerEvent("pointerenter"));
-    results.push(openNames().join() === "Правка");
+    results.push(openNames().join() === "Редагування");
     document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
     results.push(openNames().length === 0 && ariaMatches());
     menuSummary(file).click();
@@ -4713,7 +4747,7 @@ function runSelfChecks() {
     results.push(openNames().length === 0 && ariaMatches());
     menuSummary(edit).dispatchEvent(new PointerEvent("pointerenter"));
     results.push(openNames().length === 0);
-    const help = menus.find((menu) => menuSummary(menu).textContent === "Справка");
+    const help = menus.find((menu) => menuSummary(menu).textContent === "Довідка");
     menuSummary(help).click();
     help.querySelector("[data-info]").click();
     results.push(openNames().length === 0 && ariaMatches());
@@ -4855,7 +4889,7 @@ function runSelfChecks() {
     return root.id === "n1" && middle.label === "середина" && Math.abs(middle.center - 400) < 1e-9 &&
       middle.before === 373 && middle.after === 373 && free.label === null && free.center === 300 &&
       !!divider && Math.abs(divider.x - 400) < 1e-9 && step.name === "Полка 1" &&
-      aligned.label === "по Полка 1" && aligned.center === 243 &&
+      aligned.label === "як Полиця 1" && aligned.center === 243 &&
       before[0] === after[0] && before[2] === after[after.length - 1] && after.length === 4 &&
       flat.root.children.length === 3 && flat.root.panels.length === 2 && validLayout(flat) && edgeRejected;
   })();
@@ -4956,7 +4990,7 @@ function runSelfChecks() {
     !brokenLayout((layout) => { layout.root.panels.push({ name: "Перегородка 5" }); }) &&
     !validCabinet({ ...sketchCabinet(0).parameters, layout: { version: 2, root: sketchLayout.root } }) &&
     layoutIssues({ ...sketchCabinet(0).parameters, layout: setOpeningSize(sketchLayout, sketchLayout.root.children[0].node.id, 900) })
-      .some((issue) => issue.includes("не помещаются")) &&
+      .some((issue) => issue.includes("не вміщаються")) &&
     !!legacyShelf && Math.abs(legacyShelf.y - 360) < 0.001;
   const facadeBase = {
     ...fallbackProduct, id: "facade-a", name: "Фасад А", x: 0, y: 0, z: 0, rotationY: 0,
@@ -4984,7 +5018,7 @@ function runSelfChecks() {
       sketch.includes("Фасад А") && sketch.includes("Фасад Б") && sketch.includes('data-view="project"');
   });
   const customMaterial = newCatalogMaterial({
-    code: "egger-w1000", name: "ЛДСП Egger W1000 белый", thickness: "18", sheetWidth: "2800", sheetLength: "2070",
+    code: "egger-w1000", name: "ЛДСП Egger W1000 білий", thickness: "18", sheetWidth: "2800", sheetLength: "2070",
     grain: "none", color: "#F2F2EE",
   }, ["oak", "white", "graphite", "hdf"]);
   const rejectsMaterial = (values) => {
@@ -5083,16 +5117,16 @@ function runSelfChecks() {
     ["estimate-limit-asks-before-removal", estimatesRemovedOnAdd(sampleEstimates.slice(1)).length === 0 &&
       estimateRemoval.length === 1 && estimateRemoval[0].revision === 1 &&
       estimateRemovalText.includes(new Date(sampleEstimates[0].createdAt).toLocaleString()) &&
-      estimateRemovalText.includes("Сначала скачать старые сметы файлом?")],
+      estimateRemovalText.includes("Спочатку скачати старі кошториси файлом?")],
     ["estimate-archive-single-and-project", singleArchive.name === "furnix-estimates-archive-v5-2026-11-05.json" &&
       singleArchiveData.format === "furnix.estimate-archive" && singleArchiveData.estimates.length === 1 &&
       singleArchiveData.estimates[0].revision === 5 &&
       projectArchive.name === "furnix-estimates-archive-v3-v7-2026-11-05.json" &&
       projectArchiveData.estimates.map((estimate) => estimate.revision).join(",") === "3,5,7" &&
       projectArchiveData.project.revisions.join(",") === "3,5,7" && Array.isArray(projectArchiveData.project.products) &&
-      archiveQuestion.includes(projectArchive.name) && archiveQuestion.includes("v3 от") &&
-      archiveQuestion.includes("будут удалены из проекта") &&
-      estimateArchiveMessage([sampleEstimates[2]], singleArchive.name, false).includes("останутся в проекте")],
+      archiveQuestion.includes(projectArchive.name) && archiveQuestion.includes("v3 від") &&
+      archiveQuestion.includes("будуть видалені з проєкту") &&
+      estimateArchiveMessage([sampleEstimates[2]], singleArchive.name, false).includes("залишаться в проєкті")],
     ["facade-sketch-all-cabinets-0-90-180-270", facadeResults.every(Boolean)],
     ["sketch-layout-parts-0-90-180-270", sketchChecks],
     ["sketch-drawing-snaps-and-insert", drawingChecks],
@@ -5116,7 +5150,7 @@ function runSelfChecks() {
       materialDisplayColor("egger-w1000", 0, [customMaterial]) === 0xf2f2ee &&
       materialDisplayColor("oak", 0, []) === colors.oak],
     ["material-thickness-mismatch-reported", materialThicknessIssues(customMaterialEntries, [customMaterial])
-      .filter((issue) => issue.includes("не совпадает с толщиной материала")).length ===
+      .filter((issue) => issue.includes("не збігається з товщиною матеріалу")).length ===
         customMaterialParts.filter((part) => part.material !== "ХДФ").length &&
       materialThicknessIssues(customMaterialEntries, [{ ...customMaterial, thickness: 16 }]).length === 0 &&
       materialThicknessIssues(customMaterialEntries, [{ ...customMaterial, thickness: 0 }]).length === 0],
@@ -5154,7 +5188,7 @@ function runSelfChecks() {
     ["sheet-fit-rotation-only-without-grain", sheetFit(sheetFitPart(600, 2700), "none").issues.length === 0 &&
       sheetFit(sheetFitPart(600, 2700), "directional").issues.length === 1],
     ["sheet-fit-machine-limit-reported", sheetFit(sheetFitPart(600, 400), "directional", { machineWidth: 2500 })
-      .issues.some((issue) => issue.includes("габарита станка"))],
+      .issues.some((issue) => issue.includes("габарит верстата"))],
     ["price-list-search-and-assignment", priceSearch.total === 1 && priceSearch.items[0].article === "138900" &&
       priceItemAssignable(samplePriceList.items[0]) && !priceItemAssignable(samplePriceList.items[1]) &&
       !priceItemAssignable(samplePriceList.items[2]) &&
@@ -5230,16 +5264,16 @@ function renderViyarExportGroups() {
   if (options.length === 0) {
     const empty = document.createElement("option");
     empty.value = "";
-    empty.textContent = "Нет деталей для экспорта";
+    empty.textContent = "Немає деталей для експорту";
     select.replaceChildren(empty);
-    byId("viyar-export-status").textContent = "Добавьте корпус с деталями, чтобы подготовить список.";
+    byId("viyar-export-status").textContent = "Додайте корпус із деталями, щоб підготувати список.";
     return;
   }
   const edgeThickness = Number(byId("edgeThickness").value);
   const hasEdgedParts = groups.some((item) => item.parts.some(({ part }) => part.edges?.some(Boolean)));
   byId("viyar-export-status").textContent = hasEdgedParts && edgeThickness === 0.4
-    ? "ВНИМАНИЕ: ВИЯР трактует индекс кромки 1 как 0,5 мм по умолчанию. Проверьте/выберите точную кромку в ViyarPro; 0,4 мм этим индексом не подтверждается."
-    : "CSV передаёт размеры FURNIX без пересчёта и кромки по схеме ВИЯР. Проверьте ориентацию кромок контрольным импортом, затем сверьте список и назначьте материал/кромку в ViyarPro.";
+    ? "УВАГА: ВІЯР трактує індекс крайки 1 як 0,5 мм за замовчуванням. Перевірте/виберіть точну крайку в ViyarPro; 0,4 мм цим індексом не підтверджується."
+    : "CSV передає розміри FURNIX без перерахунку та крайки за схемою ВІЯР. Перевірте орієнтацію крайок контрольним імпортом, потім звірте список і призначте матеріал/крайку в ViyarPro.";
 }
 
 function viyarExportCsv() {
@@ -5248,7 +5282,7 @@ function viyarExportCsv() {
   const group = viyarMaterialGroups().find((item) =>
     item.code === code && item.thickness === thickness);
   if (!group || !Number.isFinite(thickness)) {
-    throw new Error("Выберите существующую группу материала и толщины.");
+    throw new Error("Виберіть наявну групу матеріалу й товщини.");
   }
   if (group.parts.some(({product}) => /^3860-[12]SB$/.test(product.parameters?.construction?.id))) {
     throw new Error("3860: CSV ВИЯР не передає підтверджено кромки 0.4/0.8 мм та обробки цього вузла. Використайте контрольну BOM у вкладці «Точність CAD»; виробниче підтвердження заблоковане.");
@@ -5269,7 +5303,7 @@ function viyarExportCsv() {
       edges[2] ? edgeIndex : 0,
       edges[3] ? edgeIndex : 0,
       projectResources.materials.find((item) => item.code === group.code)?.grain === "none" ? "-" : "+",
-      `${product.name} / ${part.name}`,
+      `${product.name} / ${partLabel(part.name)}`,
       1,
     ]);
   }
@@ -5284,7 +5318,7 @@ function addStockSheet(sheets, material, thickness, width, length, trim, kind, i
   const usableWidth = kind === "board" ? width - 2 * trim : width;
   const usableLength = kind === "board" ? length - 2 * trim : length;
   if (usableWidth <= 0 || usableLength <= 0) {
-    throw new Error(`Припуск ${trim} мм не оставляет рабочую область на листе ${width}×${length} мм.`);
+    throw new Error(`Припуск ${trim} мм не залишає робочу область на листі ${width}×${length} мм.`);
   }
   sheets.push({
     id,
@@ -5321,9 +5355,9 @@ function sheetFitIssues(entries, { materials, cutSettings, remnants, kerf, sheet
   for (const { product, part } of entries) {
     const materialCode = projectMaterialCode(product, part);
     const material = materials.find((item) => item.code === materialCode);
-    const label = `${product.name} · ${part.name}`;
+    const label = `${product.name} · ${partLabel(part.name)}`;
     if (!material) {
-      const message = `${label}: материал «${materialCode}» отсутствует в каталоге, раскрой детали невозможен.`;
+      const message = `${label}: матеріал «${materialCode}» відсутній у каталозі, розкрій деталі неможливий.`;
       issues.push(message);
       partMessages.set(`${product.id}:${part.id}`, message);
       continue;
@@ -5335,16 +5369,16 @@ function sheetFitIssues(entries, { materials, cutSettings, remnants, kerf, sheet
       checkedSheets.add(sheetKey);
       if ((cutSettings.machineWidth && sheet.width > cutSettings.machineWidth) ||
           (cutSettings.machineLength && sheet.length > cutSettings.machineLength)) {
-        issues.push(`Лист «${material.name}» ${sheet.width}×${sheet.length} мм больше габарита станка ${cutSettings.machineWidth || "—"}×${cutSettings.machineLength || "—"} мм.`);
+        issues.push(`Лист «${material.name}» ${sheet.width}×${sheet.length} мм більший за габарит верстата ${cutSettings.machineWidth || "—"}×${cutSettings.machineLength || "—"} мм.`);
       }
       if (sheet.width - 2 * trim <= 0 || sheet.length - 2 * trim <= 0) {
-        issues.push(`Припуск ${trim} мм не оставляет рабочей области на листе «${material.name}» ${sheet.width}×${sheet.length} мм.`);
+        issues.push(`Припуск ${trim} мм не залишає робочої області на листі «${material.name}» ${sheet.width}×${sheet.length} мм.`);
       }
     }
     const stockRemnants = remnants.filter((item) => item.material === material.code && item.thickness === part.thickness);
     if (!partFitsStock(part, material, sheet, trim, kerf, stockRemnants)) {
-      const grainNote = material.grain === "none" ? "" : "; поворот запрещён направлением текстуры";
-      const message = `${label}: ${part.length}×${part.width} мм не помещается на лист «${material.name}» ${sheet.width}×${sheet.length} мм (рабочая область ${sheet.width - 2 * trim}×${sheet.length - 2 * trim} мм при припуске ${trim} мм, пропил ${kerf} мм${grainNote}).`;
+      const grainNote = material.grain === "none" ? "" : "; поворот заборонений напрямком текстури";
+      const message = `${label}: ${part.length}×${part.width} мм не вміщається на лист «${material.name}» ${sheet.width}×${sheet.length} мм (робоча область ${sheet.width - 2 * trim}×${sheet.length - 2 * trim} мм при припуску ${trim} мм, пропил ${kerf} мм${grainNote}).`;
       issues.push(message);
       partMessages.set(`${product.id}:${part.id}`, message);
     }
@@ -5367,7 +5401,7 @@ function projectSheetFitIssues(entries = products.flatMap((product) =>
 function optimizeCutPlan() {
   const { cutSettings, materials, remnants } = readResourceForm();
   const kerf = Number(byId("kerf").value);
-  if (!Number.isFinite(kerf) || kerf < 0 || kerf > 12) throw new Error("Недопустимый пропил.");
+  if (!Number.isFinite(kerf) || kerf < 0 || kerf > 12) throw new Error("Неприпустимий пропил.");
   const [selectedWidth, selectedLength] = byId("sheet").value.split("x").map(Number);
   const fit = sheetFitIssues(
     products.flatMap((product) => getProductParts(product).map((part) => ({ product, part }))),
@@ -5397,12 +5431,12 @@ function optimizeCutPlan() {
     const [materialCode, thicknessText] = key.split("|");
     const thickness = Number(thicknessText);
     const material = materials.find((item) => item.code === materialCode);
-    if (!material) throw new Error(`Материал «${materialCode}» отсутствует в каталоге.`);
+    if (!material) throw new Error(`Матеріал «${materialCode}» відсутній у каталозі.`);
     const width = material.sheetWidth || selectedWidth;
     const length = material.sheetLength || selectedLength;
     if ((cutSettings.machineWidth && width > cutSettings.machineWidth) ||
         (cutSettings.machineLength && length > cutSettings.machineLength)) {
-      throw new Error(`Лист ${material.name} ${width}×${length} мм превышает заданный габарит станка.`);
+      throw new Error(`Лист ${material.name} ${width}×${length} мм перевищує заданий габарит верстата.`);
     }
     const stock = [];
     const stockRemnants = remnants.filter((item) => item.material === materialCode && item.thickness === thickness);
@@ -5448,15 +5482,15 @@ function optimizeCutPlan() {
       }
       if (!choice) {
         const machineInfo = cutSettings.machineWidth || cutSettings.machineLength
-          ? ` Ограничение станка: ${cutSettings.machineWidth || "—"}×${cutSettings.machineLength || "—"} мм.`
+          ? ` Обмеження верстата: ${cutSettings.machineWidth || "—"}×${cutSettings.machineLength || "—"} мм.`
           : "";
-        throw new Error(`Деталь «${item.part.name}» ${item.part.length}×${item.part.width} мм не помещается на лист ${width}×${length} мм с припуском ${cutSettings.trim} мм и пропилом ${kerf} мм.${machineInfo}`);
+        throw new Error(`Деталь «${partLabel(item.part.name)}» ${item.part.length}×${item.part.width} мм не вміщається на лист ${width}×${length} мм з припуском ${cutSettings.trim} мм і пропилом ${kerf} мм.${machineInfo}`);
       }
       const { sheet, free, orientation, reservedWidth, reservedLength } = choice;
       sheet.used = true;
       sheet.placements.push({
         product: item.product.name,
-        part: item.part.name,
+        part: partLabel(item.part.name),
         x: free.x,
         y: free.y,
         width: orientation.width,
@@ -5508,15 +5542,15 @@ function renderCutPlan(sheets, settings) {
     const placements = sheet.placements.map((item) =>
       `<div style="position:absolute;left:${(item.x - (sheet.kind === "board" ? settings.trim : 0)) * scale}px;top:${(item.y - (sheet.kind === "board" ? settings.trim : 0)) * scale}px;width:${item.width * scale}px;height:${item.length * scale}px;border:1px solid #14202c;background:#9fc6dcaa;color:#14202c;overflow:hidden;font-size:9px" title="${escapeHtmlText(item.product)}: ${escapeHtmlText(item.part)}">${escapeHtmlText(item.part)}${item.rotated ? " ↻" : ""}</div>`).join("");
     const left = sheet.free.filter((area) => area.width >= settings.minRemnant && area.length >= settings.minRemnant)
-      .map((area) => `${Math.floor(area.width)}×${Math.floor(area.length)}`).join(", ") || "нет";
+      .map((area) => `${Math.floor(area.width)}×${Math.floor(area.length)}`).join(", ") || "ні";
     return `<section style="margin:8px 0;color:#14202c;background:#fff;padding:8px">
-      <strong>${sheet.kind === "remnant" ? "Остаток" : "Лист"} ${index + 1} · ${escapeHtmlText(sheet.material)} · ${sheet.thickness} мм · ${sheet.width}×${sheet.length} мм</strong>
+      <strong>${sheet.kind === "remnant" ? "Залишок" : "Лист"} ${index + 1} · ${escapeHtmlText(sheet.material)} · ${sheet.thickness} мм · ${sheet.width}×${sheet.length} мм</strong>
       <div style="position:relative;margin:8px auto;width:${sheet.width * scale}px;height:${sheet.length * scale}px;border:1px solid #435260;background:#f2f4f6;overflow:hidden">${placements}</div>
-      <small>Деталей: ${sheet.placements.length}; пригодные остатки: ${left}</small>
+      <small>Деталей: ${sheet.placements.length}; придатні залишки: ${left}</small>
     </section>`;
-  }).join("") || "<p>Нет деталей для раскроя.</p>";
+  }).join("") || "<p>Немає деталей для розкрою.</p>";
   byId("resource-status").textContent =
-    `Раскладка рассчитана: ${sheets.length} листов/остатков, деталей: ${sheets.reduce((sum, sheet) => sum + sheet.placements.length, 0)}. Учтены пропил, припуск, текстура материала и введённые ограничения станка. Алгоритм guillotine best-fit — эвристика, требует сравнения с производственным оптимизатором.`;
+    `Розкладку розраховано: ${sheets.length} аркушів/залишків, деталей: ${sheets.reduce((sum, sheet) => sum + sheet.placements.length, 0)}. Враховані пропил, припуск, текстура матеріалу та введені обмеження верстата. Алгоритм guillotine best-fit — евристика, потребує порівняння з виробничим оптимізатором.`;
 }
 
 function addSelectOptions(select, options, selectedValue) {
@@ -5538,7 +5572,7 @@ function operationProductOptions() {
 function operationPartOptions(productId) {
   const product = products.find((item) => item.id === productId);
   return product
-    ? getProductParts(product).map((part) => [part.id, part.name])
+    ? getProductParts(product).map((part) => [part.id, partLabel(part.name)])
     : [];
 }
 
@@ -5578,36 +5612,36 @@ function renderAssemblyPlan() {
     nameInput.maxLength = 100;
     nameInput.value = operation.name;
     nameInput.required = true;
-    addField("Название операции", nameInput);
+    addField("Назва операції", nameInput);
     const product = products.find((item) => item.id === operation.productId);
     const targetPart = product && findPartById(getProductParts(product), operation.targetPartId);
     const kindSelect = document.createElement("select");
     kindSelect.name = "kind";
     addSelectOptions(kindSelect, Object.entries(assemblyOperationLabels), operation.kind);
-    addField("Тип операции", kindSelect);
+    addField("Тип операції", kindSelect);
     const productSelect = document.createElement("select");
     productSelect.name = "productId";
     addSelectOptions(productSelect, operationProductOptions(), operation.productId);
-    addField("Изделие", productSelect);
+    addField("Виріб", productSelect);
     const partSelect = document.createElement("select");
     partSelect.name = "targetPartId";
     addSelectOptions(partSelect, [
       ...operationPartOptions(operation.productId),
       ...(targetPart ? [] : [[operation.targetPartId, "⚠ Втрачена ціль"]]),
     ], operation.targetPartId);
-    addField("Целевая деталь", partSelect);
+    addField("Цільова деталь", partSelect);
     const approachSelect = document.createElement("select");
     approachSelect.name = "approach";
     addSelectOptions(approachSelect, [
-      ["front", "Спереди (+Z)"], ["back", "Сзади (-Z)"],
-      ["left", "Слева (-X)"], ["right", "Справа (+X)"],
-      ["top", "Сверху (+Y)"], ["bottom", "Снизу (-Y)"],
+      ["front", "Спереду (+Z)"], ["back", "Ззаду (-Z)"],
+      ["left", "Зліва (-X)"], ["right", "Справа (+X)"],
+      ["top", "Зверху (+Y)"], ["bottom", "Знизу (-Y)"],
     ], operation.approach);
-    addField("Направление подхода", approachSelect);
+    addField("Напрямок підходу", approachSelect);
     for (const [fieldName, labelText, min, max] of [
-      ["travel", "Ход, мм", 0, 2000],
-      ["accessWidth", "Ширина зоны, мм", 1, 1000],
-      ["accessHeight", "Высота зоны, мм", 1, 1000],
+      ["travel", "Хід, мм", 0, 2000],
+      ["accessWidth", "Ширина зони, мм", 1, 1000],
+      ["accessHeight", "Висота зони, мм", 1, 1000],
     ]) {
       const input = document.createElement("input");
       input.type = "number";
@@ -5629,31 +5663,31 @@ function renderAssemblyPlan() {
     for (const option of dependencies.options) {
       option.selected = operation.dependsOn.includes(option.value);
     }
-    addField("Предшествующие операции", dependencies);
+    addField("Попередні операції", dependencies);
     card.append(fields);
     const actions = document.createElement("div");
     actions.className = "source-actions";
     const save = document.createElement("button");
     save.type = "button";
     save.dataset.saveOperation = operation.id;
-    save.textContent = "Сохранить";
+    save.textContent = "Зберегти";
     const remove = document.createElement("button");
     remove.type = "button";
     remove.dataset.removeOperation = operation.id;
-    remove.textContent = "Удалить";
+    remove.textContent = "Видалити";
     actions.append(save, remove);
     card.append(actions);
     for (const item of projectResources.diagnostics || []) {
       if (item.operationId !== operation.id || !operation.dependsOn.includes(item.reference)) continue;
       const note = document.createElement("p");
       note.className = "note";
-      note.textContent = `Внешняя зависимость копии: ${item.reference}. Проверьте и сохраните операцию.`;
+      note.textContent = `Зовнішня залежність копії: ${item.reference}. Перевірте та збережіть операцію.`;
       card.append(note);
     }
     if (!targetPart) {
       const warning = document.createElement("p");
       warning.className = "note";
-      warning.textContent = `Целевая деталь не найдена в текущем проекте. Исходная ссылка: ${operation.targetPartId}`;
+      warning.textContent = `Цільова деталь не знайдена в поточному проєкті. Вихідне посилання: ${operation.targetPartId}`;
       card.append(warning);
     }
     return card;
@@ -5686,9 +5720,9 @@ function renderAssemblyPlan() {
     const point = positions.get(operation.id);
     const target = operationTarget(operation);
     const issue = latestAssemblyAnalysis.issues.some((item) =>
-      !item.startsWith("Информация:") && item.startsWith(`${operation.name}:`));
+      !item.startsWith("Інформація:") && item.startsWith(`${operation.name}:`));
     const color = issue ? "#713d43" : "#254e4a";
-    const detail = target ? `${target.product.name} · ${target.part.name}` : "Деталь не найдена";
+    const detail = target ? `${target.product.name} · ${partLabel(target.part.name)}` : "Деталь не знайдена";
     return `<g><title>${escapeHtmlText(operation.name)} — ${escapeHtmlText(detail)}</title>
       <rect x="${point.x}" y="${point.y}" width="178" height="48" rx="6" fill="${color}" stroke="${issue ? "#ff8e86" : "#6ec8ad"}"/>
       <text x="${point.x + 8}" y="${point.y + 18}" fill="#f3f6f7" font-size="11">${escapeHtmlText(operation.name.slice(0, 25))}</text>
@@ -5698,14 +5732,14 @@ function renderAssemblyPlan() {
 
   const report = byId("assembly-plan-report");
   const findings = latestAssemblyAnalysis.issues;
-  const errors = findings.filter((item) => !item.startsWith("Информация:"));
-  const information = findings.filter((item) => item.startsWith("Информация:"));
+  const errors = findings.filter((item) => !item.startsWith("Інформація:"));
+  const information = findings.filter((item) => item.startsWith("Інформація:"));
   report.className = errors.length ? "error" : "valid";
   report.textContent = errors.length
-    ? `Физическая проверка: ${errors.length} замечаний.\n${errors.slice(0, 30).map((item) => `• ${item}`).join("\n")}${errors.length > 30 ? "\n… показаны первые 30" : ""}\n\nПорядок рассчитан по зависимостям; столкновения проверяются прямоугольными объёмами и дискретным перемещением. Это предварительная проверка, не производственный допуск.`
+    ? `Фізична перевірка: ${errors.length} зауважень.\n${errors.slice(0, 30).map((item) => `• ${item}`).join("\n")}${errors.length > 30 ? "\n… показані перші 30" : ""}\n\nПорядок розрахований за залежностями; зіткнення перевіряються прямокутними об’ємами та дискретним переміщенням. Це попередня перевірка, а не виробничий допуск.`
     : nodes.length
-      ? `Порядок зависимостей непротиворечив, препятствий на проверенных монтажных путях и зонах доступа не обнаружено.${information.length ? `\n${information.slice(0, 20).join("\n")}` : ""}\n\nПроверка предварительная: форма упрощена до прямоугольных объёмов.`
-      : "Граф операций пуст. Добавьте операции вручную или создайте черновой граф.";
+      ? `Порядок залежностей несуперечливий, перешкод на перевірених монтажних шляхах і зонах доступу не виявлено.${information.length ? `\n${information.slice(0, 20).join("\n")}` : ""}\n\nПеревірка попередня: форма спрощена до прямокутних об’ємів.`
+      : "Граф операцій порожній. Додайте операції вручну або створіть чорновий граф.";
   if (constructionChangeNotice) report.textContent += `\n\n${constructionChangeNotice}`;
   renderConstructionChanges();
 }
@@ -5716,10 +5750,10 @@ function renderConstructionChanges() {
   availableConstructionChanges = proposeConstructionChanges();
   if (availableConstructionChanges.length) {
     const heading = document.createElement("h3");
-    heading.textContent = "Предложения по исправлению";
+    heading.textContent = "Пропозиції щодо виправлення";
     const note = document.createElement("p");
     note.className = "note";
-    note.textContent = "Варианты рассчитаны на копии текущего проекта; ничего не меняется до нажатия «Применить вариант».";
+    note.textContent = "Варіанти розраховані на копії поточного проєкту; нічого не змінюється до натискання «Застосувати варіант».";
     const cards = availableConstructionChanges.map((proposal, index) => {
       const card = document.createElement("section");
       card.className = "construction-change";
@@ -5731,26 +5765,26 @@ function renderConstructionChanges() {
 
       const impact = document.createElement("p");
       impact.className = "change-impact";
-      impact.textContent = `Последствия:\n${proposal.consequences.map((line) => `• ${line}`).join("\n")}`;
+      impact.textContent = `Наслідки:\n${proposal.consequences.map((line) => `• ${line}`).join("\n")}`;
       card.append(impact);
 
       const resolved = document.createElement("p");
-      resolved.textContent = `Симуляция устраняет замечаний: ${proposal.resolved.length}. ${proposal.resolved.slice(0, 2).join(" · ")}`;
+      resolved.textContent = `Симуляція усуває зауважень: ${proposal.resolved.length}. ${proposal.resolved.slice(0, 2).join(" · ")}`;
       card.append(resolved);
       if (proposal.remaining.length) {
         const remaining = document.createElement("p");
-        remaining.textContent = `Останутся замечания: ${proposal.remaining.length}. ${proposal.remaining.slice(0, 2).join(" · ")}`;
+        remaining.textContent = `Залишаться зауваження: ${proposal.remaining.length}. ${proposal.remaining.slice(0, 2).join(" · ")}`;
         card.append(remaining);
       } else {
         const clear = document.createElement("p");
-        clear.textContent = "В этой проверке других замечаний не осталось.";
+        clear.textContent = "У цій перевірці інших зауважень не залишилося.";
         card.append(clear);
       }
 
       const apply = document.createElement("button");
       apply.type = "button";
       apply.dataset.applyConstructionChange = String(index);
-      apply.textContent = "Применить вариант";
+      apply.textContent = "Застосувати варіант";
       card.append(apply);
       return card;
     });
@@ -5761,7 +5795,7 @@ function renderConstructionChanges() {
   if ([...issueSet(latestAssemblyAnalysis.issues), ...issueSet(latestCollisionIssues)].length) {
     const note = document.createElement("p");
     note.className = "note";
-    note.textContent = "Для текущих замечаний безопасный автоматический вариант не найден. Измените параметры вручную и повторите проверку; система не будет предлагать неподтверждённое исправление.";
+    note.textContent = "Для поточних зауважень безпечний автоматичний варіант не знайдений. Змініть параметри вручну та повторіть перевірку; система не пропонуватиме непідтверджене виправлення.";
     root.append(note);
   }
 }
@@ -5771,18 +5805,18 @@ function applyConstructionChange(index) {
   if (!proposal) return;
   if (proposal.plan) {
     if (!validAssemblyPlan(proposal.plan)) {
-      throw new Error("Предложенный граф повреждён; вариант не применён.");
+      throw new Error("Запропонований граф пошкоджений; варіант не застосований.");
     }
   }
   if (proposal.collisionSettings && !collisionSettingsValid(proposal.collisionSettings)) {
-    throw new Error("Предложенные настройки движения недопустимы; вариант не применён.");
+    throw new Error("Запропоновані налаштування руху неприпустимі; варіант не застосований.");
   }
   commitEdit((draft) => {
     if (proposal.plan) draft.resources.assemblyPlan = structuredClone(proposal.plan);
     if (proposal.collisionSettings) draft.resources.collisionSettings = structuredClone(proposal.collisionSettings);
   }, refuseByThrowing);
   if (proposal.collisionSettings) renderCollisionControls();
-  constructionChangeNotice = `Применён вариант «${proposal.title}». Проверка пересчитана; сверьте новое состояние конструкции и сохраните проект обычным способом.`;
+  constructionChangeNotice = `Застосовано варіант «${proposal.title}». Перевірку перераховано; звірте новий стан конструкції та збережіть проєкт звичайним способом.`;
   renderModel();
 }
 
@@ -5790,7 +5824,7 @@ function operationFromForm(form, id) {
   const values = new FormData(form);
   if (["travel", "accessWidth", "accessHeight"].some((key) =>
     String(values.get(key) ?? "").trim() === "")) {
-    throw new Error("Укажите ход и размеры монтажной зоны.");
+    throw new Error("Укажіть хід і розміри монтажної зони.");
   }
   return {
     id,
@@ -5815,10 +5849,10 @@ function showAssemblyPlanError(message) {
 function addAssemblyPlanOperation(operation) {
   const nextPlan = { operations: [...projectResources.assemblyPlan.operations, operation] };
   if (!validAssemblyPlan(nextPlan)) {
-    throw new Error("Проверьте название, тип операции, направление и размеры монтажной зоны.");
+    throw new Error("Перевірте назву, тип операції, напрямок і розміри монтажної зони.");
   }
   if (!operationTarget(operation)) {
-    throw new Error("Выберите существующее изделие и целевую деталь.");
+    throw new Error("Виберіть наявний виріб і цільову деталь.");
   }
   let map = new Map();
   commitEdit((draft) => {
@@ -5849,7 +5883,7 @@ function bindInDraft(draft, operation) {
 }
 
 function refuseByThrowing(errors) {
-  throw new Error(`Изменение не применено. ${errors.map((error) => error.message).join(" ")}`);
+  throw new Error(`Зміну не застосовано. ${errors.map((error) => error.message).join(" ")}`);
 }
 
 function generateDraftAssemblyPlan() {
@@ -5864,7 +5898,7 @@ function generateDraftAssemblyPlan() {
       for (const part of getProductParts(product)) {
         const operation = {
           id: `operation-${Date.now()}-${++serial}`,
-          name: `Установить: ${part.name}`,
+          name: `Установити: ${partLabel(part.name)}`,
           kind: "install",
           productId: product.id,
           targetPartId: part.id,
@@ -5876,8 +5910,8 @@ function generateDraftAssemblyPlan() {
         previousId = operation.id;
       }
     }
-    if (!plan.length) throw new Error("В проекте нет деталей для построения плана сборки.");
-    if (plan.length > 500) throw new Error("Черновой план превышает ограничение в 500 операций.");
+    if (!plan.length) throw new Error("У проєкті немає деталей для побудови плану складання.");
+    if (plan.length > 500) throw new Error("Чорновий план перевищує обмеження в 500 операцій.");
     draft.resources.assemblyPlan = { operations: plan };
   }, refuseByThrowing);
   followPanelKeys(map);
@@ -5906,8 +5940,8 @@ function renderCollisionControls() {
     const remove = document.createElement("button");
     remove.type = "button";
     remove.dataset.removeZone = zone.id;
-    remove.textContent = "Удалить";
-    remove.setAttribute("aria-label", `Удалить зону ${zone.name}`);
+    remove.textContent = "Видалити";
+    remove.setAttribute("aria-label", `Видалити зону ${zone.name}`);
     row.append(label, remove);
     return row;
   }));
@@ -5918,18 +5952,18 @@ function readCollisionForm() {
   for (const input of document.querySelectorAll("[data-collision-setting]")) {
     const key = input.dataset.collisionSetting;
     if (input.type === "number" && input.value.trim() === "") {
-      throw new Error(`Параметр «${input.closest("label")?.textContent.trim()}» не задан.`);
+      throw new Error(`Параметр «${input.closest("label")?.textContent.trim()}» не заданий.`);
     }
     settings[key] = input.type === "checkbox" ? input.checked :
       input.type === "number" ? Number(input.value) : input.value;
   }
   if (!collisionSettingsValid(settings)) {
-    throw new Error("Проверьте параметры движения, шаг проверки и зазоры.");
+    throw new Error("Перевірте параметри руху, крок перевірки та зазори.");
   }
   if (!Array.isArray(projectResources.environmentZones) ||
       projectResources.environmentZones.length > 200 ||
       !projectResources.environmentZones.every(validEnvironmentZone)) {
-    throw new Error("Список объёмных зон повреждён или превышает 200 записей.");
+    throw new Error("Список об’ємних зон пошкоджений або перевищує 200 записів.");
   }
   return {
     collisionSettings: settings,
@@ -5944,7 +5978,7 @@ function currentCutSignature() {
       id: product.id,
       name: product.name,
       parts: getProductParts(product).map((part) => ({
-        id: part.id, name: part.name, length: part.length, width: part.width,
+        id: part.id, name: partLabel(part.name), length: part.length, width: part.width,
         thickness: part.thickness, material: part.material, edges: part.edges,
       })),
     })),
@@ -5961,7 +5995,7 @@ function updateRevisionOptions() {
   select.replaceChildren(...projectResources.history.map((item) => {
     const option = document.createElement("option");
     option.value = item.revision;
-    option.textContent = `Редакция ${item.revision} · ${item.savedAt}`;
+    option.textContent = `Редакція ${item.revision} · ${item.savedAt}`;
     return option;
   }));
   if (projectResources.history.some((item) => String(item.revision) === selectedValue)) select.value = selectedValue;
@@ -5985,19 +6019,19 @@ function partsDrawingSvg() {
     const rectY = y + 34;
     const fill = part.material === "ХДФ" ? "#d8dfe3" : "#eef2f5";
     return `<g font-family="Arial,sans-serif" fill="#17212b">
-      <text x="${x + 8}" y="${y + 16}" font-size="12">${index + 1}. ${escapeHtmlText(part.name)} · ${escapeHtmlText(product.name)}</text>
+      <text x="${x + 8}" y="${y + 16}" font-size="12">${index + 1}. ${escapeHtmlText(partLabel(part.name))} · ${escapeHtmlText(product.name)}</text>
       <rect x="${rectX}" y="${rectY}" width="${rectWidth}" height="${rectHeight}" fill="${fill}" stroke="#111" stroke-width="1.5"/>
       <line x1="${rectX}" y1="${rectY + rectHeight + 13}" x2="${rectX + rectWidth}" y2="${rectY + rectHeight + 13}" stroke="#253746"/>
       <text x="${rectX + rectWidth / 2}" y="${rectY + rectHeight + 27}" font-size="11" text-anchor="middle">${part.length} мм</text>
       <text x="${rectX + rectWidth + 8}" y="${rectY + rectHeight / 2}" font-size="11">${part.width} мм</text>
-      <text x="${x + 8}" y="${y + 190}" font-size="10">Толщина ${part.thickness} мм · ${escapeHtmlText(materialLabel(part.material || product.parameters.color))} · Кромки: ${escapeHtmlText(partEdgeLabel(part))}</text>
+      <text x="${x + 8}" y="${y + 190}" font-size="10">Товщина ${part.thickness} мм · ${escapeHtmlText(materialLabel(part.material || product.parameters.color))} · Крайки: ${escapeHtmlText(partEdgeLabel(part))}</text>
     </g>`;
   }).join("");
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}mm" height="${height}mm" viewBox="0 0 ${width} ${height}">
     <rect width="100%" height="100%" fill="white"/>
-    <text x="15" y="24" font-family="Arial,sans-serif" font-size="16" font-weight="bold" fill="#14202c">Чертежи деталей · размеры в мм · эскиз, проверить перед производством</text>
+    <text x="15" y="24" font-family="Arial,sans-serif" font-size="16" font-weight="bold" fill="#14202c">Креслення деталей · розміри в мм · ескіз, перевірити перед виробництвом</text>
     ${cards}
-    <text x="15" y="${height - 12}" font-family="Arial,sans-serif" font-size="10" fill="#333">Отверстия, присадка и технологические операции не заданы.</text>
+    <text x="15" y="${height - 12}" font-family="Arial,sans-serif" font-size="10" fill="#333">Отвори, присадка та технологічні операції не задані.</text>
   </svg>`;
 }
 
@@ -6026,7 +6060,7 @@ function assemblyDrawingSvg() {
     const listX = 550;
     const listY = baseY + 10;
     const partRows = parts.map((part, index) =>
-      `<text x="${listX}" y="${listY + index * 19}" font-size="11">${index + 1}. ${escapeHtmlText(part.name)} — ${part.length}×${part.width}×${part.thickness} мм; ${escapeHtmlText(materialLabel(part.material || parameters.color))}</text>`
+      `<text x="${listX}" y="${listY + index * 19}" font-size="11">${index + 1}. ${escapeHtmlText(partLabel(part.name))} — ${part.length}×${part.width}×${part.thickness} мм; ${escapeHtmlText(materialLabel(part.material || parameters.color))}</text>`
     ).join("");
     const hardwareY = listY + parts.length * 19 + 14;
     const hardware = (product.hardwareComponents || []).map((component, index) =>
@@ -6035,7 +6069,7 @@ function assemblyDrawingSvg() {
     const connectionSummary = (product.connections || []).map((connection, index) => {
       const componentCount = (connection.componentIds || []).length;
       const partName = (partId) => findPartById(parts, partId)?.name || partId;
-      return `<text x="${listX}" y="${hardwareY + ((product.hardwareComponents || []).length + index) * 18 + 20}" font-size="10">${escapeHtmlText(connection.id)} · ${escapeHtmlText(connection.name)}: ${escapeHtmlText(partName(connection.partA))} / ${escapeHtmlText(partName(connection.partB))} · крепежа: ${componentCount} · отступ ${connection.edgeInset} мм</text>`;
+      return `<text x="${listX}" y="${hardwareY + ((product.hardwareComponents || []).length + index) * 18 + 20}" font-size="10">${escapeHtmlText(connection.id)} · ${escapeHtmlText(connection.name)}: ${escapeHtmlText(partName(connection.partA))} / ${escapeHtmlText(partName(connection.partB))} · кріплення: ${componentCount} · відступ ${connection.edgeInset} мм</text>`;
     }).join("");
     const listHeight = 120 + parts.length * 19 +
       (product.hardwareComponents || []).length * 18 + (product.connections || []).length * 18;
@@ -6044,19 +6078,19 @@ function assemblyDrawingSvg() {
       <text x="25" y="${baseY - 38}" font-size="16" font-weight="bold">${productIndex + 1}. ${escapeHtmlText(product.name)} · ${parameters.width}×${parameters.height}×${parameters.depth} мм</text>
       <rect x="${baseX}" y="${baseY}" width="${cabinetWidth}" height="${cabinetHeight}" fill="none" stroke="#31546a" stroke-width="2"/>
       ${listedParts}
-      <text x="${listX}" y="${baseY - 9}" font-size="13" font-weight="bold">Детали и элементы модели</text>
+      <text x="${listX}" y="${baseY - 9}" font-size="13" font-weight="bold">Деталі та елементи моделі</text>
       ${partRows}
-      ${hardware.length ? `<text x="${listX}" y="${hardwareY - 8}" font-size="12" font-weight="bold">Фурнитура / ссылки</text>${hardware}` : ""}
+      ${hardware.length ? `<text x="${listX}" y="${hardwareY - 8}" font-size="12" font-weight="bold">Фурнітура / посилання</text>${hardware}` : ""}
       ${connectionSummary}
-      <text x="25" y="${baseY + cabinetHeight + 24}" font-size="10">Нумерация на схеме соответствует списку деталей. Эскиз; не монтажный чертёж.</text>
+      <text x="25" y="${baseY + cabinetHeight + 24}" font-size="10">Нумерація на схемі відповідає списку деталей. Ескіз; не монтажне креслення.</text>
     </g>`;
   }).join("");
   const height = Math.max(160, nextProductY);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1000mm" height="${height}mm" viewBox="0 0 1000 ${height}">
     <rect width="100%" height="100%" fill="white"/>
-    <text x="25" y="28" font-family="Arial,sans-serif" font-size="17" font-weight="bold" fill="#14202c">Схема сборки · состав и привязки элементов проекта</text>
+    <text x="25" y="28" font-family="Arial,sans-serif" font-size="17" font-weight="bold" fill="#14202c">Схема складання · склад і прив’язки елементів проєкту</text>
     ${productCards}
-    <text x="25" y="${height - 12}" font-family="Arial,sans-serif" font-size="10" fill="#333">Операции, отверстия и производственные координаты, отсутствующие в модели, здесь не показаны.</text>
+    <text x="25" y="${height - 12}" font-family="Arial,sans-serif" font-size="10" fill="#333">Операції, отвори та виробничі координати, відсутні в моделі, тут не показані.</text>
   </svg>`;
 }
 
@@ -6112,7 +6146,7 @@ function facadeView(entries, { left, top, maxWidth, maxHeight }) {
         return `<polyline points="${freeX},${y} ${hingeX},${y + height / 2} ${freeX},${y + height}" fill="none" stroke="#53616d" stroke-width="0.8" stroke-dasharray="5,3"/>`;
       })()
       : "";
-    return `<rect data-part-kind="${kind}" x="${x}" y="${y}" width="${width}" height="${height}" ${facadeStyles[kind]} stroke-width="0.8"><title>${escapeHtmlText(part.name)}</title></rect>${opening}`;
+    return `<rect data-part-kind="${kind}" x="${x}" y="${y}" width="${width}" height="${height}" ${facadeStyles[kind]} stroke-width="0.8"><title>${escapeHtmlText(partLabel(part.name))}</title></rect>${opening}`;
   }).join("");
   return {
     svg: shapes,
@@ -6127,11 +6161,11 @@ function facadeView(entries, { left, top, maxWidth, maxHeight }) {
 function facadeSketchSvg(includeCabinets = true, cabinets = products.filter((product) => product.type === "cabinet")) {
   const font = 'font-family="Arial,sans-serif" fill="#17212b"';
   if (!cabinets.length) {
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 60"><rect width="100%" height="100%" fill="white"/><text x="20" y="35" ${font} font-size="13">В проекте нет корпусов.</text></svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 60"><rect width="100%" height="100%" fill="white"/><text x="20" y="35" ${font} font-size="13">У проєкті немає корпусів.</text></svg>`;
   }
   const pageWidth = 820;
   let cursor = 34;
-  const blocks = [`<text x="24" y="${cursor}" ${font} font-size="16" font-weight="bold">Эскиз фасадов · вид спереди (со стороны +Z проекта)</text>`];
+  const blocks = [`<text x="24" y="${cursor}" ${font} font-size="16" font-weight="bold">Ескіз фасадів · вид спереду (з боку +Z проєкту)</text>`];
   const projectEntries = cabinets.flatMap((product) => facadeEntries(product, false));
   const project = facadeView(projectEntries, { left: 40, top: cursor + 44, maxWidth: pageWidth - 80, maxHeight: includeCabinets ? 360 : 300 });
   const labels = cabinets.map((product) => {
@@ -6150,20 +6184,20 @@ function facadeSketchSvg(includeCabinets = true, cabinets = products.filter((pro
   </g>`);
   cursor += 44 + project.height + 28;
   if (cabinets.some((product) => product.rotationY)) {
-    blocks.push(`<text x="24" y="${cursor}" ${font} font-size="10">Корпуса, повёрнутые на 90° или 270°, на общем виде видны сбоку, на 180° — со стороны задней стенки.</text>`);
+    blocks.push(`<text x="24" y="${cursor}" ${font} font-size="10">Корпуси, повернуті на 90° або 270°, на загальному виді видно збоку, на 180° — з боку задньої стінки.</text>`);
     cursor += 20;
   }
   if (includeCabinets) {
     cabinets.forEach((product, index) => {
       const p = product.parameters;
       cursor += 18;
-      blocks.push(`<text x="24" y="${cursor}" ${font} font-size="13" font-weight="bold">${index + 1}. ${escapeHtmlText(product.name)} · ${p.width}×${p.height}×${p.depth} мм · фасад корпуса${product.rotationY ? ` (корпус повёрнут на ${product.rotationY}°)` : ""}</text>`);
+      blocks.push(`<text x="24" y="${cursor}" ${font} font-size="13" font-weight="bold">${index + 1}. ${escapeHtmlText(product.name)} · ${p.width}×${p.height}×${p.depth} мм · фасад корпуса${product.rotationY ? ` (корпус повернутий на ${product.rotationY}°)` : ""}</text>`);
       const view = facadeView(facadeEntries(product, true), { left: 60, top: cursor + 34, maxWidth: 420, maxHeight: 300 });
       const e = view.extent;
       const sketchPanels = p.layout ? layoutParts(p) : [];
       const counts = p.layout
-        ? `Двери: ${p.doors} · полки: ${sketchPanels.filter((part) => part.orientation === "horizontal").length} · перегородки: ${sketchPanels.filter((part) => part.orientation === "vertical").length} (эскиз) · ${escapeHtmlText(materialLabel(p.color))}`
-        : `Двери: ${p.doors} · ящики: ${p.drawers} · полки: ${p.shelves}${p.divider ? " · перегородка" : ""} · ${escapeHtmlText(materialLabel(p.color))}`;
+        ? `Двері: ${p.doors} · полиці: ${sketchPanels.filter((part) => part.orientation === "horizontal").length} · перегородки: ${sketchPanels.filter((part) => part.orientation === "vertical").length} (ескіз) · ${escapeHtmlText(materialLabel(p.color))}`
+        : `Двері: ${p.doors} · шухляди: ${p.drawers} · полиці: ${p.shelves}${p.divider ? " · перегородка" : ""} · ${escapeHtmlText(materialLabel(p.color))}`;
       blocks.push(`<g data-cabinet="${escapeHtmlText(product.id)}">${view.svg}
         <text x="${view.toX((e.minX + e.maxX) / 2)}" y="${cursor + 26}" ${font} font-size="11" text-anchor="middle">${p.width} мм</text>
         <text x="44" y="${view.toY((e.minY + e.maxY) / 2)}" ${font} font-size="11" text-anchor="middle" transform="rotate(-90 44 ${view.toY((e.minY + e.maxY) / 2)})">${p.height} мм</text>
@@ -6173,7 +6207,7 @@ function facadeSketchSvg(includeCabinets = true, cabinets = products.filter((pro
     });
   }
   cursor += 10;
-  blocks.push(`<text x="24" y="${cursor}" ${font} font-size="10">Эскиз по модели FURNIX: штриховые линии — открывание двери к петлям. Не рабочий чертёж; зазоры и фурнитура не показаны.</text>`);
+  blocks.push(`<text x="24" y="${cursor}" ${font} font-size="10">Ескіз за моделлю FURNIX: штрихові лінії — відкривання дверей до петель. Не робоче креслення; зазори та фурнітура не показані.</text>`);
   const height = cursor + 16;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${pageWidth}" height="${height}" viewBox="0 0 ${pageWidth} ${height}">
     <rect width="100%" height="100%" fill="white"/>
@@ -6246,7 +6280,7 @@ function dxfDocument() {
       line(x - 28, y, x - 16, y);
       line(x - 28, y + part.width, x - 16, y + part.width);
       text(`${part.width} mm`, x - 48, y + part.width / 2, 7);
-      text(`${product.name} | ${part.name} | ${part.length}x${part.width}x${part.thickness} mm`, x, cursorY + 18, 8);
+      text(`${product.name} | ${partLabel(part.name)} | ${part.length}x${part.width}x${part.thickness} mm`, x, cursorY + 18, 8);
       text(`ID=${part.id} | MAT=${materialLabel(part.material || product.parameters.color)} | EDGES=${partEdgeLabel(part)}`, x, cursorY + 7, 6);
       text("OPERATIONS=NOT_DEFINED", x, cursorY - 4, 6);
       cursorX += part.length + 150;
@@ -6285,7 +6319,7 @@ function setView(name, focus = null) {
     activeCamera = camera;
     controls.object = camera;
     controls.enableRotate = true;
-    frameAssembly();
+    frameAssembly(bounds);
   } else {
     const center = bounds.getCenter(new THREE.Vector3()).toArray();
     const size = bounds.getSize(new THREE.Vector3()).toArray();
@@ -6316,12 +6350,11 @@ function fitOrthoCamera(size = orthoViewSize) {
   orthoCamera.updateProjectionMatrix();
 }
 
-function frameAssembly() {
+function frameAssembly(bounds = new THREE.Box3().setFromObject(modelGroup)) {
   if (activeView !== "3d") {
     setView(activeView);
     return;
   }
-  const bounds = new THREE.Box3().setFromObject(modelGroup);
   if (bounds.isEmpty()) return;
   const center = bounds.getCenter(new THREE.Vector3());
   const size = bounds.getSize(new THREE.Vector3());
@@ -6408,7 +6441,7 @@ function buildEditor() {
   if (selected.hardwareComponentId || hardwareDraft) {
     const component = product.hardwareComponents?.find((item) => item.id === selected.hardwareComponentId);
     if (component || hardwareDraft) {
-      byId("assembly-delete").textContent = component ? "Удалить компонент" : "Отменить";
+      byId("assembly-delete").textContent = component ? "Видалити компонент" : "Скасувати";
       buildHardwareEditor(editor, product, component);
       return;
     }
@@ -6416,7 +6449,7 @@ function buildEditor() {
   if (selected.connectionId) {
     const connection = product.connections?.find((item) => item.id === selected.connectionId);
     if (connection) {
-      byId("assembly-delete").textContent = "Удалить соединение";
+      byId("assembly-delete").textContent = "Видалити з’єднання";
       buildConnectionProperties(editor, product, connection);
       return;
     }
@@ -6429,43 +6462,43 @@ function buildEditor() {
     }
   }
   const heading = document.createElement("h2");
-  heading.textContent = selected.partId ? "Свойства детали" : "Свойства изделия";
+  heading.textContent = selected.partId ? "Властивості деталі" : "Властивості виробу";
   editor.append(heading);
   if (!selected.partId && product.sourceInfo) {
     const sourceNote = document.createElement("p");
     sourceNote.className = "note";
     sourceNote.textContent = product.sourceInfo.kind === "external-csv"
-      ? `Источник: ${product.sourceInfo.reference || "внешний CSV"} · файл «${product.sourceInfo.name}» · единицы: ${product.sourceInfo.unit}. Геометрия построена по параметрам FURNIX; исходный 3D-объект не импортирован.`
-      : `Источник: ${product.sourceInfo.kind === "personal-library" ? "личная библиотека" : "библиотека FURNIX"} · ${product.sourceInfo.name}.`;
+      ? `Джерело: ${product.sourceInfo.reference || "зовнішній CSV"} · файл «${product.sourceInfo.name}» · одиниці: ${product.sourceInfo.unit}. Геометрія побудована за параметрами FURNIX; вихідний 3D-об’єкт не імпортований.`
+      : `Джерело: ${product.sourceInfo.kind === "personal-library" ? "особиста бібліотека" : "бібліотека FURNIX"} · ${product.sourceInfo.name}.`;
     editor.append(sourceNote);
   }
   const form = document.createElement("form");
   form.id = "assembly-properties";
   if (!selected.partId && product.type === "cabinet") {
     form.append(
-      createField("Название", "name", product.name, { type: "text" }),
+      createField("Назва", "name", product.name, { type: "text" }),
       createField("Ширина, мм", "width", product.parameters.width, { min: 300, max: 3000 }),
-      createField("Высота, мм", "height", product.parameters.height, { min: 300, max: 3000 }),
-      createField("Глубина, мм", "depth", product.parameters.depth, { min: 200, max: 1200 }),
-      createField("Толщина плиты, мм", "thickness", product.parameters.thickness, { min: 10, max: 40 }),
-      createField("Полок, шт.", "shelves", product.parameters.shelves, { min: 0, max: 12 }),
-      createField("Положение X, мм", "x", product.x, { min: -100000, max: 100000 }),
-      createField("Высота установки Y, мм", "y", product.y || 0, { min: -100000, max: 100000 }),
-      createField("Положение Z, мм", "z", product.z, { min: -100000, max: 100000 }),
-      createSelect("Поворот вокруг Y", "rotationY", product.rotationY || 0, [
+      createField("Висота, мм", "height", product.parameters.height, { min: 300, max: 3000 }),
+      createField("Глибина, мм", "depth", product.parameters.depth, { min: 200, max: 1200 }),
+      createField("Товщина плити, мм", "thickness", product.parameters.thickness, { min: 10, max: 40 }),
+      createField("Полиць, шт.", "shelves", product.parameters.shelves, { min: 0, max: 12 }),
+      createField("Положення X, мм", "x", product.x, { min: -100000, max: 100000 }),
+      createField("Висота встановлення Y, мм", "y", product.y || 0, { min: -100000, max: 100000 }),
+      createField("Положення Z, мм", "z", product.z, { min: -100000, max: 100000 }),
+      createSelect("Поворот навколо Y", "rotationY", product.rotationY || 0, [
         ["0", "0°"], ["90", "90°"], ["180", "180°"], ["270", "270°"],
       ]),
-      createField("Фасадов, шт.", "doors", product.parameters.doors, { min: 0, max: 2 }),
+      createField("Фасадів, шт.", "doors", product.parameters.doors, { min: 0, max: 2 }),
       createField("Шухляд, шт.", "drawers", product.parameters.drawers, { min: 0, max: 4 }),
-      createSelect("Материал корпуса", "color", product.parameters.color, caseMaterialOptions(product.parameters.color)),
+      createSelect("Матеріал корпуса", "color", product.parameters.color, caseMaterialOptions(product.parameters.color)),
     );
     const divider = document.createElement("label");
-    divider.textContent = "Центральная перегородка";
-    divider.innerHTML += `<select name="divider"><option value="yes">Да</option><option value="no">Нет</option></select>`;
+    divider.textContent = "Центральна перегородка";
+    divider.innerHTML += `<select name="divider"><option value="yes">Так</option><option value="no">Ні</option></select>`;
     divider.querySelector("select").value = product.parameters.divider ? "yes" : "no";
     const back = document.createElement("label");
-    back.textContent = "Задняя стенка";
-    back.innerHTML += `<select name="back"><option value="yes">Да</option><option value="no">Нет</option></select>`;
+    back.textContent = "Задня стінка";
+    back.innerHTML += `<select name="back"><option value="yes">Так</option><option value="no">Ні</option></select>`;
     back.querySelector("select").value = product.parameters.back ? "yes" : "no";
     form.append(divider, back);
   } else {
@@ -6473,11 +6506,11 @@ function buildEditor() {
     if (!chosen?.value) return;
     const part = chosen.value;
     const detailFields = chosen.kind === "generated"
-      ? { name: part.name, length: part.length, width: part.width, thickness: part.thickness, x: part.x, y: part.y, z: part.z }
+      ? { name: partLabel(part.name), length: part.length, width: part.width, thickness: part.thickness, x: part.x, y: part.y, z: part.z }
       : part;
     for (const key of ["name", "length", "width", "thickness", "x", "y", "z"]) {
       form.append(createField(
-        ({ name: "Название", length: "Длина X, мм", width: "Ширина Z, мм", thickness: "Толщина Y, мм", x: "Положение X, мм", y: "Положение Y, мм", z: "Положение Z, мм" })[key],
+        ({ name: "Назва", length: "Довжина X, мм", width: "Ширина Z, мм", thickness: "Товщина Y, мм", x: "Положення X, мм", y: "Положення Y, мм", z: "Положення Z, мм" })[key],
         key,
         detailFields[key],
         key === "name" ? { type: "text" } : { min: key === "x" || key === "y" || key === "z" ? -10000 : 1, max: 10000 },
@@ -6486,14 +6519,14 @@ function buildEditor() {
     if (chosen.kind === "generated") {
       const note = document.createElement("p");
       note.className = "note";
-      note.textContent = "Сохранение создаст локальную правку детали; базовые размеры изделия останутся параметрическими.";
+      note.textContent = "Збереження створить локальну правку деталі; базові розміри виробу залишаться параметричними.";
       form.append(note);
     }
   }
   const save = document.createElement("button");
   save.type = "submit";
   save.className = "primary";
-  save.textContent = "Применить свойства";
+  save.textContent = "Застосувати властивості";
   form.append(save);
   form.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -6503,10 +6536,10 @@ function buildEditor() {
   const shelfIndex = selected.partId ? shelfIndexOf(product, selected.partId) : -1;
   if (shelfIndex >= 0) buildShelfActions(editor, product, shelfIndex);
   byId("assembly-delete").textContent = selected.partId && selectedPart(product)?.kind === "generated"
-    ? "Сбросить правку"
-    : "Удалить";
+    ? "Скинути правку"
+    : "Видалити";
   if (jointDraft) {
-    byId("assembly-delete").textContent = "Отменить";
+    byId("assembly-delete").textContent = "Скасувати";
     buildJointCreator(editor, product);
   }
 }
@@ -6518,46 +6551,46 @@ function buildHardwareEditor(editor, product, component = null) {
   if (!parts.length) {
     const note = document.createElement("p");
     note.className = "error";
-    note.textContent = "Сначала добавьте деталь, чтобы указать относительную ссылку на установку.";
+    note.textContent = "Спочатку додайте деталь, щоб указати відносне посилання на установку.";
     editor.append(note);
     return;
   }
   const form = document.createElement("form");
   form.id = "assembly-hardware-form";
   const heading = document.createElement("h2");
-  heading.textContent = component ? "Компонент крепежа" : "Новый компонент крепежа";
+  heading.textContent = component ? "Компонент кріплення" : "Новий компонент кріплення";
   form.append(heading);
   form.append(createSelect("Тип", "type", component?.type || "confirmat", hardwareTypes));
-  form.append(createSelect("Группа", "category", component?.category || "case-joint",
+  form.append(createSelect("Група", "category", component?.category || "case-joint",
     Object.entries(hardwareCategoryLabels)));
   form.append(createField("Модель / артикул", "model", component?.model || "", {
     type: "text", required: true,
   }));
   const dimensions = component?.dimensions || {};
   for (const [key, label] of [
-    ["length", "Длина, мм"],
-    ["diameter", "Диаметр, мм"],
+    ["length", "Довжина, мм"],
+    ["diameter", "Діаметр, мм"],
     ["width", "Ширина, мм"],
-    ["height", "Высота, мм"],
+    ["height", "Висота, мм"],
   ]) {
     form.append(createField(label, key, dimensions[key] ?? "", {
       min: 0, max: 10000, step: "any",
     }));
   }
-  const partSelect = createSelect("Деталь для относительной ссылки", "partId",
+  const partSelect = createSelect("Деталь для відносного посилання", "partId",
     component?.installationPoint?.partId || parts[0].id,
-    parts.map((part) => [part.id, part.name]));
+    parts.map((part) => [part.id, partLabel(part.name)]));
   form.append(partSelect);
-  form.append(createField("Место установки (описание)", "reference",
+  form.append(createField("Місце встановлення (опис)", "reference",
     component?.installationPoint?.reference || "", { type: "text", required: true }));
   const note = document.createElement("p");
   note.id = "assembly-connection-note";
-  note.textContent = "Размеры и модель вводятся по выбранному изделию. Ссылка описывает деталь и место установки; координаты, отверстия и присадка не рассчитываются.";
+  note.textContent = "Розміри та модель вводяться за вибраним виробом. Посилання описує деталь і місце встановлення; координати, отвори та присадка не розраховуються.";
   form.append(note);
   const submit = document.createElement("button");
   submit.type = "submit";
   submit.className = "primary";
-  submit.textContent = component ? "Сохранить компонент" : "Добавить компонент";
+  submit.textContent = component ? "Зберегти компонент" : "Додати компонент";
   form.append(submit);
   form.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -6573,7 +6606,7 @@ function buildHardwareEditor(editor, product, component = null) {
       if (!raw) continue;
       const value = Number(raw);
       if (!Number.isFinite(value) || value <= 0 || value > 10000) {
-        note.textContent = `Проверьте поле «${key}»: размер должен быть больше 0 и не превышать 10000 мм.`;
+        note.textContent = `Перевірте поле «${key}»: розмір має бути більшим за 0 і не перевищувати 10000 мм.`;
         note.className = "error";
         return;
       }
@@ -6581,7 +6614,7 @@ function buildHardwareEditor(editor, product, component = null) {
     }
     if (!hardwareTypeLabels[type] || !hardwareCategories.has(category) || !model || !reference ||
         !parts.some((part) => part.id === partId)) {
-      note.textContent = "Укажите тип, группу, модель, деталь и место установки.";
+      note.textContent = "Укажіть тип, групу, модель, деталь і місце встановлення.";
       note.className = "error";
       return;
     }
@@ -6611,9 +6644,9 @@ function buildJointCreator(editor, product) {
   const section = document.createElement("form");
   section.id = "assembly-connection-form";
   const heading = document.createElement("h2");
-  heading.textContent = "Новое соединение";
+  heading.textContent = "Нове з’єднання";
   section.append(heading);
-  const describePart = (part) => `${part.name} · ${part.length}×${part.width}×${part.thickness} мм`;
+  const describePart = (part) => `${partLabel(part.name)} · ${part.length}×${part.width}×${part.thickness} мм`;
   const makePartSelect = (labelText, name, chosenId, excludedId = null) => {
     const label = document.createElement("label");
     label.textContent = labelText;
@@ -6640,17 +6673,17 @@ function buildJointCreator(editor, product) {
   section.append(
     makePartSelect("Деталь A", "partA", firstId),
     makePartSelect("Деталь B", "partB", secondId, firstId),
-    createField("Количество конфирматов", "count", "2", { min: 1, max: 8 }),
-    createField("Отступ от краёв общего ребра, мм", "edgeInset", "50", { min: 20, max: 500 }),
+    createField("Кількість конфірматів", "count", "2", { min: 1, max: 8 }),
+    createField("Відступ від країв спільного ребра, мм", "edgeInset", "50", { min: 20, max: 500 }),
   );
   const note = document.createElement("p");
   note.id = "assembly-connection-note";
-  note.textContent = "Видимый крепёж и точки — эскиз. Реальные отверстия, допуски и присадку пока не рассчитываем.";
+  note.textContent = "Видиме кріплення та точки — ескіз. Реальні отвори, допуски та присадку поки не розраховуємо.";
   section.append(note);
   const submit = document.createElement("button");
   submit.type = "submit";
   submit.className = "primary";
-  submit.textContent = "Добавить соединение";
+  submit.textContent = "Додати з’єднання";
   section.append(submit);
   section.addEventListener("change", (event) => {
     if (event.target.name === "partA") {
@@ -6670,7 +6703,7 @@ function buildJointCreator(editor, product) {
     const data = new FormData(section);
     const connection = {
       id: `connection-${++serial}`,
-      name: "Конфирмат 6,4×50",
+      name: "Конфірмат 6,4×50",
       type: "confirmat-joint",
       partA: String(data.get("partA")),
       partB: String(data.get("partB")),
@@ -6706,9 +6739,9 @@ function buildConnectionProperties(editor, product, connection) {
   const note = document.createElement("p");
   note.className = layout.error ? "error" : "note";
   note.textContent = layout.error
-    ? `Соединение требует проверки: ${layout.error}`
-    : `${components.length} отдельных компонентов.\n${components.map((component, index) =>
-        `${index + 1}. ${hardwareCategoryLabels[component.category] || component.category} · ${component.type} · модель ${component.model} · Ø${component.dimensions.diameter} × ${component.dimensions.length} мм · точка установки: общее ребро, позиция ${component.installationPoint.distribution.index + 1} из ${component.installationPoint.distribution.count}, отступ ${component.installationPoint.edgeInset} мм`).join("\n")}\nПоказаны только эскизные положения в модели, не производственные координаты. Отверстия не рассчитываются; применимость размеров требует документации изготовителя.`;
+    ? `З’єднання потребує перевірки: ${layout.error}`
+    : `${components.length} окремих компонентів.\n${components.map((component, index) =>
+        `${index + 1}. ${hardwareCategoryLabels[component.category] || component.category} · ${component.type} · модель ${component.model} · Ø${component.dimensions.diameter} × ${component.dimensions.length} мм · точка встановлення: спільне ребро, позиція ${component.installationPoint.distribution.index + 1} з ${component.installationPoint.distribution.count}, відступ ${component.installationPoint.edgeInset} мм`).join("\n")}\nПоказані лише ескізні положення в моделі, а не виробничі координати. Отвори не розраховуються; придатність розмірів потребує документації виробника.`;
   editor.append(note);
 }
 
@@ -6724,7 +6757,7 @@ byId("assembly-add-joint").addEventListener("click", () => {
 byId("assembly-add-hardware").addEventListener("click", () => {
   const product = selectedProduct();
   if (!product || product.type !== "cabinet") {
-    displayGeometryIssues(["Выберите корпусное изделие, чтобы добавить крепёж."]);
+    displayGeometryIssues(["Виберіть корпусний виріб, щоб додати кріплення."]);
     return;
   }
   selected = { productId: product.id, partId: null, connectionId: null, hardwareComponentId: null };
@@ -6737,7 +6770,7 @@ byId("reset").onclick = () => {
   const product = selectedProduct();
   if (!product || product.type !== "cabinet") return;
   const parameters = {
-    name: "Шафа — демонстрация",
+    name: "Шафа — демонстрація",
     width: 1200,
     height: 2200,
     depth: 600,
@@ -6831,7 +6864,7 @@ function acceptCandidate(candidate) {
 
 // One edit, applied whole or not at all, and one undo step. The caller redraws after an accepted change.
 function commitEdit(mutate, refuse = (errors) =>
-  displayGeometryIssues(errors.map((error) => `Изменение не применено. ${error.message}`))) {
+  displayGeometryIssues(errors.map((error) => `Зміну не застосовано. ${error.message}`))) {
   const candidate = buildCandidate(mutate);
   if (candidate.errors.length) {
     refuse(candidate.errors);
@@ -6849,7 +6882,7 @@ function editResources(mutate) {
 function editProduct(productId, mutate) {
   return commitEdit((draft) => {
     const target = draft.products.find((item) => item.id === productId);
-    if (!target) throw new Error("Изделие не найдено.");
+    if (!target) throw new Error("Виріб не знайдений.");
     mutate(target, draft);
   });
 }
@@ -6918,7 +6951,7 @@ function proposeChange({ productId, title, mutate, after, refuse }) {
 // A cabinet from the library is always shown before it is created.
 function proposeCabinet(parameters, sourceInfo = undefined) {
   if (typeof changeWizard === "undefined" || !changeWizard) return addCabinet(parameters, sourceInfo);
-  openWizard({ kind: "create", title: `Новое изделие: ${parameters.name}`, values: structuredClone(parameters), sourceInfo });
+  openWizard({ kind: "create", title: `Новий виріб: ${parameters.name}`, values: structuredClone(parameters), sourceInfo });
   return null;
 }
 
@@ -6948,7 +6981,7 @@ function cancelWizard() {
 
 function wizardMutation(session) {
   if (session.kind === "create") {
-    if (!validCabinet(session.values)) throw new Error("Проверьте габариты и параметры изделия.");
+    if (!validCabinet(session.values)) throw new Error("Перевірте габарити та параметри виробу.");
     const position = nextPlacement(session.values.width, session.values.depth);
     const product = newCabinet(session.values, position.x, position.z);
     if (session.sourceInfo) product.sourceInfo = structuredClone(session.sourceInfo);
@@ -7030,19 +7063,19 @@ function applyEditor(form, product) {
     const name = String(data.get("name") || "").trim().slice(0, 80);
     if (!name || !validCabinet(next) ||
         !validCabinetPlacement({ x: next.x, y, z: next.z, rotationY, parameters: next })) {
-      displayGeometryIssues([`${product.name}: проверьте название, параметры, координаты и поворот корпуса.`]);
+      displayGeometryIssues([`${product.name}: перевірте назву, параметри, координати та поворот корпуса.`]);
       return;
     }
     // The divider switch must agree with the divider count used by the construction rules.
     if (next.divider !== (cabinetDividerCount(product.parameters) > 0)) next.dividerCount = next.divider ? 1 : 0;
     proposeChange({
       productId: product.id,
-      title: `Изменение: ${product.name}`,
+      title: `Зміна: ${product.name}`,
       mutate: (draft) => {
         const target = draft.products.find((item) => item.id === product.id);
         Object.assign(target, { name, parameters: structuredClone(next), x: next.x, z: next.z, y, rotationY });
       },
-      refuse: (errors) => displayGeometryIssues(errors.map((error) => `Изменение не применено. ${error.message}`)),
+      refuse: (errors) => displayGeometryIssues(errors.map((error) => `Зміну не застосовано. ${error.message}`)),
       after: () => {
         syncInputs(product);
         renderTree();
@@ -7057,9 +7090,11 @@ function applyEditor(form, product) {
     if (!chosen?.value) return;
     const value = Object.fromEntries(["name", "length", "width", "thickness", "x", "y", "z"]
       .map((key) => [key, key === "name" ? String(data.get(key) || "").trim().slice(0, 80) : Number(data.get(key))]));
+    // The form shows the translated name; an untouched field keeps the stored one.
+    if (value.name === partLabel(chosen.value.name)) value.name = chosen.value.name;
     if (!value.name || ![value.length, value.width, value.thickness, value.x, value.y, value.z].every(Number.isFinite) ||
         value.length <= 0 || value.width <= 0 || value.thickness <= 0) {
-      displayGeometryIssues(["Проверьте название и размеры детали."]);
+      displayGeometryIssues(["Перевірте назву та розміри деталі."]);
       return;
     }
     const applied = commitEdit((draft) => {
@@ -7077,18 +7112,18 @@ function applyEditor(form, product) {
 function createExportV4Panel() {
   const root = document.createElement("section");
   root.className = "input-source-panel";
-  root.innerHTML = `<h3>Копия проекта в формате v4</h3>
-    <p class="note">Основное сохранение использует формат v5. Здесь создаётся отдельный файл для прежнего редактора.</p>
+  root.innerHTML = `<h3>Копія проєкту у форматі v4</h3>
+    <p class="note">Основне збереження використовує формат v5. Тут створюється окремий файл для попереднього редактора.</p>
     <div data-v4="losses"></div>
-    <label data-v4="consent" hidden><input type="checkbox"> Исключить операции с потерянной целью</label>
-    <button type="button" class="primary" data-v4="download">Скачать копию v4</button>`;
+    <label data-v4="consent" hidden><input type="checkbox"> Виключити операції з втраченою ціллю</label>
+    <button type="button" class="primary" data-v4="download">Скачати копію v4</button>`;
   const part = (name) => root.querySelector(`[data-v4="${name}"]`);
   const checkbox = () => part("consent").querySelector("input");
   const build = () => exportV4(structuredClone(projectDocument()), liveParts(), { excludeLost: checkbox().checked });
   const show = () => {
     const result = build();
     const list = document.createElement("ul");
-    for (const text of result.losses.length ? result.losses : ["Потерь не обнаружено."]) {
+    for (const text of result.losses.length ? result.losses : ["Втрат не виявлено."]) {
       const item = document.createElement("li");
       item.textContent = text;
       list.append(item);
@@ -7162,7 +7197,7 @@ function changeShelf(product, index, action) {
 function buildShelfActions(editor, product, index) {
   const row = document.createElement("div");
   row.className = "source-actions";
-  for (const [action, label] of [["remove", "Удалить эту полку"], ["insert", "Вставить полку на это место"]]) {
+  for (const [action, label] of [["remove", "Видалити цю полицю"], ["insert", "Вставити полицю на це місце"]]) {
     const button = document.createElement("button");
     button.type = "button";
     button.dataset.shelfAction = action;
@@ -7193,13 +7228,13 @@ function renderTree() {
     productButton.className = `assembly-node${selected.productId === product.id && !selected.partId && !selected.connectionId && !selected.hardwareComponentId ? " selected" : ""}`;
     productButton.setAttribute("role", "treeitem");
     const sourceMark = product.sourceInfo?.kind === "external-csv"
-      ? " · внешний CSV"
+      ? " · зовнішній CSV"
       : product.sourceInfo?.kind === "personal-library"
-        ? " · моя библиотека"
+        ? " · моя бібліотека"
         : "";
     productButton.textContent = `${product.type === "cabinet" ? "▣ " : "▱ "}${product.name}${sourceMark}`;
     if (product.sourceInfo) {
-      productButton.title = `Источник: ${product.sourceInfo.reference || product.sourceInfo.name}`;
+      productButton.title = `Джерело: ${product.sourceInfo.reference || product.sourceInfo.name}`;
     }
     productButton.addEventListener("click", () => selectItem(product.id));
     tree.append(productButton);
@@ -7209,7 +7244,7 @@ function renderTree() {
         detailButton.type = "button";
         detailButton.className = `assembly-node assembly-child${selected.productId === product.id && selected.partId === part.id ? " selected" : ""}`;
         detailButton.setAttribute("role", "treeitem");
-        detailButton.textContent = `${part.name} · ${part.length}×${part.width}×${part.thickness}`;
+        detailButton.textContent = `${partLabel(part.name)} · ${part.length}×${part.width}×${part.thickness}`;
         markSheetFit(detailButton, product, part);
         detailButton.addEventListener("click", () => selectItem(product.id, part.id));
         tree.append(detailButton);
@@ -7219,7 +7254,7 @@ function renderTree() {
         detailButton.type = "button";
         detailButton.className = `assembly-node assembly-child${selected.productId === product.id && selected.partId === part.id ? " selected" : ""}`;
         detailButton.setAttribute("role", "treeitem");
-        detailButton.textContent = `${part.name} · ${part.length}×${part.width}×${part.thickness}`;
+        detailButton.textContent = `${partLabel(part.name)} · ${part.length}×${part.width}×${part.thickness}`;
         markSheetFit(detailButton, product, part);
         detailButton.addEventListener("click", () => selectItem(product.id, part.id));
         tree.append(detailButton);
@@ -7264,15 +7299,15 @@ function renderFurnitureSetPanel(issues = null) {
 
   const product = selectedProduct();
   byId("furniture-set-selected").textContent = product
-    ? `Выбран: ${product.name} · ${product.parameters.width} × ${product.parameters.height} × ${product.parameters.depth} мм · положение X ${product.x}, Y ${product.y || 0}, Z ${product.z} мм · поворот ${product.rotationY || 0}°`
-    : "Выберите корпус комплекта.";
+    ? `Вибрано: ${product.name} · ${product.parameters.width} × ${product.parameters.height} × ${product.parameters.depth} мм · положення X ${product.x}, Y ${product.y || 0}, Z ${product.z} мм · поворот ${product.rotationY || 0}°`
+    : "Виберіть корпус комплекту.";
 
   const warnings = issues || latestProjectIssues;
   const warningBox = byId("furniture-set-warnings");
   warningBox.className = warnings.length ? "error" : "note";
   warningBox.textContent = warnings.length
-    ? `Замечания комплекта:\n${warnings.slice(0, 8).map((issue) => `• ${issue}`).join("\n")}${warnings.length > 8 ? "\n• …" : ""}\nПроверки предварительные и не подтверждают производственную готовность.`
-    : "Пересечения и выход ниже пола не обнаружены. Проверка предварительная.";
+    ? `Зауваження комплекту:\n${warnings.slice(0, 8).map((issue) => `• ${issue}`).join("\n")}${warnings.length > 8 ? "\n• …" : ""}\nПеревірки попередні й не підтверджують виробничу готовність.`
+    : "Перетини та вихід нижче підлоги не виявлені. Перевірка попередня.";
 
   const detailGroups = new Map();
   const materialTotals = new Map();
@@ -7296,22 +7331,22 @@ function renderFurnitureSetPanel(issues = null) {
     }
   }
   const detailRows = [...detailGroups.values()].map((row) =>
-    `<tr><td>${escapeHtmlText(row.product)}</td><td>${escapeHtmlText(row.name)}</td><td>${escapeHtmlText(row.material)}</td><td>${row.thickness}</td><td>${row.size}</td><td>${row.quantity}</td></tr>`);
+    `<tr><td>${escapeHtmlText(row.product)}</td><td>${escapeHtmlText(partLabel(row.name))}</td><td>${escapeHtmlText(row.material)}</td><td>${row.thickness}</td><td>${row.size}</td><td>${row.quantity}</td></tr>`);
   const totalRows = [...materialTotals.values()].map((row) =>
     `<tr><td>${escapeHtmlText(row.material)} · ${row.thickness} мм</td><td>${row.quantity} деталей</td></tr>`);
   byId("furniture-set-spec").innerHTML =
-    `<strong>Общая спецификация · ${detailGroups.size} групп деталей</strong>` +
-    `<table><thead><tr><th>Корпус</th><th>Деталь</th><th>Материал</th><th>Толщина</th><th>Размер</th><th>Кол.</th></tr></thead>` +
-    `<tbody>${detailRows.join("") || "<tr><td colspan=\"6\">Нет деталей</td></tr>"}</tbody></table>` +
-    `<strong>Сводка по материалу и толщине</strong>` +
-    `<table><tbody>${totalRows.join("") || "<tr><td colspan=\"2\">Нет деталей</td></tr>"}</tbody></table>`;
+    `<strong>Загальна специфікація · ${detailGroups.size} груп деталей</strong>` +
+    `<table><thead><tr><th>Корпус</th><th>Деталь</th><th>Матеріал</th><th>Товщина</th><th>Розмір</th><th>К-сть</th></tr></thead>` +
+    `<tbody>${detailRows.join("") || "<tr><td colspan=\"6\">Немає деталей</td></tr>"}</tbody></table>` +
+    `<strong>Зведення за матеріалом і товщиною</strong>` +
+    `<table><tbody>${totalRows.join("") || "<tr><td colspan=\"2\">Немає деталей</td></tr>"}</tbody></table>`;
 }
 
 function updateSelectedCabinet(mutator) {
   const product = selectedProduct();
   if (!product || product.type !== "cabinet") {
     byId("furniture-set-warnings").className = "error";
-    byId("furniture-set-warnings").textContent = "Выберите корпус, чтобы изменить положение комплекта.";
+    byId("furniture-set-warnings").textContent = "Виберіть корпус, щоб змінити положення комплекту.";
     return;
   }
   if (!editProduct(product.id, (target) => {
@@ -7345,7 +7380,7 @@ function nextPlacement(width, depth, planned = []) {
 // Adds one or several cabinets in a single transaction; `extend` may add their catalogue records.
 function addCabinets(list, sourceInfo = undefined, extend = undefined) {
   if (!list.length || !list.every((parameters) => validCabinet(parameters))) {
-    displayGeometryIssues(["Невозможно создать изделие: проверьте габариты и параметры."]);
+    displayGeometryIssues(["Неможливо створити виріб: перевірте габарити та параметри."]);
     return null;
   }
   const planned = [];
@@ -7377,17 +7412,17 @@ function setInputSourceTab(tabName) {
 function modulePreset(kind) {
   const presets = {
     base: {
-      name: "Нижний кухонный корпус",
+      name: "Нижній кухонний корпус",
       width: 600, height: 720, depth: 560, thickness: 18, shelves: 1,
       divider: false, back: true, color: "white", doors: 0, drawers: 2, x: 0, z: 0,
     },
     wall: {
-      name: "Верхний кухонный корпус",
+      name: "Верхній кухонний корпус",
       width: 600, height: 720, depth: 320, thickness: 18, shelves: 2,
       divider: false, back: true, color: "white", doors: 2, drawers: 0, x: 0, z: 0,
     },
     tall: {
-      name: "Кухонный пенал",
+      name: "Кухонний пенал",
       width: 600, height: 2200, depth: 560, thickness: 18, shelves: 4,
       divider: true, back: true, color: "oak", doors: 2, drawers: 0, x: 0, z: 0,
     },
@@ -7406,17 +7441,17 @@ function renderPersonalLibrary() {
         !templates.every((item) => item && typeof item.id === "string" &&
           typeof item.name === "string" && item.name.trim() &&
           item.name.length <= 80 && validCabinet(item.parameters))) {
-      throw new Error("Сохранённая личная библиотека повреждена. Проверьте или удалите её данные в хранилище браузера.");
+      throw new Error("Збережена особиста бібліотека пошкоджена. Перевірте або видаліть її дані у сховищі браузера.");
     }
   } catch (error) {
-    byId("library-status").textContent = error.message || "Не удалось прочитать личную библиотеку браузера.";
+    byId("library-status").textContent = error.message || "Не вдалося прочитати особисту бібліотеку браузера.";
     byId("library-status").className = "error";
     return;
   }
   if (!templates.length) {
     const empty = document.createElement("p");
     empty.className = "note";
-    empty.textContent = "Пока нет личных шаблонов. Выберите корпус в проекте и сохраните его здесь.";
+    empty.textContent = "Поки немає особистих шаблонів. Виберіть корпус у проєкті та збережіть його тут.";
     container.append(empty);
   }
   for (const template of templates) {
@@ -7430,12 +7465,12 @@ function renderPersonalLibrary() {
     remove.type = "button";
     remove.className = "library-template-delete";
     remove.dataset.deleteTemplate = template.id;
-    remove.setAttribute("aria-label", `Удалить шаблон ${template.name}`);
+    remove.setAttribute("aria-label", `Видалити шаблон ${template.name}`);
     remove.textContent = "×";
     row.append(use, remove);
     container.append(row);
   }
-  byId("library-status").textContent = "Личные шаблоны хранятся локально в этом браузере.";
+  byId("library-status").textContent = "Особисті шаблони зберігаються локально в цьому браузері.";
   byId("library-status").className = "note";
 }
 
@@ -7488,10 +7523,10 @@ function parseCsvRows(text) {
       cell += character;
     }
   }
-  if (quoted) throw new Error("В CSV не закрыта кавычка.");
+  if (quoted) throw new Error("У CSV не закрита лапка.");
   row.push(cell);
   if (row.some((value) => value.trim() !== "")) rows.push(row);
-  if (rows.length < 2) throw new Error("CSV должен содержать заголовки и хотя бы одну строку данных.");
+  if (rows.length < 2) throw new Error("CSV має містити заголовки та хоча б один рядок даних.");
   return rows;
 }
 
@@ -7506,23 +7541,23 @@ function parseExternalCabinetCsv(text, unit) {
   for (const [field, aliases] of Object.entries(csvHeaderAliases)) {
     const matches = headers.map((header, index) => aliases.includes(header) ? index : -1)
       .filter((index) => index >= 0);
-    if (matches.length > 1) throw new Error(`Для поля «${field}» найдено несколько столбцов.`);
+    if (matches.length > 1) throw new Error(`Для поля «${field}» знайдено кілька стовпців.`);
     if (matches.length) columns[field] = matches[0];
   }
   for (const field of ["width", "height", "depth"]) {
     if (columns[field] === undefined) {
-      throw new Error("Не найдены обязательные столбцы width, height, depth (или русские названия).");
+      throw new Error("Не знайдені обов’язкові стовпці width, height, depth (або російські назви).");
     }
   }
   const scale = { mm: 1, cm: 10, m: 1000, in: 25.4 }[unit];
-  if (!scale) throw new Error("Неизвестная единица измерения.");
+  if (!scale) throw new Error("Невідома одиниця виміру.");
   const parsed = [];
   const errors = [];
   const readCell = (row, field) => columns[field] === undefined ? "" : (row[columns[field]] ?? "").trim();
   const parseNumber = (value, label, defaultValue) => {
     if (value === "" && defaultValue !== undefined) return defaultValue;
     const number = Number(value.replace(",", "."));
-    if (!Number.isFinite(number)) throw new Error(`${label}: ожидалось число.`);
+    if (!Number.isFinite(number)) throw new Error(`${label}: очікувалося число.`);
     return number;
   };
   const parseBoolean = (value, label, fallback) => {
@@ -7530,13 +7565,13 @@ function parseExternalCabinetCsv(text, unit) {
     const normalized = value.toLowerCase();
     if (["1", "true", "yes", "да", "так", "есть"].includes(normalized)) return true;
     if (["0", "false", "no", "нет", "ні", "немає"].includes(normalized)) return false;
-    throw new Error(`${label}: используйте да/нет или true/false.`);
+    throw new Error(`${label}: використовуйте да/нет або true/false.`);
   };
-  if (rows.length - 1 > 50) throw new Error("За один раз можно импортировать не более 50 корпусов.");
+  if (rows.length - 1 > 50) throw new Error("За один раз можна імпортувати не більше 50 корпусів.");
   for (let index = 1; index < rows.length; index++) {
     try {
       if (rows[index].length !== headers.length) {
-        throw new Error(`ожидалось столбцов: ${headers.length}, получено: ${rows[index].length}.`);
+        throw new Error(`очікувалося стовпців: ${headers.length}, отримано: ${rows[index].length}.`);
       }
       const readDimension = (field, defaultValue) =>
         parseNumber(readCell(rows[index], field), field, defaultValue) * scale;
@@ -7547,10 +7582,10 @@ function parseExternalCabinetCsv(text, unit) {
       };
       const catalogCode = projectResources.materials.some((item) => item.code === rawColor && item.code !== "hdf");
       if (rawColor && !colorAliases[rawColor] && !catalogCode) {
-        throw new Error("Материал должен быть oak, white, graphite, соответствующим русским названием или кодом из каталога материалов.");
+        throw new Error("Матеріал має бути oak, white, graphite, відповідною російською назвою або кодом із каталогу матеріалів.");
       }
       const parameters = {
-        name: (readCell(rows[index], "name") || `Импортированный корпус ${index}`).slice(0, 80),
+        name: (readCell(rows[index], "name") || `Імпортований корпус ${index}`).slice(0, 80),
         width: readDimension("width"),
         height: readDimension("height"),
         depth: readDimension("depth"),
@@ -7565,11 +7600,11 @@ function parseExternalCabinetCsv(text, unit) {
         z: 0,
       };
       if (!validCabinet(parameters)) {
-        throw new Error("габариты или количество элементов вне допустимых диапазонов FURNIX.");
+        throw new Error("габарити або кількість елементів поза допустимими діапазонами FURNIX.");
       }
       parsed.push(parameters);
     } catch (error) {
-      errors.push(`Строка ${index + 1}: ${error.message}`);
+      errors.push(`Рядок ${index + 1}: ${error.message}`);
     }
   }
   return { products: parsed, errors };
@@ -7582,7 +7617,7 @@ function renderExternalCsvPreview(products) {
   const table = document.createElement("table");
   const head = document.createElement("thead");
   const heading = document.createElement("tr");
-  for (const label of ["Корпус", "Ширина × высота × глубина, мм"]) {
+  for (const label of ["Корпус", "Ширина × висота × глибина, мм"]) {
     const cell = document.createElement("th");
     cell.textContent = label;
     heading.append(cell);
@@ -7603,7 +7638,7 @@ function renderExternalCsvPreview(products) {
   if (products.length > 5) {
     const more = document.createElement("p");
     more.className = "note";
-    more.textContent = `И ещё строк: ${products.length - 5}.`;
+    more.textContent = `І ще рядків: ${products.length - 5}.`;
     preview.append(more);
   }
 }
@@ -7618,9 +7653,9 @@ function prepareExternalCsv() {
     renderExternalCsvPreview(result.products);
     if (result.errors.length) {
       const visibleErrors = result.errors.slice(0, 8).join("\n");
-      const extra = result.errors.length > 8 ? `\nИ ещё ошибок: ${result.errors.length - 8}.` : "";
+      const extra = result.errors.length > 8 ? `\nІ ще помилок: ${result.errors.length - 8}.` : "";
       byId("external-csv-status").textContent =
-        `Найдено корректных строк: ${result.products.length}; с ошибками: ${result.errors.length}. Исправьте файл — частичный импорт не выполняется.\n${visibleErrors}${extra}`;
+        `Знайдено коректних рядків: ${result.products.length}; з помилками: ${result.errors.length}. Виправте файл — частковий імпорт не виконується.\n${visibleErrors}${extra}`;
       byId("external-csv-status").className = "error";
       return;
     }
@@ -7630,8 +7665,8 @@ function prepareExternalCsv() {
       byId("external-source-rights").checked && sourceReference.length > 0;
     byId("external-csv-import").disabled = !canImport;
     byId("external-csv-status").textContent = result.products.length
-      ? `Проверка пройдена: ${result.products.length} корпус(а). Единицы ${byId("external-csv-unit").value} будут пересчитаны в мм. Импорт добавит новые изделия, не изменяя текущие.${canImport ? "" : " Укажите источник и подтвердите право использования данных."}`
-      : "В CSV нет импортируемых корпусов.";
+      ? `Перевірку пройдено: ${result.products.length} корпус(и). Одиниці ${byId("external-csv-unit").value} будуть перераховані в мм. Імпорт додасть нові вироби, не змінюючи поточні.${canImport ? "" : " Укажіть джерело та підтвердьте право використання даних."}`
+      : "У CSV немає корпусів для імпорту.";
     byId("external-csv-status").className = "note";
   } catch (error) {
     byId("external-csv-status").textContent = error.message;
@@ -7650,26 +7685,26 @@ function selectedGeneratedOrCustom() {
 }
 
 const voiceTypeNames = {
-  "lower-cabinet": "Нижний кухонный корпус",
-  "upper-cabinet": "Верхний кухонный корпус",
-  "tall-cabinet": "Кухонный пенал",
-  cabinet: "Корпусное изделие",
+  "lower-cabinet": "Нижній кухонний корпус",
+  "upper-cabinet": "Верхній кухонний корпус",
+  "tall-cabinet": "Кухонний пенал",
+  cabinet: "Корпусний виріб",
 };
 const voiceFieldLabels = {
-  type: "тип изделия",
+  type: "тип виробу",
   name: "название",
   width: "ширина",
   height: "высота",
   depth: "глубина",
   thickness: "толщина",
   material: "материал",
-  color: "декор/цвет",
+  color: "декор/колір",
   shelves: "полки",
   doors: "двери",
   drawers: "ящики",
   divider: "перегородка",
-  back: "задняя стенка",
-  hardware: "фурнитура",
+  back: "задня стінка",
+  hardware: "фурнітура",
 };
 
 function voiceNumber(token) {
@@ -7803,7 +7838,7 @@ function voiceCount(text, nounPattern, negativePattern) {
 
 function parseVoiceDescription(text) {
   const source = text.trim();
-  if (!source) throw new Error("Введите описание вручную или распознайте его браузером.");
+  if (!source) throw new Error("Введіть опис вручну або розпізнайте його браузером.");
   const issues = [];
   const addIssue = (message, fields = [], permanent = false, code = null) => issues.push({ message, fields, permanent, code });
   const typePatterns = [
@@ -7822,10 +7857,10 @@ function parseVoiceDescription(text) {
   const typeConflict = uniqueTypes.length > 1 || typeMatches.length > 1;
   const type = typeConflict || pluralProduct ? "" : (uniqueTypes[0] || "");
   const typeSource = typeMatches.map((match) => match.sourceValue).join(" / ") || null;
-  if (typeConflict) addIssue("В описании несколько типов или корпусов. Оставьте описание одного изделия либо выберите тип вручную.", ["type"], false, "type-conflict");
-  if (pluralProduct) addIssue("Описание относится к нескольким изделиям, а форма создаёт только один корпус. Опишите одно изделие отдельно или нажмите «Разобрать как комплект».", [], true, "plural");
+  if (typeConflict) addIssue("В описі кілька типів або корпусів. Залиште опис одного виробу або виберіть тип вручну.", ["type"], false, "type-conflict");
+  if (pluralProduct) addIssue("Опис стосується кількох виробів, а форма створює лише один корпус. Опишіть один виріб окремо або натисніть «Розібрати як комплект».", [], true, "plural");
   if (!uniqueTypes.length && /(стол(?!ешниц)|стул|кроват|диван)/i.test(source)) {
-    addIssue("Назван тип мебели, для которого в этой версии нет модели. Исправьте описание на один поддерживаемый корпус.", [], true);
+    addIssue("Названо тип меблів, для якого в цій версії немає моделі. Виправте опис на один підтримуваний корпус.", [], true);
   }
 
   const dimensions = {
@@ -7834,13 +7869,13 @@ function parseVoiceDescription(text) {
     depth: voiceDimension(source, "depth", "глубин(?:а|ы|ой|у|е)"),
   };
   for (const [field, dimension] of Object.entries(dimensions)) {
-    if (dimension.conflict) addIssue(`В описании несколько значений ${voiceFieldLabels[field]}. Укажите одно значение в поле.`, [field]);
-    if (dimension.negative) addIssue(`Значение поля «${voiceFieldLabels[field]}» отрицательное. Введите положительное число вручную.`, [field]);
+    if (dimension.conflict) addIssue(`В описі кілька значень ${voiceFieldLabels[field]}. Укажіть одне значення в полі.`, [field]);
+    if (dimension.negative) addIssue(`Значення поля «${voiceFieldLabels[field]}» від’ємне. Введіть додатне число вручну.`, [field]);
   }
   const thicknessData = voiceDimension(source, "thickness",
     "толщин[а-яё]*|плит[а-яё]*|лдсп|дсп|мдф|хдф|фанер[а-яё]*");
-  if (thicknessData.conflict) addIssue("В описании несколько значений толщины плиты. Укажите одно значение.", ["thickness"]);
-  if (thicknessData.negative) addIssue("Значение толщины плиты отрицательное. Введите положительное число вручную.", ["thickness"]);
+  if (thicknessData.conflict) addIssue("В описі кілька значень товщини плити. Укажіть одне значення.", ["thickness"]);
+  if (thicknessData.negative) addIssue("Значення товщини плити від’ємне. Введіть додатне число вручну.", ["thickness"]);
   const thickness = thicknessData.value;
   const unitsMissing = [...Object.values(dimensions), thicknessData].some((dimension) =>
     dimension.unitsMissing);
@@ -7869,8 +7904,8 @@ function parseVoiceDescription(text) {
   const materialConflict = materialValues.length > 1;
   const materialNegated = /не\s+(?:лдсп|дсп|мдф|хдф|фанер[а-яё]*|массив[а-яё]*)(?!\s*,?\s*а\s+(?:лдсп|дсп|мдф|хдф|фанер[а-яё]*|массив[а-яё]*))/i.test(source);
   const material = materialConflict ? "" : materialValues[0] || "";
-  if (materialConflict) addIssue("В описании названы разные материалы корпуса. Выберите один.", ["material"]);
-  if (materialNegated) addIssue("Материал указан с отрицанием без однозначного исправления. Выберите материал вручную.", ["material"]);
+  if (materialConflict) addIssue("В описі названі різні матеріали корпуса. Виберіть один.", ["material"]);
+  if (materialNegated) addIssue("Матеріал указаний із запереченням без однозначного виправлення. Виберіть матеріал вручну.", ["material"]);
 
   const colorPatterns = [
     ["white", /бел(?:ый|ая|ое|ую|ого|ым|ом)/gi],
@@ -7900,14 +7935,14 @@ function parseVoiceDescription(text) {
   const uniqueColors = [...new Set(colorMatches.map((match) => match.value))];
   const colorConflict = uniqueColors.length > 1;
   const color = colorConflict || negatedColor ? "" : uniqueColors[0] || "";
-  if (colorConflict) addIssue("В описании названы разные декоры. Выберите один.", ["color"]);
-  if (negatedColor) addIssue("Цвет указан с отрицанием без однозначного исправления. Выберите декор вручную.", ["color"]);
+  if (colorConflict) addIssue("В описі названі різні декори. Виберіть один.", ["color"]);
+  if (negatedColor) addIssue("Колір указаний із запереченням без однозначного виправлення. Виберіть декор вручну.", ["color"]);
   const shelves = voiceCount(source, "полк[а-яё]*", "без\\s+полк[а-яё]*");
   const doors = voiceCount(source, "(?:двер[а-яё]*|фасад[а-яё]*)", "без\\s+(?:двер[а-яё]*|фасад[а-яё]*)");
   const drawers = voiceCount(source, "(?:ящик[а-яё]*|шухляд[а-яё]*)", "без\\s+(?:ящик[а-яё]*|шухляд[а-яё]*)");
   for (const [field, count] of Object.entries({ shelves, doors, drawers })) {
-    if (count.conflict) addIssue(`В описании несколько или противоречивые значения: ${voiceFieldLabels[field]}. Укажите одно значение в поле.`, [field]);
-    if (count.negative) addIssue(`Количество для поля «${voiceFieldLabels[field]}» отрицательное. Введите неотрицательное целое число вручную.`, [field]);
+    if (count.conflict) addIssue(`В описі кілька або суперечливі значення: ${voiceFieldLabels[field]}. Укажіть одне значення в полі.`, [field]);
+    if (count.negative) addIssue(`Кількість для поля «${voiceFieldLabels[field]}» від’ємна. Введіть невід’ємне ціле число вручну.`, [field]);
   }
   const dividerNo = /без\s+(?:вертикальн[а-яё]*\s+)?перегородк[а-яё]*|перегородк[а-яё]*\s*(?:не\s+нужна|нет)|не\s+(?:нужна|нужен)\s+(?:вертикальн[а-яё]*\s+)?перегородк[а-яё]*/i.test(source);
   const backNo = /без\s+(?:задн[а-яё]*\s+)?стенк[а-яё]*|задн[а-яё]*\s+стенк[а-яё]*\s*(?:не\s+нужна|нет)|не\s+(?:нужна|нужен)\s+(?:задн[а-яё]*\s+)?стенк[а-яё]*/i.test(source);
@@ -7945,8 +7980,8 @@ function parseVoiceDescription(text) {
     back: backYes === backNo ? "" : (backYes ? "yes" : "no"),
     hardware: hardwareTerms.join(", "),
   };
-  if (dividerYes && dividerNo) addIssue("Противоречивое описание перегородки. Выберите да или нет.", ["divider"]);
-  if (backYes && backNo) addIssue("Противоречивое описание задней стенки. Выберите да или нет.", ["back"]);
+  if (dividerYes && dividerNo) addIssue("Суперечливий опис перегородки. Виберіть так або ні.", ["divider"]);
+  if (backYes && backNo) addIssue("Суперечливий опис задньої стінки. Виберіть так або ні.", ["back"]);
   const evidence = {
     type: { sourceValue: typeSource, unit: null },
     name: { sourceValue: typeSource, unit: null },
@@ -7960,7 +7995,7 @@ function parseVoiceDescription(text) {
     doors: { sourceValue: doors.sourceValue, unit: doors.unit },
     drawers: { sourceValue: drawers.sourceValue, unit: drawers.unit },
     divider: { sourceValue: dividerMentioned ? (source.match(/.{0,12}перегородк[а-яё]*.{0,12}/i) || ["перегородка"])[0] : null, unit: null },
-    back: { sourceValue: backMentioned ? (source.match(/.{0,12}(?:задн[а-яё]*\s+стенк[а-яё]*|хдф).{0,12}/i) || ["задняя стенка"])[0] : null, unit: null },
+    back: { sourceValue: backMentioned ? (source.match(/.{0,12}(?:задн[а-яё]*\s+стенк[а-яё]*|хдф).{0,12}/i) || ["задня стінка"])[0] : null, unit: null },
     hardware: { sourceValue: hardwareTerms.join(", ") || null, unit: null },
   };
   return {
@@ -7968,7 +8003,7 @@ function parseVoiceDescription(text) {
     issues,
     evidence,
     unitsMissing,
-    materialClass: material === "ldsp" ? "ЛДСП" : material === "unsupported" ? "неподдерживаемый" : "",
+    materialClass: material === "ldsp" ? "ЛДСП" : material === "unsupported" ? "непідтримуваний" : "",
   };
 }
 
@@ -7994,15 +8029,15 @@ function voiceValuesFromForm() {
 }
 
 function voiceValueLabel(value) {
-  if (value === null || value === undefined || value === "") return "не указано";
-  if (value === "yes") return "да";
-  if (value === "no") return "нет";
+  if (value === null || value === undefined || value === "") return "не вказано";
+  if (value === "yes") return "так";
+  if (value === "no") return "ні";
   if (voiceTypeNames[value]) return voiceTypeNames[value];
   if (value === "ldsp") return "ЛДСП";
-  if (value === "unsupported") return "неподдерживаемый материал";
-  if (value === "oak") return "дуб натуральный";
-  if (value === "white") return "белый";
-  if (value === "graphite") return "графит";
+  if (value === "unsupported") return "непідтримуваний матеріал";
+  if (value === "oak") return "дуб натуральний";
+  if (value === "white") return "білий";
+  if (value === "graphite") return "графіт";
   return String(value);
 }
 
@@ -8033,18 +8068,18 @@ function sameVoiceValue(left, right) {
 
 function formatVoiceParameterProvenance(parameters, labels = voiceFieldLabels) {
   const statusLabels = {
-    recognized: "распознано",
-    "needs-clarification": "требует уточнения",
-    confirmed: "подтверждено",
-    modified: "изменено пользователем",
+    recognized: "розпізнано",
+    "needs-clarification": "потребує уточнення",
+    confirmed: "підтверджено",
+    modified: "змінено користувачем",
   };
   return Object.entries(parameters).map(([field, parameter]) => {
-    const source = parameter.sourceValue === null ? "нет в тексте" : `«${parameter.sourceValue}»`;
+    const source = parameter.sourceValue === null ? "немає в тексті" : `«${parameter.sourceValue}»`;
     const final = parameter.finalValue === null
       ? "не указано"
       : `${voiceValueLabel(parameter.finalValue)}${parameter.unit ? ` ${parameter.unit}` : ""}`;
-    const sourceUnit = parameter.sourceUnit ? ` (единицы в тексте: ${parameter.sourceUnit})` : "";
-    return `${labels[field]}: источник ${source}${sourceUnit}; распознано ${voiceValueLabel(parameter.recognizedValue)}; итог ${final}; статус ${statusLabels[parameter.status]}.`;
+    const sourceUnit = parameter.sourceUnit ? ` (одиниці в тексті: ${parameter.sourceUnit})` : "";
+    return `${labels[field]}: джерело ${source}${sourceUnit}; розпізнано ${voiceValueLabel(parameter.recognizedValue)}; підсумок ${final}; статус ${statusLabels[parameter.status]}.`;
   }).join("\n");
 }
 
@@ -8061,7 +8096,7 @@ function updateVoiceDraftStatus() {
     }
   }
   if (byId("voice-transcript").value.trim() !== voiceDraft.sourceText) {
-    questions.push("Текст изменён после разбора. Разберите его повторно; текущие ручные исправления сохранятся.");
+    questions.push("Текст змінено після розбору. Розберіть його повторно; поточні ручні виправлення збережуться.");
   }
   for (const issue of voiceDraft.issues) {
     const resolved = !issue.permanent && issue.fields.length > 0 && issue.fields.every((field) => {
@@ -8071,28 +8106,28 @@ function updateVoiceDraftStatus() {
     if (!resolved) questions.push(issue.message);
   }
   const required = [
-    ["type", "тип изделия"], ["name", "название"], ["width", "ширина"], ["height", "высота"],
-    ["depth", "глубина"], ["thickness", "толщина плиты"], ["material", "материал корпуса"],
-    ["color", "декор/цвет"], ["shelves", "количество полок"], ["doors", "количество дверей"],
-    ["drawers", "количество ящиков"], ["divider", "наличие перегородки"], ["back", "наличие задней стенки"],
+    ["type", "тип виробу"], ["name", "название"], ["width", "ширина"], ["height", "высота"],
+    ["depth", "глубина"], ["thickness", "товщина плити"], ["material", "матеріал корпуса"],
+    ["color", "декор/колір"], ["shelves", "кількість полиць"], ["doors", "кількість дверей"],
+    ["drawers", "кількість шухляд"], ["divider", "наявність перегородки"], ["back", "наявність задньої стінки"],
   ];
   for (const [field, label] of required) {
-    if (values[field] === null || values[field] === "") questions.push(`Уточните ${label}.`);
+    if (values[field] === null || values[field] === "") questions.push(`Уточніть ${label}.`);
   }
-  if (values.material === "unsupported") questions.push("Указанный материал не поддерживается моделью корпуса FURNIX. Выберите ЛДСП или измените описание.");
+  if (values.material === "unsupported") questions.push("Указаний матеріал не підтримується моделлю корпуса FURNIX. Виберіть ЛДСП або змініть опис.");
   for (const field of ["width", "height", "depth", "thickness", "shelves", "doors", "drawers"]) {
     const input = byId(voiceInputIds[field]);
     if (values[field] !== null && !input.validity.valid) {
-      questions.push(`Проверьте диапазон или целое значение поля «${voiceFieldLabels[field]}».`);
+      questions.push(`Перевірте діапазон або ціле значення поля «${voiceFieldLabels[field]}».`);
     }
   }
   byId("voice-units-confirm-label").hidden = !voiceDraft.unitsMissing;
   if (voiceDraft.unitsMissing && !byId("voice-units-confirm").checked) {
-    questions.push("Размеры были без единиц. Проверьте числа и подтвердите, что они указаны в мм.");
+    questions.push("Розміри були без одиниць. Перевірте числа та підтвердьте, що вони вказані в мм.");
   }
   byId("voice-hardware-confirm-label").hidden = !values.hardware;
   if (values.hardware && !byId("voice-hardware-confirm").checked) {
-    questions.push("Подтвердите, что названная фурнитура останется заметкой: автоматического добавления компонентов нет.");
+    questions.push("Підтвердьте, що названа фурнітура залишиться приміткою: автоматичного додавання компонентів немає.");
   }
   const parameters = {
     name: values.name,
@@ -8110,11 +8145,11 @@ function updateVoiceDraftStatus() {
     z: 0,
   };
   if (values.material === "ldsp" && values.color && !validCabinet(parameters)) {
-    questions.push("Проверьте диапазоны размеров и количества: корпус не проходит проверку параметров FURNIX.");
+    questions.push("Перевірте діапазони розмірів і кількості: корпус не проходить перевірку параметрів FURNIX.");
   }
   byId("voice-input-questions").textContent = questions.length
-    ? `Нужно уточнить перед созданием:\n• ${questions.join("\n• ")}`
-    : "Параметры заполнены. Проверьте их и подтвердите создание модели.";
+    ? `Потрібно уточнити перед створенням:\n• ${questions.join("\n• ")}`
+    : "Параметри заповнені. Перевірте їх і підтвердьте створення моделі.";
   byId("voice-input-questions").className = questions.length ? "error" : "note";
   byId("voice-confirm").disabled = questions.length > 0;
 
@@ -8161,8 +8196,8 @@ function renderVoiceParse(result, transcript) {
   byId("voice-draft-fields").hidden = false;
   byId("voice-input-status").className = "note";
   byId("voice-input-status").textContent = result.materialClass
-    ? `Черновой разбор правилом без ИИ. Материал распознан как ${result.materialClass}; декор/цвет определяется отдельно.`
-    : "Черновой разбор правилом без ИИ. Проверьте каждое значение; нераспознанные параметры оставлены пустыми.";
+    ? `Чорновий розбір правилом без ШІ. Матеріал розпізнано як ${result.materialClass}; декор/колір визначається окремо.`
+    : "Чорновий розбір правилом без ШІ. Перевірте кожне значення; нерозпізнані параметри залишені порожніми.";
   updateVoiceDraftStatus();
 }
 
@@ -8179,14 +8214,14 @@ function setVoiceTranscript(text) {
 // Error codes of the browser SpeechRecognition API, explained for the user.
 function voiceRecognitionErrorText(code) {
   return ({
-    "no-speech": "Речь не услышана. Говорите сразу после нажатия и ближе к микрофону; проверьте, что в Chrome выбран нужный микрофон (значок камеры/микрофона справа в адресной строке).",
-    "audio-capture": "Микрофон недоступен: Chrome не получил звук. Проверьте, что микрофон подключён и выбран в настройках Chrome и Windows.",
-    "not-allowed": "Доступ к микрофону запрещён для этой страницы. Разрешите микрофон: значок справа в адресной строке → «Разрешить», затем обновите страницу.",
-    "service-not-allowed": "Браузер не разрешает службу распознавания речи. В Chrome она работает только с включённым интернетом и не работает в некоторых профилях и режимах.",
-    network: "Нет связи со службой распознавания речи Chrome — она работает через интернет (серверы Google). Проверьте подключение к интернету, VPN и блокировщики.",
-    aborted: "Запись прервана.",
-    "language-not-supported": "Браузер не поддерживает распознавание русского языка.",
-  })[code] || `Ошибка распознавания (${code || "неизвестная"}).`;
+    "no-speech": "Мовлення не почуто. Говоріть одразу після натискання та ближче до мікрофона; перевірте, що в Chrome вибрано потрібний мікрофон (значок камери/мікрофона праворуч в адресному рядку).",
+    "audio-capture": "Мікрофон недоступний: Chrome не отримав звук. Перевірте, що мікрофон підключений і вибраний у налаштуваннях Chrome та Windows.",
+    "not-allowed": "Доступ до мікрофона заборонений для цієї сторінки. Дозвольте мікрофон: значок праворуч в адресному рядку → «Дозволити», потім оновіть сторінку.",
+    "service-not-allowed": "Браузер не дозволяє службу розпізнавання мовлення. У Chrome вона працює лише з увімкненим інтернетом і не працює в деяких профілях і режимах.",
+    network: "Немає зв’язку зі службою розпізнавання мовлення Chrome — вона працює через інтернет (сервери Google). Перевірте підключення до інтернету, VPN і блокувальники.",
+    aborted: "Запис перерваний.",
+    "language-not-supported": "Браузер не підтримує розпізнавання російської мови.",
+  })[code] || `Помилка розпізнавання (${code || "невідома"}).`;
 }
 
 function configureVoiceRecognition() {
@@ -8196,22 +8231,22 @@ function configureVoiceRecognition() {
   // so the click explains what is missing instead.
   byId("voice-record").disabled = !!voiceRecognition;
   if (!hasRecognition) {
-    setVoiceStatus("Распознавание речи недоступно в этом браузере. Введите или исправьте текст вручную.");
+    setVoiceStatus("Розпізнавання мовлення недоступне в цьому браузері. Введіть або виправте текст вручну.");
   } else if (!byId("voice-speech-consent").checked && !voiceRecognition) {
-    setVoiceStatus("Для записи включите согласие на обработку речи браузером. Ручной ввод доступен без согласия.");
+    setVoiceStatus("Для запису ввімкніть згоду на обробку мовлення браузером. Ручне введення доступне без згоди.");
   } else if (byId("voice-speech-consent").checked && !voiceRecognition) {
-    setVoiceStatus("Распознавание браузера доступно. Проверьте настройки браузера и нажмите «Начать запись».");
+    setVoiceStatus("Розпізнавання браузера доступне. Перевірте налаштування браузера та натисніть «Почати запис».");
   }
 }
 
 function recordVoiceDescription() {
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (typeof Recognition !== "function") {
-    setVoiceStatus("Этот браузер не поддерживает распознавание речи. Откройте FURNIX в Google Chrome или введите текст вручную.", true);
+    setVoiceStatus("Цей браузер не підтримує розпізнавання мовлення. Відкрийте FURNIX у Google Chrome або введіть текст вручну.", true);
     return;
   }
   if (!byId("voice-speech-consent").checked) {
-    setVoiceStatus("Сначала отметьте галочку «Разрешаю браузеру распознавать речь» над кнопкой, затем снова нажмите «Начать запись».", true);
+    setVoiceStatus("Спочатку поставте галочку «Дозволяю браузеру розпізнавати мовлення» над кнопкою, потім знову натисніть «Почати запис».", true);
     const consent = byId("voice-speech-consent");
     consent.closest("label")?.scrollIntoView({ block: "center", behavior: "smooth" });
     consent.focus();
@@ -8234,7 +8269,7 @@ function recordVoiceDescription() {
     voiceRecognition = recognition;
     byId("voice-record").disabled = true;
     byId("voice-stop").disabled = false;
-    setVoiceStatus("Запускаю запись… Если Chrome спросит разрешение на микрофон — нажмите «Разрешить».");
+    setVoiceStatus("Запускаю запис… Якщо Chrome запитає дозвіл на мікрофон — натисніть «Дозволити».");
     // Chrome may accept start() and never answer (no connection to its speech service): say so after 5 s.
     const startTimer = setTimeout(() => {
       if (started || voiceRecognition !== recognition) return;
@@ -8242,12 +8277,12 @@ function recordVoiceDescription() {
       voiceRecognition = null;
       byId("voice-stop").disabled = true;
       configureVoiceRecognition();
-      setVoiceStatus("Запись не началась: браузер не ответил за 5 секунд. Распознавание в Chrome работает через интернет — проверьте подключение, VPN и блокировщики; в браузерах на основе Chromium (Opera, Яндекс, Brave) оно может не работать. Текст можно ввести вручную.", true);
+      setVoiceStatus("Запис не почався: браузер не відповів за 5 секунд. Розпізнавання в Chrome працює через інтернет — перевірте підключення, VPN і блокувальники; у браузерах на основі Chromium (Opera, Яндекс, Brave) воно може не працювати. Текст можна ввести вручну.", true);
     }, 5000);
     recognition.onstart = () => {
       started = true;
       clearTimeout(startTimer);
-      setVoiceStatus("● Запись запущена. Говорите; когда закончите — «Остановить». Текст появится в поле ниже.");
+      setVoiceStatus("● Запис запущено. Говоріть; коли закінчите — «Зупинити». Текст з’явиться в полі нижче.");
     };
     // Event journal, shown after a recording without text: tells where the browser stopped.
     const journal = [];
@@ -8257,20 +8292,20 @@ function recordVoiceDescription() {
     recognition.addEventListener?.("result", (event) => journal.push(`result(${event.results.length})`));
     recognition.addEventListener?.("error", (event) => journal.push(`error:${event.error}`));
     recognition.onaudiostart = () => {
-      if (!heard) setVoiceStatus("● Микрофон включён, говорите. Когда закончите — «Остановить».");
+      if (!heard) setVoiceStatus("● Мікрофон увімкнений, говоріть. Коли закінчите — «Зупинити».");
     };
     recognition.onsoundstart = () => {
       soundDetected = true;
-      if (!heard) setVoiceStatus("● Звук есть, жду речь…");
+      if (!heard) setVoiceStatus("● Звук є, чекаю на мовлення…");
     };
     recognition.onspeechstart = () => {
       speechDetected = true;
-      if (!heard) setVoiceStatus("● Слышу речь, распознаю…");
+      if (!heard) setVoiceStatus("● Чую мовлення, розпізнаю…");
     };
     recognition.onresult = (event) => {
       heard = [...event.results].map((result) => result[0]?.transcript || "").join(" ").replace(/\s+/g, " ").trim();
       setVoiceTranscript(heard);
-      setVoiceStatus("● Идёт запись. Распознаётся… «Остановить» — закончить.");
+      setVoiceStatus("● Триває запис. Розпізнається… «Зупинити» — закінчити.");
     };
     recognition.onerror = (event) => {
       recognitionError = event.error || "unknown";
@@ -8285,14 +8320,14 @@ function recordVoiceDescription() {
       voiceFinish = null;
       byId("voice-stop").disabled = true;
       configureVoiceRecognition();
-      const events = ` События браузера: ${[...journal, forced ? "end не пришёл — запись остановлена принудительно" : "end"].join(" → ")}.`;
+      const events = ` Події браузера: ${[...journal, forced ? "end не прийшов — запис зупинено примусово" : "end"].join(" → ")}.`;
       if (!heard && journal.includes("nomatch")) {
-        setVoiceStatus(`Служба распознавания слышала звук, но не распознала слова (nomatch). Говорите чётче и ближе к микрофону.${events}`, true);
+        setVoiceStatus(`Служба розпізнавання чула звук, але не розпізнала слова (nomatch). Говоріть чіткіше та ближче до мікрофона.${events}`, true);
         return;
       }
       if (!heard && !recognitionError) {
-        const heardSound = soundDetected ? "Звук до распознавателя дошёл, " : "Распознаватель Chrome не получил звука, ";
-        setVoiceStatus(`${heardSound}${speechDetected ? "речь обнаружена, но служба распознавания" : "служба распознавания не обнаружила речь и"} текст не вернула. Распознавание Chrome работает через интернет (серверы Google): проверьте подключение, отключите VPN и блокировщики рекламы для этой страницы. Обходной путь — диктовка Windows: щёлкните в поле текста ниже и нажмите Win+H.${events}`, true);
+        const heardSound = soundDetected ? "Звук до розпізнавача дійшов, " : "Розпізнавач Chrome не отримав звуку, ";
+        setVoiceStatus(`${heardSound}${speechDetected ? "мовлення виявлено, але служба розпізнавання" : "служба розпізнавання не виявила мовлення та"} текст не повернула. Розпізнавання Chrome працює через інтернет (сервери Google): перевірте підключення, вимкніть VPN і блокувальники реклами для цієї сторінки. Обхідний шлях — диктування Windows: клацніть у полі тексту нижче та натисніть Win+H.${events}`, true);
         return;
       }
       if (heard) {
@@ -8300,12 +8335,12 @@ function recordVoiceDescription() {
         const asSet = parseVoiceSetDescription(heard).modules.length >= 2;
         byId(asSet ? "voice-parse-set" : "voice-parse").click();
         const note = byId("voice-input-status").className === "error" ? "" :
-          ` Распознано и разобрано ${asSet ? "как комплект" : "как один корпус"}: проверьте поля черновика ниже и подтвердите.`;
+          ` Розпізнано та розібрано ${asSet ? "як комплект" : "як один корпус"}: перевірте поля чернетки нижче та підтвердьте.`;
         if (note) setVoiceStatus(`${byId("voice-input-status").textContent}${note}`.trim());
       } else if (recognitionError && recognitionError !== "aborted") {
-        setVoiceStatus(`${voiceRecognitionErrorText(recognitionError)} Текст можно ввести вручную или продиктовать средствами Windows (щёлкните в поле текста и нажмите Win+H).${events}`, true);
+        setVoiceStatus(`${voiceRecognitionErrorText(recognitionError)} Текст можна ввести вручну або продиктувати засобами Windows (клацніть у полі тексту та натисніть Win+H).${events}`, true);
       } else if (recognitionError !== "aborted" || forced) {
-        setVoiceStatus(`Ничего не распознано. Нажмите «Начать запись» и говорите сразу; проверьте выбранный микрофон в Chrome. Текст можно ввести вручную.${events}`, true);
+        setVoiceStatus(`Нічого не розпізнано. Натисніть «Почати запис» і говоріть одразу; перевірте вибраний мікрофон у Chrome. Текст можна ввести вручну.${events}`, true);
       }
     };
     recognition.onend = () => finish(false);
@@ -8320,7 +8355,7 @@ function recordVoiceDescription() {
     voiceRecognition = null;
     byId("voice-stop").disabled = true;
     configureVoiceRecognition();
-    setVoiceStatus(`Не удалось начать запись: ${error.message}. Введите текст вручную.`, true);
+    setVoiceStatus(`Не вдалося почати запис: ${error.message}. Введіть текст вручну.`, true);
   }
 }
 
@@ -8352,7 +8387,7 @@ function confirmVoiceDraft() {
     !sameVoiceValue(voiceDraft.parsed[field], values[field]));
   const sourceInfo = {
     kind: "voice-input",
-    name: "Описание голосом",
+    name: "Опис голосом",
     transcript: voiceDraft.sourceText,
     confirmedAt: new Date().toISOString(),
     parsedParameters: structuredClone(voiceDraft.parsed),
@@ -8365,22 +8400,22 @@ function confirmVoiceDraft() {
   };
   const product = addCabinet(parameters, sourceInfo);
   if (!product) {
-    setVoiceStatus("Модель не создана: проверьте параметры и сообщения проверки FURNIX.", true);
+    setVoiceStatus("Модель не створена: перевірте параметри та повідомлення перевірки FURNIX.", true);
     return;
   }
   voiceDraft.parameters = confirmedVoiceParameters;
-  setVoiceStatus(`Создана редактируемая модель «${product.name}». Из речи извлечены: ${Object.entries(voiceDraft.parsed)
+  setVoiceStatus(`Створено редаговану модель «${product.name}». З мовлення отримані: ${Object.entries(voiceDraft.parsed)
     .filter(([, value]) => value !== null && value !== undefined && value !== "")
-    .map(([field, value]) => `${voiceFieldLabels[field]} — ${voiceValueLabel(value)}`).join("; ") || "параметры не распознаны"}.
-Подтверждено или изменено пользователем: ${changedFields.map((field) => voiceFieldLabels[field]).join(", ") || "без изменений"}.
-${values.hardware ? `Фурнитура (${values.hardware}) сохранена как заметка и не добавлена в модель.` : "Фурнитура не была добавлена."}`, false);
+    .map(([field, value]) => `${voiceFieldLabels[field]} — ${voiceValueLabel(value)}`).join("; ") || "параметри не розпізнані"}.
+Підтверджено або змінено користувачем: ${changedFields.map((field) => voiceFieldLabels[field]).join(", ") || "без змін"}.
+${values.hardware ? `Фурнітура (${values.hardware}) збережена як примітка й не додана в модель.` : "Фурнітура не була додана."}`, false);
   byId("voice-input-provenance").textContent = formatVoiceParameterProvenance(confirmedVoiceParameters);
 }
 
 const voiceSetFieldLabels = {
   ...voiceFieldLabels,
   order: "порядок",
-  purpose: "назначение (заметка)",
+  purpose: "призначення (примітка)",
 };
 const voiceSetLedgerFields = [
   "order", "type", "name", "width", "height", "depth", "thickness", "material",
@@ -8391,37 +8426,37 @@ const voiceSetSharedFields = [
 ];
 const voiceSetCommonFields = ["height", "depth", "thickness", "material", "color", "shelves", "doors", "drawers", "divider", "back"];
 const voiceSetModuleFields = [...voiceSetLedgerFields.slice(0, 14), "y", "x", "z", "purpose", "hardware"];
-const voiceYesNoOptions = [["", "Не указано"], ["yes", "Да"], ["no", "Нет"]];
+const voiceYesNoOptions = [["", "Не вказано"], ["yes", "Так"], ["no", "Ні"]];
 const voiceSetInputs = {
   order: { label: "Порядок", type: "number", min: 1, max: 12, step: 1 },
-  type: { label: "Тип", options: [["", "Не указан"], ["lower-cabinet", "Нижний кухонный корпус"], ["upper-cabinet", "Верхний кухонный корпус"], ["tall-cabinet", "Пенал / высокий корпус"], ["cabinet", "Другое корпусное изделие"]] },
-  name: { label: "Название", type: "text", maxLength: 80 },
+  type: { label: "Тип", options: [["", "Не вказано"], ["lower-cabinet", "Нижній кухонний корпус"], ["upper-cabinet", "Верхній кухонний корпус"], ["tall-cabinet", "Пенал / високий корпус"], ["cabinet", "Інший корпусний виріб"]] },
+  name: { label: "Назва", type: "text", maxLength: 80 },
   width: { label: "Ширина, мм", type: "number", min: 300, max: 3000, step: "any" },
-  height: { label: "Высота, мм", type: "number", min: 300, max: 3000, step: "any" },
-  depth: { label: "Глубина, мм", type: "number", min: 200, max: 1200, step: "any" },
-  thickness: { label: "Толщина плиты, мм", type: "number", min: 10, max: 40, step: "any" },
-  material: { label: "Материал", options: [["", "Не указан"], ["ldsp", "ЛДСП"], ["unsupported", "Другой / не поддерживается"]] },
-  color: { label: "Декор / цвет", options: [["", "Не указан"], ["oak", "Дуб натуральный"], ["white", "Белый"], ["graphite", "Графит"]] },
-  shelves: { label: "Полки, шт.", type: "number", min: 0, max: 12, step: 1 },
-  doors: { label: "Двери, шт.", type: "number", min: 0, max: 2, step: 1 },
-  drawers: { label: "Ящики, шт.", type: "number", min: 0, max: 4, step: 1 },
+  height: { label: "Висота, мм", type: "number", min: 300, max: 3000, step: "any" },
+  depth: { label: "Глибина, мм", type: "number", min: 200, max: 1200, step: "any" },
+  thickness: { label: "Товщина плити, мм", type: "number", min: 10, max: 40, step: "any" },
+  material: { label: "Матеріал", options: [["", "Не вказано"], ["ldsp", "ЛДСП"], ["unsupported", "Інший / не підтримується"]] },
+  color: { label: "Декор / колір", options: [["", "Не вказано"], ["oak", "Дуб натуральний"], ["white", "Білий"], ["graphite", "Графіт"]] },
+  shelves: { label: "Полиці, шт.", type: "number", min: 0, max: 12, step: 1 },
+  doors: { label: "Двері, шт.", type: "number", min: 0, max: 2, step: 1 },
+  drawers: { label: "Шухляди, шт.", type: "number", min: 0, max: 4, step: 1 },
   divider: { label: "Перегородка", options: voiceYesNoOptions },
-  back: { label: "Задняя стенка", options: voiceYesNoOptions },
-  y: { label: "Y основания, мм", type: "number", min: -100000, max: 100000, step: "any" },
+  back: { label: "Задня стінка", options: voiceYesNoOptions },
+  y: { label: "Y основи, мм", type: "number", min: -100000, max: 100000, step: "any" },
   x: { label: "X центра, мм", type: "number", min: -100000, max: 100000, step: "any" },
   z: { label: "Z центра, мм", type: "number", min: -100000, max: 100000, step: "any" },
-  purpose: { label: "Назначение (заметка, не меняет конструкцию)", type: "text", maxLength: 200, wide: true },
-  hardware: { label: "Фурнитура (заметка, не создаётся)", type: "text", maxLength: 300, wide: true },
+  purpose: { label: "Призначення (примітка, не змінює конструкцію)", type: "text", maxLength: 200, wide: true },
+  hardware: { label: "Фурнітура (примітка, не створюється)", type: "text", maxLength: 300, wide: true },
 };
 const voiceSetNumberSource = "-?\\d+(?:[.,]\\d+)?";
 const voiceSetUnitSource = "(?:\\s*(миллиметр(?:а|ов|ы)?|сантиметр(?:а|ов|ы)?|метр(?:а|ов)?|дюйм(?:а|ов|ы)?|мм|см|mm|cm|м|m|in)(?![а-яёa-z]))?";
 const voiceSetPurposeTerms = [
-  ["мойка", /мойк[а-яё]*/i, "назначение «мойка» сохранено заметкой: вырез под мойку, сантехника и усиления не моделируются"],
-  ["духовой шкаф", /духов[а-яё]*/i, "назначение «духовой шкаф» сохранено заметкой: ниша и вентиляция под технику не моделируются"],
-  ["посудомоечная машина", /посудомо[а-яё]*/i, "назначение «посудомоечная машина» сохранено заметкой: ниша под технику не моделируется"],
-  ["варочная панель", /варочн[а-яё]*/i, "назначение «варочная панель» сохранено заметкой: вырез и техника не моделируются"],
-  ["холодильник", /холодильн[а-яё]*/i, "назначение «холодильник» сохранено заметкой: техника не моделируется"],
-  ["вытяжка", /вытяжк[а-яё]*/i, "назначение «вытяжка» сохранено заметкой: техника и вентиляция не моделируются"],
+  ["мойка", /мойк[а-яё]*/i, "призначення «мойка» збережене приміткою: виріз під мийку, сантехніка та підсилення не моделюються"],
+  ["духовой шкаф", /духов[а-яё]*/i, "призначення «духовой шкаф» збережене приміткою: ніша та вентиляція під техніку не моделюються"],
+  ["посудомоечная машина", /посудомо[а-яё]*/i, "призначення «посудомоечная машина» збережене приміткою: ніша під техніку не моделюється"],
+  ["варочная панель", /варочн[а-яё]*/i, "призначення «варочная панель» збережене приміткою: виріз і техніка не моделюються"],
+  ["холодильник", /холодильн[а-яё]*/i, "призначення «холодильник» збережене приміткою: техніка не моделюється"],
+  ["вытяжка", /вытяжк[а-яё]*/i, "призначення «вытяжка» збережене приміткою: техніка та вентиляція не моделюються"],
 ];
 
 function voiceSetTripleRegex() {
@@ -8433,7 +8468,7 @@ function voiceSetTripleRegex() {
 
 function parseVoiceSetDescription(text) {
   const source = String(text || "").trim();
-  if (!source) throw new Error("Введите описание вручную или распознайте его браузером.");
+  if (!source) throw new Error("Введіть опис вручну або розпізнайте його браузером.");
   const issues = [];
   const addIssue = (message, fields = [], module = null, permanent = false, code = null) =>
     issues.push({ message, fields, module, permanent, code });
@@ -8485,10 +8520,10 @@ function parseVoiceSetDescription(text) {
   }
   if (pending) segments.push(pending);
   if (segments.length > 12) {
-    addIssue("Поддерживается не больше 12 модулей за один раз. Разделите описание на части.", [], null, true);
+    addIssue("Підтримується не більше 12 модулів за один раз. Розділіть опис на частини.", [], null, true);
   }
   if (segments.length < 2) {
-    addIssue("Не удалось выделить хотя бы два модуля. Перечислите модули после двоеточия через запятую, например: «…: мойка 800 на 720 на 560, тумба 600 на 720 на 560». Для одного корпуса используйте «Разобрать текст».", [], null, true, "too-few");
+    addIssue("Не вдалося виділити хоча б два модулі. Перелічіть модулі після двокрапки через кому, наприклад: «…: мойка 800 на 720 на 560, тумба 600 на 720 на 560». Для одного корпуса використовуйте «Розібрати текст».", [], null, true, "too-few");
   }
 
   const firstDigit = corrected.search(/\d/);
@@ -8497,7 +8532,7 @@ function parseVoiceSetDescription(text) {
     ? voiceCount(countText, "(?:(?:нижн|верхн|кухонн|высок|навесн|напольн)[а-яё]*\\s+){0,2}(?:шкаф|корпус|модул|тумб|секци|пенал)[а-яё]*", "(?!)")
     : { value: null, conflict: false };
   if (declared.conflict) {
-    addIssue("Количество модулей названо противоречиво. Исправьте текст описания.", [], null, true);
+    addIssue("Кількість модулів названа суперечливо. Виправте текст опису.", [], null, true);
   } else if (declared.value !== null) {
     addIssue("count", [], null, false, "count");
   }
@@ -8517,7 +8552,7 @@ function parseVoiceSetDescription(text) {
     /нижн[а-яё]*\s+(?:ряд|модул|шкаф|тумб|корпус|секци)/i.test(rowSource) && "lower-cabinet",
     /верхн[а-яё]*\s+(?:ряд|модул|шкаф|тумб|корпус|секци)/i.test(rowSource) && "upper-cabinet",
   ].filter(Boolean);
-  if (rowTypes.length > 1) addIssue("В описании ряда названы и нижние, и верхние модули. Выберите тип каждого модуля.", ["type"]);
+  if (rowTypes.length > 1) addIssue("В описі ряду названі і нижні, і верхні модулі. Виберіть тип кожного модуля.", ["type"]);
   const rowType = rowTypes.length === 1 ? rowTypes[0] : "";
 
   const commonText = [header, ...commonParts].filter(Boolean).join(". ");
@@ -8525,7 +8560,7 @@ function parseVoiceSetDescription(text) {
   for (const issue of common?.issues || []) {
     if (["type-conflict", "plural"].includes(issue.code)) continue;
     const fields = issue.fields.filter((field) => voiceSetSharedFields.includes(field));
-    addIssue(`Общая часть описания: ${issue.message}`, fields, null, issue.permanent || !fields.length);
+    addIssue(`Спільна частина опису: ${issue.message}`, fields, null, issue.permanent || !fields.length);
   }
 
   let usedTriple = false;
@@ -8540,7 +8575,7 @@ function parseVoiceSetDescription(text) {
     let unitsMissing = single.unitsMissing;
     const tripleValues = {};
     if (triples.length > 1) {
-      addIssue("в описании модуля несколько наборов размеров. Укажите одну ширину, высоту и глубину.", ["width", "height", "depth"], index);
+      addIssue("в описі модуля кілька наборів розмірів. Укажіть одну ширину, висоту та глибину.", ["width", "height", "depth"], index);
     } else if (triples.length === 1) {
       usedTriple = true;
       const triple = triples[0];
@@ -8551,7 +8586,7 @@ function parseVoiceSetDescription(text) {
         const unit = triple[unitGroup] || shared;
         if (!unit) unitsMissing = true;
         if (raw < 0) {
-          addIssue(`значение поля «${voiceFieldLabels[field]}» отрицательное. Введите положительное число вручную.`, [field], index);
+          addIssue(`значення поля «${voiceFieldLabels[field]}» від’ємне. Введіть додатне число вручну.`, [field], index);
           continue;
         }
         tripleValues[field] = {
@@ -8574,13 +8609,13 @@ function parseVoiceSetDescription(text) {
       if (shared !== null && shared !== undefined && shared !== "") {
         candidates.push({
           value: shared,
-          sourceValue: common.evidence[field]?.sourceValue ? `общее: ${common.evidence[field].sourceValue}` : "общее описание",
+          sourceValue: common.evidence[field]?.sourceValue ? `спільне: ${common.evidence[field].sourceValue}` : "спільний опис",
           sourceUnit: common.evidence[field]?.sourceUnit ?? null,
         });
       }
       const unique = [...new Set(candidates.map((candidate) => JSON.stringify(candidate.value)))];
       if (unique.length > 1) {
-        addIssue(`для поля «${voiceFieldLabels[field]}» в тексте разные значения (${candidates.map((candidate) => voiceValueLabel(candidate.value)).join(" / ")}). Выберите одно.`, [field], index);
+        addIssue(`для поля «${voiceFieldLabels[field]}» у тексті різні значення (${candidates.map((candidate) => voiceValueLabel(candidate.value)).join(" / ")}). Виберіть одне.`, [field], index);
       }
       parsed[field] = unique.length === 1 ? candidates[0].value : (field === "material" || field === "color" || field === "divider" || field === "back" ? "" : null);
       evidence[field] = {
@@ -8596,10 +8631,10 @@ function parseVoiceSetDescription(text) {
       /верхн/i.test(segmentText) && "upper-cabinet",
       /нижн/i.test(segmentText) && "lower-cabinet",
     ].filter(Boolean))];
-    if (specificTypes.length > 1) addIssue("в описании модуля несколько типов. Выберите тип вручную.", ["type"], index);
+    if (specificTypes.length > 1) addIssue("в описі модуля кілька типів. Виберіть тип вручну.", ["type"], index);
     let type = specificTypes.length === 1 ? specificTypes[0] : rowType || (moduleMarker.test(segmentText) ? "cabinet" : "");
     if (specificTypes.length === 1 && rowType && specificTypes[0] !== "tall-cabinet" && specificTypes[0] !== rowType) {
-      addIssue(`тип модуля («${voiceTypeNames[specificTypes[0]]}») не совпадает с типом ряда («${voiceTypeNames[rowType]}»). Выберите тип вручную.`, ["type"], index);
+      addIssue(`тип модуля («${voiceTypeNames[specificTypes[0]]}») не збігається з типом ряду («${voiceTypeNames[rowType]}»). Виберіть тип вручну.`, ["type"], index);
       type = "";
     }
     if (specificTypes.length > 1) type = "";
@@ -8620,16 +8655,16 @@ function parseVoiceSetDescription(text) {
       }
     }
     if (/ящик|шухляд/i.test(segmentText) && parsed.drawers === null) {
-      notes.push("упомянуты ящики без количества — укажите количество (0–4); ящики в модели условные блоки");
+      notes.push("згадані шухляди без кількості — укажіть кількість (0–4); шухляди в моделі умовні блоки");
     }
     if (/двер|фасад/i.test(segmentText) && parsed.doors === null) {
-      notes.push("упомянуты двери без количества — укажите количество (0–2)");
+      notes.push("згадані двері без кількості — укажіть кількість (0–2)");
     }
     const hardware = [...new Set([single.parsed.hardware, common?.parsed.hardware]
       .filter(Boolean).flatMap((value) => value.split(", ")))].join(", ");
     Object.assign(parsed, { order: index + 1, type, name, purpose: purposes.join(", "), hardware });
     Object.assign(evidence, {
-      order: { sourceValue: `${index + 1}-й в перечне`, unit: null },
+      order: { sourceValue: `${index + 1}-й у переліку`, unit: null },
       type: { sourceValue: specificTypes.length ? segmentText : rowType ? `ряд: ${rowSource}` : null, unit: null },
       name: { sourceValue: name ? prefix : null, unit: null },
       purpose: { sourceValue: purposes.length ? purposes.join(", ") : null, unit: null },
@@ -8705,7 +8740,7 @@ function renderVoiceSetModules() {
     const fieldset = document.createElement("fieldset");
     fieldset.className = "voice-set-module";
     const legend = document.createElement("legend");
-    legend.textContent = `Модуль ${index + 1}${module.sourceText ? ` — «${module.sourceText}»` : " — добавлен вручную"}`;
+    legend.textContent = `Модуль ${index + 1}${module.sourceText ? ` — «${module.sourceText}»` : " — доданий вручну"}`;
     const grid = document.createElement("div");
     grid.className = "voice-grid";
     for (const field of voiceSetModuleFields) {
@@ -8718,13 +8753,13 @@ function renderVoiceSetModules() {
     if (module.notes.length) {
       const notes = document.createElement("p");
       notes.className = "voice-set-notes";
-      notes.textContent = `Внимание:\n• ${module.notes.join("\n• ")}`;
+      notes.textContent = `Увага:\n• ${module.notes.join("\n• ")}`;
       fieldset.append(notes);
     }
     const remove = document.createElement("button");
     remove.type = "button";
     remove.dataset.voiceSetRemove = String(index);
-    remove.textContent = "Удалить модуль из черновика";
+    remove.textContent = "Видалити модуль із чернетки";
     const actions = document.createElement("div");
     actions.className = "voice-actions";
     actions.append(remove);
@@ -8800,7 +8835,7 @@ function renderVoiceSetParse(result, transcript) {
   renderVoiceSetModules();
   byId("voice-draft-fields").hidden = true;
   byId("voice-set-draft").hidden = false;
-  setVoiceStatus(`Черновой разбор комплекта правилами без ИИ: выделено модулей — ${modules.length}. Проверьте каждый модуль; нераспознанные параметры оставлены пустыми.`);
+  setVoiceStatus(`Чорновий розбір комплекту правилами без ШІ: виділено модулів — ${modules.length}. Перевірте кожен модуль; нерозпізнані параметри залишені порожніми.`);
   updateVoiceSetStatus();
 }
 
@@ -8857,10 +8892,10 @@ function voiceSetCabinetParameters(values, position) {
 function voiceSetModuleNotes(module, values) {
   // Count reminders are dropped once the user has entered the count.
   const notes = module.notes.filter((note) =>
-    !(note.startsWith("упомянуты ящики") && values.drawers !== null) &&
-    !(note.startsWith("упомянуты двери") && values.doors !== null));
+    !(note.startsWith("згадані шухляди") && values.drawers !== null) &&
+    !(note.startsWith("згадані двері") && values.doors !== null));
   if (values.purpose && !notes.some((note) => note.includes(`«${values.purpose}»`))) {
-    notes.push(`назначение: ${values.purpose}`);
+    notes.push(`призначення: ${values.purpose}`);
   }
   return notes;
 }
@@ -8875,10 +8910,10 @@ function buildVoiceSetCabinets({ draft, modulesValues, placement, mode, directio
         !validCabinet(parameters) ||
         !validCabinetPlacement({ x: position.x, y: values.y, z: position.z, rotationY: 0 }) ||
         !Number.isFinite(values.y)) {
-      errors.push(`Модуль ${index + 1}${values.name ? ` («${values.name}»)` : ""}: параметры или положение не проходят проверку FURNIX.`);
+      errors.push(`Модуль ${index + 1}${values.name ? ` («${values.name}»)` : ""}: параметри або положення не проходять перевірку FURNIX.`);
     }
   });
-  if (modulesValues.length < 2) errors.push("Комплект должен содержать хотя бы два модуля.");
+  if (modulesValues.length < 2) errors.push("Комплект має містити хоча б два модулі.");
   if (errors.length) return { errors, cabinets: [] };
   const confirmedAt = new Date().toISOString();
   const cabinets = modulesValues.map((values, index) => {
@@ -8892,7 +8927,7 @@ function buildVoiceSetCabinets({ draft, modulesValues, placement, mode, directio
     product.y = values.y;
     product.sourceInfo = {
       kind: "voice-input",
-      name: "Описание голосом — комплект",
+      name: "Опис голосом — комплект",
       transcript: draft.sourceText.slice(0, 2000),
       confirmedAt,
       parsedParameters: structuredClone(module.parsed),
@@ -8953,15 +8988,15 @@ function updateVoiceSetStatus() {
 
   const questions = [];
   if (byId("voice-transcript").value.trim() !== draft.sourceText) {
-    questions.push("Текст изменён после разбора. Нажмите «Разобрать как комплект» повторно; ручные исправления сохранятся, если число модулей не изменится.");
+    questions.push("Текст змінено після розбору. Натисніть «Розібрати як комплект» повторно; ручні виправлення збережуться, якщо кількість модулів не зміниться.");
   }
   if (draft.modules.length < 2 && !draft.issues.some((issue) => issue.code === "too-few")) {
-    questions.push("Комплект должен содержать хотя бы два модуля. Для одного корпуса используйте «Разобрать текст».");
+    questions.push("Комплект має містити хоча б два модулі. Для одного корпуса використовуйте «Розібрати текст».");
   }
   for (const issue of draft.issues) {
     if (issue.code === "count") {
       if (draft.declaredCount !== null && draft.declaredCount !== draft.modules.length) {
-        questions.push(`В описании названо модулей: ${draft.declaredCount}, в черновике: ${draft.modules.length}. Исправьте текст или удалите/добавьте модули.`);
+        questions.push(`В описі названо модулів: ${draft.declaredCount}, у чернетці: ${draft.modules.length}. Виправте текст або видаліть/додайте модулі.`);
       }
       continue;
     }
@@ -8975,70 +9010,70 @@ function updateVoiceSetStatus() {
   }
   if (mode === "row" && !direction) {
     questions.push(draft.direction.conflict
-      ? "В описании названы оба направления — слева направо и справа налево. Выберите одно."
+      ? "В описі названі обидва напрямки — зліва направо та справа наліво. Виберіть один."
       : draft.direction.adjacencyOnly
-        ? "«Рядом» или «в ряд» не задаёт направление. Выберите порядок размещения или задайте положение вручную."
-        : "Порядок размещения не указан. Выберите направление или задайте положение вручную.");
+        ? "«Рядом» або «в ряд» не задає напрямок. Виберіть порядок розміщення або задайте положення вручну."
+        : "Порядок розміщення не вказаний. Виберіть напрямок або задайте положення вручну.");
   }
   const count = modulesValues.length;
   const orders = modulesValues.map((values) => values.order);
   if (orders.some((order) => !Number.isInteger(order) || order < 1 || order > count) || new Set(orders).size !== count) {
-    questions.push(`Номера порядка модулей должны быть разными целыми числами от 1 до ${count}.`);
+    questions.push(`Номери порядку модулів мають бути різними цілими числами від 1 до ${count}.`);
   }
   const required = [
-    ["type", "тип"], ["name", "название"], ["width", "ширину"], ["height", "высоту"], ["depth", "глубину"],
-    ["thickness", "толщину плиты"], ["material", "материал"], ["color", "декор/цвет"],
-    ["shelves", "количество полок"], ["doors", "количество дверей"], ["drawers", "количество ящиков"],
-    ["divider", "наличие перегородки"], ["back", "наличие задней стенки"], ["y", "высоту основания Y"],
-    ...(mode === "manual" ? [["x", "положение X"], ["z", "положение Z"]] : []),
+    ["type", "тип"], ["name", "название"], ["width", "ширину"], ["height", "висоту"], ["depth", "глибину"],
+    ["thickness", "товщину плити"], ["material", "материал"], ["color", "декор/колір"],
+    ["shelves", "кількість полиць"], ["doors", "кількість дверей"], ["drawers", "кількість шухляд"],
+    ["divider", "наявність перегородки"], ["back", "наявність задньої стінки"], ["y", "висоту основи Y"],
+    ...(mode === "manual" ? [["x", "положення X"], ["z", "положення Z"]] : []),
   ];
   modulesValues.forEach((values, index) => {
     const prefix = `Модуль ${index + 1}${values.name ? ` («${values.name}»)` : ""}`;
     const missing = required.filter(([field]) => values[field] === null || values[field] === "").map(([, label]) => label);
-    if (missing.length) questions.push(`${prefix}: уточните ${missing.join(", ")}.`);
-    if (values.material === "unsupported") questions.push(`${prefix}: материал не поддерживается моделью корпуса FURNIX; выберите ЛДСП или измените описание.`);
+    if (missing.length) questions.push(`${prefix}: уточніть ${missing.join(", ")}.`);
+    if (values.material === "unsupported") questions.push(`${prefix}: матеріал не підтримується моделлю корпуса FURNIX; виберіть ЛДСП або змініть опис.`);
     const invalid = voiceSetModuleFields.filter((field) => {
       const control = voiceSetControlFor(index, field);
       return control && control.value !== "" && !control.validity.valid;
     });
     if (invalid.length) {
-      questions.push(`${prefix}: проверьте диапазон или целое значение — ${invalid.map((field) => voiceSetInputs[field].label).join(", ")}.`);
+      questions.push(`${prefix}: перевірте діапазон або ціле значення — ${invalid.map((field) => voiceSetInputs[field].label).join(", ")}.`);
     }
     if (!missing.length && !invalid.length && values.material === "ldsp" &&
         !validCabinet(voiceSetCabinetParameters(values, placement[index] || { x: 0, z: 0 }))) {
-      questions.push(`${prefix}: корпус не проходит проверку параметров FURNIX (например, ширина и высота должны быть больше трёх толщин плиты).`);
+      questions.push(`${prefix}: корпус не проходить перевірку параметрів FURNIX (наприклад, ширина та висота мають бути більшими за три товщини плити).`);
     }
   });
   const unitsMissing = draft.modules.some((module) => module.unitsMissing);
   byId("voice-set-units-confirm-label").hidden = !unitsMissing;
   if (unitsMissing && !byId("voice-set-units-confirm").checked) {
-    questions.push("Часть размеров была без единиц. Проверьте числа и подтвердите, что они указаны в миллиметрах.");
+    questions.push("Частина розмірів була без одиниць. Перевірте числа та підтвердьте, що вони вказані в міліметрах.");
   }
   const hasNotes = modulesValues.some((values) => values.purpose || values.hardware);
   byId("voice-set-notes-confirm-label").hidden = !hasNotes;
   if (hasNotes && !byId("voice-set-notes-confirm").checked) {
-    questions.push("Подтвердите, что назначения модулей и фурнитура останутся заметками: конструкция под мойку, технику или фурнитуру не создаётся.");
+    questions.push("Підтвердьте, що призначення модулів і фурнітура залишаться примітками: конструкція під мийку, техніку чи фурнітуру не створюється.");
   }
 
   const existingCabinets = products.filter((item) => item.type === "cabinet");
   const assumptions = [];
-  if (draft.usedTriple) assumptions.push("Тройка «A на B на C» прочитана как ширина × высота × глубина.");
-  if (draft.sharedTripleUnit) assumptions.push("Единица после последнего числа тройки отнесена ко всем трём размерам этой тройки.");
-  for (const correction of draft.corrections) assumptions.push(`Учтено исправление «${correction}»: использовано второе значение.`);
+  if (draft.usedTriple) assumptions.push("Трійка «A на B на C» прочитана як ширина × висота × глибина.");
+  if (draft.sharedTripleUnit) assumptions.push("Одиниця після останнього числа трійки віднесена до всіх трьох розмірів цієї трійки.");
+  for (const correction of draft.corrections) assumptions.push(`Враховано виправлення «${correction}»: використано друге значення.`);
   if (mode === "row") {
-    assumptions.push("Модули стоят вплотную, без зазора, в порядке номеров; задние стенки на одной линии; фасады обращены в +Z проекта; поворот не применяется.");
+    assumptions.push("Модулі стоять упритул, без зазору, у порядку номерів; задні стінки на одній лінії; фасади повернуті в +Z проєкту; поворот не застосовується.");
     assumptions.push(existingCabinets.length
-      ? "Ряд начинается в 100 мм правее существующих корпусов проекта."
-      : "Ряд центрирован относительно X = 0.");
+      ? "Ряд починається на 100 мм правіше наявних корпусів проєкту."
+      : "Ряд відцентрований відносно X = 0.");
   } else {
-    assumptions.push("Положение X/Z каждого модуля задано вручную; поворот не применяется.");
+    assumptions.push("Положення X/Z кожного модуля задано вручну; поворот не застосовується.");
   }
   const onFloor = draft.modules
     .map((module, index) => (!module.yEdited && modulesValues[index].y === 0 ? index + 1 : null))
     .filter(Boolean);
-  if (onFloor.length) assumptions.push(`Модули ${onFloor.join(", ")} стоят на полу (Y = 0) — это допущение, его можно изменить.`);
-  assumptions.push("Назначение и фурнитура сохраняются как заметки и не меняют конструкцию.");
-  byId("voice-set-assumptions").textContent = `Допущения черновика:\n• ${assumptions.join("\n• ")}`;
+  if (onFloor.length) assumptions.push(`Модулі ${onFloor.join(", ")} стоять на підлозі (Y = 0) — це припущення, його можна змінити.`);
+  assumptions.push("Призначення та фурнітура зберігаються як примітки й не змінюють конструкцію.");
+  byId("voice-set-assumptions").textContent = `Припущення чернетки:\n• ${assumptions.join("\n• ")}`;
 
   const previewModules = modulesValues
     .map((values, index) => ({ values, index }))
@@ -9050,22 +9085,22 @@ function updateVoiceSetStatus() {
   const warnings = [];
   for (let left = 0; left < previewModules.length; left++) {
     const a = previewModules[left];
-    if (a.values.y < 0) warnings.push(`Модуль ${a.index + 1} ниже уровня пола.`);
+    if (a.values.y < 0) warnings.push(`Модуль ${a.index + 1} нижче рівня підлоги.`);
     for (let right = left + 1; right < previewModules.length; right++) {
       if (cabinetModulesOverlap(asCabinet(a), asCabinet(previewModules[right]))) {
-        warnings.push(`Модули ${a.index + 1} и ${previewModules[right].index + 1} пересекаются.`);
+        warnings.push(`Модулі ${a.index + 1} і ${previewModules[right].index + 1} перетинаються.`);
       }
     }
     for (const existing of existingCabinets) {
-      if (cabinetModulesOverlap(asCabinet(a), existing)) warnings.push(`Модуль ${a.index + 1} пересекается с корпусом «${existing.name}».`);
+      if (cabinetModulesOverlap(asCabinet(a), existing)) warnings.push(`Модуль ${a.index + 1} перетинається з корпусом «${existing.name}».`);
     }
   }
   const lines = previewModules
     .sort((left, right) => left.values.x - right.values.x)
-    .map(({ values, index }) => `Модуль ${index + 1} «${values.name || "без названия"}»: X ${values.x - values.width / 2}…${values.x + values.width / 2}, Z ${values.z - values.depth / 2}…${values.z + values.depth / 2}, Y ${values.y}…${values.y + values.height} мм`);
+    .map(({ values, index }) => `Модуль ${index + 1} «${values.name || "без назви"}»: X ${values.x - values.width / 2}…${values.x + values.width / 2}, Z ${values.z - values.depth / 2}…${values.z + values.depth / 2}, Y ${values.y}…${values.y + values.height} мм`);
   byId("voice-set-preview").textContent = lines.length
-    ? `Предварительное размещение (слева направо по оси X):\n${lines.join("\n")}${warnings.length ? `\nПредварительная проверка: ${warnings.join(" ")}` : "\nПредварительная проверка пересечений и пола замечаний не нашла."}`
-    : "Предварительное размещение появится после заполнения размеров, порядка и положения модулей.";
+    ? `Попереднє розміщення (зліва направо по осі X):\n${lines.join("\n")}${warnings.length ? `\nПопередня перевірка: ${warnings.join(" ")}` : "\nПопередня перевірка перетинів і підлоги зауважень не знайшла."}`
+    : "Попереднє розміщення з’явиться після заповнення розмірів, порядку та положення модулів.";
   voiceSetPreviewBoxes = previewModules.map(({ values }) => ({
     center: [values.x, values.y + values.height / 2, values.z],
     size: [values.width, values.height, values.depth],
@@ -9073,8 +9108,8 @@ function updateVoiceSetStatus() {
   renderModel();
 
   byId("voice-set-questions").textContent = questions.length
-    ? `Нужно уточнить перед созданием комплекта:\n• ${questions.join("\n• ")}`
-    : "Все модули заполнены. Проверьте предварительное размещение и подтвердите создание комплекта.";
+    ? `Потрібно уточнити перед створенням комплекту:\n• ${questions.join("\n• ")}`
+    : "Усі модулі заповнені. Перевірте попереднє розміщення та підтвердьте створення комплекту.";
   byId("voice-set-questions").className = questions.length ? "error" : "note";
   byId("voice-set-confirm").disabled = questions.length > 0;
   byId("voice-set-provenance").textContent = draft.modules
@@ -9089,7 +9124,7 @@ function confirmVoiceSetDraft() {
   if (!state || state.blocked) return;
   const built = buildVoiceSetCabinets({ draft: voiceSetDraft, ...state });
   if (built.errors.length) {
-    setVoiceStatus(`Комплект не создан, проект не изменён:\n${built.errors.join("\n")}`, true);
+    setVoiceStatus(`Комплект не створений, проєкт не змінений:\n${built.errors.join("\n")}`, true);
     return;
   }
   voiceSetPreviewBoxes = [];
@@ -9097,7 +9132,7 @@ function confirmVoiceSetDraft() {
   let refusal = "";
   if (!commitEdit((draft) => { draft.products.push(...built.cabinets); },
     (errors) => { refusal = errors.map((error) => error.message).join(" "); })) {
-    setVoiceStatus(`Комплект не создан, проект не изменён: ${refusal}`, true);
+    setVoiceStatus(`Комплект не створений, проєкт не змінений: ${refusal}`, true);
     return;
   }
   try {
@@ -9108,7 +9143,7 @@ function confirmVoiceSetDraft() {
     selected = { productId: products[0]?.id || null, partId: null, connectionId: null, hardwareComponentId: null };
     renderTree();
     renderModel();
-    setVoiceStatus(`Комплект не создан: ${error.message}. Проект возвращён к прежнему составу.`, true);
+    setVoiceStatus(`Комплект не створений: ${error.message}. Проєкт повернуто до попереднього складу.`, true);
     return;
   }
   const notes = built.cabinets
@@ -9117,13 +9152,13 @@ function confirmVoiceSetDraft() {
       : null)
     .filter(Boolean);
   const hardware = built.cabinets.map((cabinet) => cabinet.sourceInfo.recognizedHardware).filter(Boolean);
-  setVoiceStatus(`Создан комплект из ${built.cabinets.length} отдельных корпусов: ${built.cabinets.map((cabinet) => `«${cabinet.name}»`).join(", ")}. Их можно редактировать и перемещать в панели «Мебельный комплект».
-${notes.length ? `Заметки (в модель не добавлены): ${notes.join(" | ")}.` : "Заметок о назначении нет."}
-${hardware.length ? `Фурнитура (${[...new Set(hardware)].join(", ")}) сохранена как заметка и не добавлена в модель.` : "Фурнитура не была добавлена."}
-Проверки размещения предварительные; это не подтверждение готовности к производству. Сохраните проект, чтобы записать комплект в JSON и историю.`);
+  setVoiceStatus(`Створено комплект із ${built.cabinets.length} окремих корпусів: ${built.cabinets.map((cabinet) => `«${cabinet.name}»`).join(", ")}. Їх можна редагувати та переміщувати в панелі «Меблевий комплект».
+${notes.length ? `Примітки (у модель не додані): ${notes.join(" | ")}.` : "Приміток про призначення немає."}
+${hardware.length ? `Фурнітура (${[...new Set(hardware)].join(", ")}) збережена як примітка й не додана в модель.` : "Фурнітура не була додана."}
+Перевірки розміщення попередні; це не підтвердження готовності до виробництва. Збережіть проєкт, щоб записати комплект у JSON та історію.`);
   byId("voice-set-confirm").disabled = true;
   byId("voice-set-questions").className = "note";
-  byId("voice-set-questions").textContent = "Комплект создан. Для нового комплекта разберите текст повторно.";
+  byId("voice-set-questions").textContent = "Комплект створений. Для нового комплекту розберіть текст повторно.";
   voiceSetDraft = null;
   byId("voice-set-draft").hidden = true;
 }
@@ -9210,9 +9245,9 @@ byId("voice-stop").addEventListener("click", () => {
   byId("voice-stop").disabled = true;
   try {
     recognition.stop();
-    setVoiceStatus("Останавливаю запись…");
+    setVoiceStatus("Зупиняю запис…");
   } catch (error) {
-    setVoiceStatus(`Не удалось остановить запись: ${error.message}. Текст можно проверить и исправить вручную.`, true);
+    setVoiceStatus(`Не вдалося зупинити запис: ${error.message}. Текст можна перевірити та виправити вручну.`, true);
   }
   // Chrome sometimes never sends "end" after stop() (its speech service hangs); without this the
   // buttons stay locked. Finish by hand: the text received so far is parsed as usual.
@@ -9227,7 +9262,7 @@ byId("voice-clear").addEventListener("click", () => {
     try {
       voiceRecognition.abort();
     } catch (error) {
-      setVoiceStatus(`Не удалось прервать запись: ${error.message}`, true);
+      setVoiceStatus(`Не вдалося перервати запис: ${error.message}`, true);
     }
     voiceRecognition = null;
     voiceFinish = null;
@@ -9243,13 +9278,13 @@ byId("voice-clear").addEventListener("click", () => {
 byId("voice-transcript").addEventListener("input", () => {
   updateVoiceDraftStatus();
   updateVoiceSetStatus();
-  setVoiceStatus("Текст изменён. Разберите его повторно перед созданием модели.");
+  setVoiceStatus("Текст змінено. Розберіть його повторно перед створенням моделі.");
 });
 byId("voice-parse").addEventListener("click", () => {
   try {
     const transcript = byId("voice-transcript").value;
     if (!transcript.trim()) {
-      setVoiceStatus("Поле «Распознанный текст или ручной ввод» пустое — разбирать нечего. Запишите фразу или введите текст вручную.", true);
+      setVoiceStatus("Поле «Розпізнаний текст або ручне введення» порожнє — розбирати нічого. Запишіть фразу або введіть текст вручну.", true);
       byId("voice-transcript").focus();
       return;
     }
@@ -9267,7 +9302,7 @@ configureVoiceRecognition();
 
 byId("assembly-add").addEventListener("click", () => addCabinet({
   ...readForm(),
-  name: `Изделие ${products.filter((item) => item.type === "cabinet").length + 1}`,
+  name: `Виріб ${products.filter((item) => item.type === "cabinet").length + 1}`,
 }));
 byId("source-tab-library").addEventListener("click", () => setInputSourceTab("library"));
 byId("source-tab-external").addEventListener("click", () => setInputSourceTab("external"));
@@ -9285,14 +9320,14 @@ byId("source-panel-library").addEventListener("click", (event) => {
       const templates = JSON.parse(localStorage.getItem(libraryStorageKey) || "[]");
       const template = templates.find((item) => item.id === templateButton.dataset.useTemplate);
       if (!template || !validCabinet(template.parameters)) {
-        throw new Error("Шаблон не найден или содержит недопустимые параметры.");
+        throw new Error("Шаблон не знайдений або містить неприпустимі параметри.");
       }
       proposeCabinet(
         { ...structuredClone(template.parameters), name: template.name },
         { kind: "personal-library", name: template.name },
       );
     } catch (error) {
-      setPersonalLibraryStatus(error.message || "Не удалось открыть шаблон.", true);
+      setPersonalLibraryStatus(error.message || "Не вдалося відкрити шаблон.", true);
     }
     return;
   }
@@ -9303,7 +9338,7 @@ byId("source-panel-library").addEventListener("click", (event) => {
       localStorage.setItem(libraryStorageKey, JSON.stringify(remaining));
       renderPersonalLibrary();
     } catch (error) {
-      setPersonalLibraryStatus(error.message || "Не удалось удалить шаблон.", true);
+      setPersonalLibraryStatus(error.message || "Не вдалося видалити шаблон.", true);
     }
   }
 });
@@ -9312,31 +9347,31 @@ byId("library-template-form").addEventListener("submit", (event) => {
   const product = selectedProduct();
   const name = String(new FormData(event.currentTarget).get("name") || "").trim().slice(0, 80);
   if (!product || product.type !== "cabinet") {
-    setPersonalLibraryStatus("Выберите корпус в дереве проекта, прежде чем сохранять шаблон.", true);
+    setPersonalLibraryStatus("Виберіть корпус у дереві проєкту, перш ніж зберігати шаблон.", true);
     return;
   }
   if (!name) {
-    setPersonalLibraryStatus("Введите название шаблона.", true);
+    setPersonalLibraryStatus("Введіть назву шаблону.", true);
     return;
   }
   try {
     const stored = localStorage.getItem(libraryStorageKey);
     const templates = stored === null ? [] : JSON.parse(stored);
     if (!Array.isArray(templates) || templates.length >= 50) {
-      throw new Error("Личная библиотека заполнена или повреждена (максимум 50 шаблонов).");
+      throw new Error("Особиста бібліотека заповнена або пошкоджена (максимум 50 шаблонів).");
     }
     if (templates.some((item) => item.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
-      throw new Error("Шаблон с таким названием уже есть в личной библиотеке.");
+      throw new Error("Шаблон із такою назвою вже є в особистій бібліотеці.");
     }
     const parameters = { ...structuredClone(product.parameters), name, x: 0, z: 0 };
     delete parameters.panelIdentity;
-    if (!validCabinet(parameters)) throw new Error("Параметры выбранного корпуса недопустимы.");
+    if (!validCabinet(parameters)) throw new Error("Параметри вибраного корпуса неприпустимі.");
     templates.push({ id: `template-${Date.now()}-${++serial}`, name, parameters });
     localStorage.setItem(libraryStorageKey, JSON.stringify(templates));
     event.currentTarget.reset();
     renderPersonalLibrary();
   } catch (error) {
-    setPersonalLibraryStatus(error.message || "Не удалось сохранить шаблон в браузере.", true);
+    setPersonalLibraryStatus(error.message || "Не вдалося зберегти шаблон у браузері.", true);
   }
 });
 byId("external-csv-file").addEventListener("change", async (event) => {
@@ -9345,17 +9380,17 @@ byId("external-csv-file").addEventListener("change", async (event) => {
   const file = event.currentTarget.files?.[0];
   if (!file) {
     externalCsvFile = null;
-    byId("external-csv-status").textContent = "Импортированные размеры станут параметрами FURNIX; 3D-форма корпуса будет построена по правилам конструктора.";
+    byId("external-csv-status").textContent = "Імпортовані розміри стануть параметрами FURNIX; 3D-форму корпуса буде побудовано за правилами конструктора.";
     byId("external-csv-status").className = "note";
     return;
   }
   try {
-    if (file.size > 1024 * 1024) throw new Error("CSV-файл должен быть не больше 1 МБ.");
+    if (file.size > 1024 * 1024) throw new Error("CSV-файл має бути не більшим за 1 МБ.");
     externalCsvFile = { name: file.name, text: await file.text() };
     prepareExternalCsv();
   } catch (error) {
     externalCsvFile = null;
-    byId("external-csv-status").textContent = `Не удалось прочитать файл: ${error.message}`;
+    byId("external-csv-status").textContent = `Не вдалося прочитати файл: ${error.message}`;
     byId("external-csv-status").className = "error";
   }
 });
@@ -9366,8 +9401,8 @@ byId("external-csv-sample").addEventListener("click", () => {
   downloadFile(
     "furnix-external-modules-template.csv",
     "\ufeffname,width,height,depth,thickness,shelves,divider,back,color,doors,drawers\r\n" +
-      "Нижний корпус,600,720,560,18,1,нет,да,white,0,2\r\n" +
-      "Верхний корпус,600,720,320,18,2,нет,да,white,2,0\r\n",
+      "Нижній корпус,600,720,560,18,1,нет,да,white,0,2\r\n" +
+      "Верхній корпус,600,720,320,18,2,нет,да,white,2,0\r\n",
     "text/csv;charset=utf-8",
   );
 });
@@ -9375,7 +9410,7 @@ byId("external-csv-import").addEventListener("click", () => {
   const sourceReference = byId("external-source-reference").value.trim();
   if (!pendingExternalCsv?.length || !externalCsvFile || !sourceReference ||
       !byId("external-source-rights").checked) {
-    byId("external-csv-status").textContent = "Проверьте CSV, укажите внешний источник и подтвердите право использования данных.";
+    byId("external-csv-status").textContent = "Перевірте CSV, укажіть зовнішнє джерело та підтвердьте право використання даних.";
     byId("external-csv-status").className = "error";
     byId("external-csv-import").disabled = true;
     return;
@@ -9389,12 +9424,12 @@ byId("external-csv-import").addEventListener("click", () => {
   };
   const importedCount = pendingExternalCsv.length;
   if (!addCabinets(pendingExternalCsv, sourceInfo)) {
-    byId("external-csv-status").textContent = "Импорт не выполнен, проект не изменён: один из корпусов не прошёл проверку.";
+    byId("external-csv-status").textContent = "Імпорт не виконано, проєкт не змінений: один із корпусів не пройшов перевірку.";
     byId("external-csv-status").className = "error";
     return;
   }
   byId("external-csv-status").textContent =
-    `Добавлено изделий: ${importedCount}. Источник «${sourceInfo.reference}», файл «${sourceInfo.name}» сохранены в свойствах и JSON проекта. Геометрия построена по параметрам FURNIX, а не перенесена из исходной 3D-модели.`;
+    `Додано виробів: ${importedCount}. Джерело «${sourceInfo.reference}», файл «${sourceInfo.name}» збережені у властивостях і JSON проєкту. Геометрія побудована за параметрами FURNIX, а не перенесена з вихідної 3D-моделі.`;
   byId("external-csv-status").className = "note";
   byId("external-csv-import").disabled = true;
   pendingExternalCsv = null;
@@ -9426,7 +9461,7 @@ document.addEventListener("keydown", (event) => {
 byId("assembly-add-panel").addEventListener("click", () => {
   const product = selectedProduct();
   if (!product || product.type !== "cabinet") {
-    displayGeometryIssues(["Выберите корпусное изделие, чтобы добавить в него деталь."]);
+    displayGeometryIssues(["Виберіть корпусний виріб, щоб додати в нього деталь."]);
     return;
   }
   const part = newPanel(product.id);
@@ -9438,7 +9473,7 @@ byId("assembly-duplicate").addEventListener("click", () => {
   if (selected.hardwareComponentId) {
     const component = product.hardwareComponents?.find((item) => item.id === selected.hardwareComponentId);
     if (!component) return;
-    const copy = { ...structuredClone(component), id: `hardware-${++serial}`, model: `${component.model} · копия` };
+    const copy = { ...structuredClone(component), id: `hardware-${++serial}`, model: `${component.model} · копія` };
     if (editProduct(product.id, (target) => { target.hardwareComponents.push(copy); })) selectItem(product.id, null, null, copy.id);
     return;
   }
@@ -9448,7 +9483,7 @@ byId("assembly-duplicate").addEventListener("click", () => {
     const copy = {
       ...connection,
       id: `connection-${++serial}`,
-      name: `${connection.name} · копия`,
+      name: `${connection.name} · копія`,
       componentIds: [],
     };
     const sourceComponents = (product.hardwareComponents || [])
@@ -9477,12 +9512,12 @@ byId("assembly-duplicate").addEventListener("click", () => {
     const chosen = selectedGeneratedOrCustom();
     if (!chosen?.value) return;
     const copy = chosen.kind === "custom"
-      ? { ...chosen.value, id: newDetailId(), name: `${chosen.value.name} копия`, x: chosen.value.x + 40 }
+      ? { ...chosen.value, id: newDetailId(), name: `${chosen.value.name} копія`, x: chosen.value.x + 40 }
       : (() => {
           const box = partBox(chosen.value, product);
           return {
             id: newDetailId(),
-            name: `${chosen.value.name} копия`,
+            name: `${chosen.value.name} копія`,
             length: box.size[0],
             width: box.size[2],
             thickness: box.size[1],
@@ -9508,7 +9543,7 @@ byId("assembly-duplicate").addEventListener("click", () => {
   if (product.type !== "cabinet") return;
   const footprint = cabinetFootprint(product);
   const offset = nextPlacement(footprint.width, footprint.depth);
-  const clone = newCabinet({ ...product.parameters, name: `${product.name} копия` }, offset.x, offset.z);
+  const clone = newCabinet({ ...product.parameters, name: `${product.name} копія` }, offset.x, offset.z);
   clone.y = product.y || 0;
   clone.rotationY = product.rotationY || 0;
   clone.overrides = structuredClone(product.overrides);
@@ -9544,7 +9579,7 @@ byId("assembly-duplicate").addEventListener("click", () => {
     copiedDetailIds, () => `operation-${Date.now()}-${++serial}`);
   if (copiedOperations.length &&
       !validAssemblyPlan({ operations: [...projectResources.assemblyPlan.operations, ...copiedOperations] })) {
-    displayGeometryIssues(["Изделие не скопировано: план сборки превысил бы ограничение в 500 операций."]);
+    displayGeometryIssues(["Виріб не скопійований: план складання перевищив би обмеження в 500 операцій."]);
     return;
   }
   if (product.extensions) clone.extensions = structuredClone(product.extensions);
@@ -9601,7 +9636,7 @@ byId("assembly-delete").addEventListener("click", () => {
     selected.connectionId = null;
   } else {
     if (products.length === 1) {
-      displayGeometryIssues(["В проекте должно остаться хотя бы одно изделие."]);
+      displayGeometryIssues(["У проєкті має залишитися хоча б один виріб."]);
       return;
     }
     if (!commitEdit((draft) => { draft.products = draft.products.filter((item) => item.id !== product.id); })) return;
@@ -9636,7 +9671,7 @@ byId("furniture-set-controls").addEventListener("click", (event) => {
     const product = selectedProduct();
     if (!product || product.type !== "cabinet") {
       byId("furniture-set-warnings").className = "error";
-      byId("furniture-set-warnings").textContent = "Выберите корпус, который нужно дублировать.";
+      byId("furniture-set-warnings").textContent = "Виберіть корпус, який потрібно дублювати.";
       return;
     }
     selectItem(product.id);
@@ -9645,7 +9680,7 @@ byId("furniture-set-controls").addEventListener("click", (event) => {
     const product = selectedProduct();
     if (!product || product.type !== "cabinet") {
       byId("furniture-set-warnings").className = "error";
-      byId("furniture-set-warnings").textContent = "Выберите корпус, который нужно удалить.";
+      byId("furniture-set-warnings").textContent = "Виберіть корпус, який потрібно видалити.";
       return;
     }
     selectItem(product.id);
@@ -9664,14 +9699,14 @@ function applyParameterForm({ preview }) {
   if (product.parameters.hardwareSystem) parameters.hardwareSystem = structuredClone(product.parameters.hardwareSystem);
   if (product.parameters.hardwareRuleSet) parameters.hardwareRuleSet = structuredClone(product.parameters.hardwareRuleSet);
   if (!validCabinet(parameters)) {
-    byId("errors").textContent = "Модель не обновлена: проверьте параметры. Ширина и высота 300–3000 мм, глубина 200–1200 мм, толщина 10–40 мм, полок 0–12, ящиков 0–4, дверей 0–2.";
+    byId("errors").textContent = "Модель не оновлена: перевірте параметри. Ширина та висота 300–3000 мм, глибина 200–1200 мм, товщина 10–40 мм, полиць 0–12, шухляд 0–4, дверей 0–2.";
     return;
   }
   byId("errors").textContent = "";
   const settings = readSheetSettings();
   const change = {
     productId: product.id,
-    title: `Изменение: ${product.name}`,
+    title: `Зміна: ${product.name}`,
     mutate: (draft) => {
       draft.settings = settings ?? draft.settings;
       const target = draft.products.find((item) => item.id === product.id);
@@ -9686,7 +9721,7 @@ function applyParameterForm({ preview }) {
         ...(target.parameters.construction ? { construction: structuredClone(target.parameters.construction) } : {}),
       };
     },
-    refuse: () => { byId("errors").textContent = "Модель не обновлена: изменение нарушает целостность проекта."; },
+    refuse: () => { byId("errors").textContent = "Модель не оновлена: зміна порушує цілісність проєкту."; },
     after: () => {
       syncInputs(product);
       renderTree();
@@ -9783,7 +9818,7 @@ byId("save").onclick = () => {
     projectResources.history = projectResources.history.slice(-10);
     updateRevisionOptions();
     downloadFile("furnix-project.json", JSON.stringify(projectDocument(snapshot), null, 2), "application/json");
-    byId("resource-status").textContent = `Проект сохранён как редакция ${projectResources.revision}. В историю включён полный снимок состава и настроек.`;
+    byId("resource-status").textContent = `Проєкт збережений як редакція ${projectResources.revision}. В історію включений повний знімок складу та налаштувань.`;
   } catch (error) {
     byId("resource-status").textContent = error.message;
     byId("resource-status").className = "error";
@@ -9799,13 +9834,13 @@ byId("file").onchange = async (event) => {
     const importedIds = new Map();
     const importedPartIds = new Map();
     const importedConnectionIds = new Map();
-    if (data.format !== "furnix.project") throw new Error("Неизвестный формат проекта.");
+    if (data.format !== "furnix.project") throw new Error("Невідомий формат проєкту.");
     if ([2, 3, 4, 5].includes(data.version) && Array.isArray(data.products) && data.products.length) {
       if (data.settings !== undefined && (
         !["2800x2070", "2750x1830", "2440x1220"].includes(data.settings.sheet) ||
         !Number.isFinite(data.settings.kerf) || data.settings.kerf < 0 || data.settings.kerf > 12 ||
         ![0.4, 2].includes(data.settings.edgeThickness)
-      )) throw new Error("Параметры листа или пропила недопустимы.");
+      )) throw new Error("Параметри листа або пропилу неприпустимі.");
       const historyRevisions = Array.isArray(data.history)
         ? data.history.map((revision) => revision?.revision)
         : [];
@@ -9817,7 +9852,7 @@ byId("file").onchange = async (event) => {
           !data.history.every((revision) => Number.isInteger(revision.revision) &&
             revision.revision > 0 && typeof revision.savedAt === "string" &&
             validVersionSnapshot(revision)))) {
-        throw new Error("История редакций или каталог ресурсов повреждены.");
+        throw new Error("Історія редакцій або каталог ресурсів пошкоджені.");
       }
       imported = data.products.map((item) => {
         const x = Number(item?.x);
@@ -9828,20 +9863,20 @@ byId("file").onchange = async (event) => {
         if (item?.type === "cabinet" && parameters && validCabinet(parameters) &&
             validCabinetPlacement({ x, y, z, rotationY })) {
           if (!validSourceInfo(item.sourceInfo)) {
-            throw new Error("В проекте повреждены сведения об источнике изделия.");
+            throw new Error("У проєкті пошкоджені відомості про джерело виробу.");
           }
           if (item.customParts !== undefined &&
               (!Array.isArray(item.customParts) || !item.customParts.every(validPart))) {
-            throw new Error("В проекте есть деталь с недопустимыми свойствами.");
+            throw new Error("У проєкті є деталь із неприпустимими властивостями.");
           }
           const overrides = {};
           if (item.overrides !== undefined) {
             if (!item.overrides || typeof item.overrides !== "object" || Array.isArray(item.overrides)) {
-              throw new Error("В проекте повреждены правки базовых деталей.");
+              throw new Error("У проєкті пошкоджені правки базових деталей.");
             }
             for (const [partId, value] of Object.entries(item.overrides)) {
               if (!/^(part-|p1:)/.test(partId) || !validPart(value)) {
-                throw new Error("В проекте есть правка детали с недопустимыми свойствами.");
+                throw new Error("У проєкті є правка деталі з неприпустимими властивостями.");
               }
               overrides[partId] = {
                 ...overrideFinish(value),
@@ -9880,7 +9915,7 @@ byId("file").onchange = async (event) => {
             ...withExtensions(item, KNOWN_KEYS.product, data.version),
             id,
             type: "cabinet",
-            name: String(item.name || "Изделие").slice(0, 80),
+            name: String(item.name || "Виріб").slice(0, 80),
             x,
             z,
             y,
@@ -9906,10 +9941,10 @@ byId("file").onchange = async (event) => {
           if ([3, 4, 5].includes(data.version)) {
             if (!Array.isArray(item.hardwareComponents) || item.hardwareComponents.length > 2000 ||
                 !item.hardwareComponents.every(validHardwareComponent)) {
-              throw new Error("Список компонентов крепежа повреждён или слишком велик.");
+              throw new Error("Список компонентів кріплення пошкоджений або занадто великий.");
             }
             if (new Set(item.hardwareComponents.map((component) => component.id)).size !== item.hardwareComponents.length) {
-              throw new Error("В проекте обнаружены повторяющиеся идентификаторы компонентов.");
+              throw new Error("У проєкті виявлені повторювані ідентифікатори компонентів.");
             }
             importedProduct.hardwareComponents = item.hardwareComponents.map((component) => {
               const componentId = `hardware-${++serial}`;
@@ -9928,17 +9963,17 @@ byId("file").onchange = async (event) => {
           }
           if (item.connections !== undefined &&
               (!Array.isArray(item.connections) || item.connections.length > 200)) {
-            throw new Error("Список соединений в проекте повреждён или слишком велик.");
+            throw new Error("Список з’єднань у проєкті пошкоджений або занадто великий.");
           }
           importedProduct.connections = (item.connections || []).map((connection) => {
             const isLegacyConnection = data.version === 2 && connection?.type === "confirmat-6.4x50";
             if (!isLegacyConnection && (![3, 4, 5].includes(data.version) || connection?.type !== "confirmat-joint")) {
-              throw new Error("В проекте есть неподдерживаемый тип соединения.");
+              throw new Error("У проєкті є непідтримуваний тип з’єднання.");
             }
             const candidate = {
               ...withExtensions(connection, KNOWN_KEYS.connection, data.version),
               id: `connection-${++serial}`,
-              name: "Конфирмат 6,4×50",
+              name: "Конфірмат 6,4×50",
               type: "confirmat-joint",
               partA: resolveImportedPartId(importedProduct, detailIds, connection.partA),
               partB: resolveImportedPartId(importedProduct, detailIds, connection.partB),
@@ -9952,7 +9987,7 @@ byId("file").onchange = async (event) => {
             if (isLegacyConnection) {
               const legacyCount = Number(connection.count);
               const validation = connectionPositions(importedProduct, { ...candidate, count: legacyCount });
-              if (validation.error) throw new Error(`Невозможно восстановить соединение: ${validation.error}`);
+              if (validation.error) throw new Error(`Неможливо відновити з’єднання: ${validation.error}`);
               createConfirmatComponents(importedProduct, candidate, legacyCount, candidate.edgeInset);
             } else {
               if (!candidate.componentIds.length ||
@@ -9967,14 +10002,14 @@ byId("file").onchange = async (event) => {
                       component.installationPoint.distribution.count !== candidate.componentIds.length ||
                       component.installationPoint.edgeInset !== candidate.edgeInset;
                   })) {
-                throw new Error("У соединения отсутствуют совместимые компоненты конфирмата.");
+                throw new Error("У з’єднання відсутні сумісні компоненти конфірмата.");
               }
               const indices = candidate.componentIds.map((componentId) =>
                 importedProduct.hardwareComponents.find((item) => item.id === componentId)
                   .installationPoint.distribution.index);
               if (new Set(indices).size !== indices.length ||
                   indices.some((index) => index >= indices.length)) {
-                throw new Error("У компонентов соединения повреждены точки установки.");
+                throw new Error("У компонентів з’єднання пошкоджені точки встановлення.");
               }
             }
             // A joint that no longer fits its panels is kept: the project check reports it and blocks production.
@@ -9983,11 +10018,11 @@ byId("file").onchange = async (event) => {
           });
           return importedProduct;
         }
-        throw new Error("Проект содержит неподдерживаемый тип или недопустимые параметры изделия.");
+        throw new Error("Проєкт містить непідтримуваний тип або неприпустимі параметри виробу.");
       });
     } else if (data.version === 1 && data.parameters) {
       const p = { ...data.parameters, x: 0, z: 0 };
-      if (!validCabinet(p)) throw new Error("Недопустимые параметры изделия.");
+      if (!validCabinet(p)) throw new Error("Неприпустимі параметри виробу.");
       imported = [newCabinet(p)];
       if (["2800x2070", "2750x1830", "2440x1220"].includes(data.parameters.sheet)) {
         byId("sheet").value = data.parameters.sheet;
@@ -9999,16 +10034,16 @@ byId("file").onchange = async (event) => {
         byId("edgeThickness").value = data.parameters.edgeThickness;
       }
     } else {
-      throw new Error("Версия файла не поддерживается.");
+      throw new Error("Версія файлу не підтримується.");
     }
     const identities = imported.map((product) => product.parameters.panelIdentity).filter(Boolean);
     if (new Set(identities.map((identity) => identity.productKey)).size !== identities.length ||
         imported.some((product) => product.parameters.panelIdentity &&
           !identityMatchesParameters(product.parameters))) {
-      throw new Error("В проекте повреждены устойчивые идентификаторы панелей.");
+      throw new Error("У проєкті пошкоджені стійкі ідентифікатори панелей.");
     }
     if (data.version === 5 && !validDiagnostics(data.diagnostics)) {
-      throw new Error("В проекте повреждён список диагностики.");
+      throw new Error("У проєкті пошкоджений список діагностики.");
     }
     // Collected before anything is assigned: a malformed value rejects the whole file.
     const preserved = {
@@ -10089,61 +10124,61 @@ byId("file").onchange = async (event) => {
     undoHistory.reset();
     renderUndoControls();
   } catch (error) {
-    alert(`Не удалось открыть проект: ${error.message}`);
+    alert(`Не вдалося відкрити проєкт: ${error.message}`);
   } finally {
     event.target.value = "";
   }
 };
 
 const selfCheckLabels = {
-  "assembly-plan": "Граф сборочных операций проходит проверку формата",
-  "resource-bundle": "Каталог материалов и настройки раскроя проходят проверку формата",
-  "snapshot": "Снимок текущего проекта проходит проверку формата",
-  "csv-export": "Формируется CSV для ViyarPro (нужна хотя бы одна деталь)",
-  "save-open-cycle": "Доступна история редакций проекта",
-  "estimate-limit-asks-before-removal": "Сметы: при 50 версиях перед удалением самой старой задаётся вопрос",
-  "estimate-archive-single-and-project": "Архив смет: одна смета и несколько смет проекта в одном файле, вопрос перед архивированием",
-  "menu-bar-single-open": "Меню: открыто не больше одного, повторный щелчок, щелчок вне меню, Escape и выбор команды закрывают, подменю закрывается с родителем",
-  "fixed-views-front-top-left":"Виды спереди, сверху, слева: направления осей на экране и весь объект в кадре",
-  "undo-redo-history":"Отмена и повтор: шаг на каждое изменение, повтор сбрасывается новым действием, лимит шагов, сброс истории",
-  "voice-speech-without-commas": "Голосовой ввод: речь без запятых («шириной 800 высотой 720 и глубиной 560 мм лдсп 18 мм») разбирается без ложного конфликта",
-  "sketch-voice-commands":"Эскиз: голосовые команды — габарит, полка посередине, деление проёма, полка на высоте от пола до центра, двери пока не поддерживаются",
-  "sketch-move-and-remove-panel":"Эскиз: перенос панели меняет только соседние проёмы, удаление объединяет проёмы, при делениях с обеих сторон удаление отклоняется",
-  "sketch-drawing-snaps-and-insert":"Эскиз: привязки (середина, по соседней полке), вставка панели, соседние проёмы не меняются, у края панель не ставится",
-  "sketch-layout-parts-0-90-180-270":"Эскиз: проёмы и панели из дерева с учётом толщин, без пересечений, неверное дерево отклоняется (0/90/180/270°)",
-  "facade-sketch-all-cabinets-0-90-180-270":"Эскиз фасадов: все корпуса проекта, двери поверх корпуса, повёрнутый корпус виден сбоку (0/90/180/270°)",
-  "material-catalog-custom-code": "Каталог материалов: свой код, толщина, формат листа, текстура и цвет; неверный код отклоняется",
-  "material-thickness-mismatch-reported": "Толщина детали, не совпадающая с толщиной материала, отмечается замечанием",
-  "legacy-placement-defaults":"Корпус без Y и поворота получает значения по умолчанию",
-  "placement-rejects-invalid-coordinates": "Недопустимые координаты корпуса отклоняются",
-  "quarter-turn-oriented-box": "Объём детали поворачивается вместе с корпусом на 90°",
-  "custom-panel-default-axes-0-90-180-270": "Пользовательская деталь поворачивается с корпусом (0/90/180/270°)",
-  "coordinate-round-trip-0-90-180-270": "Прямое и обратное преобразование координат (0/90/180/270°)",
-  "cabinet-side-faces-0-90-180-270": "Положение и ориентация боковины корпуса (0/90/180/270°)",
-  "door-swing-local-front-0-90-180-270": "Дверь открывается наружу вокруг петель (0/90/180/270°)",
-  "drawer-extension-local-front-0-90-180-270": "Ящик выдвигается в сторону фасада (0/90/180/270°)",
-  "drawer-sides-along-depth-inside-cabinet-0-90-180-270": "Боковины ящика идут по глубине и не задевают корпус (0/90/180/270°)",
-  "drawers-inside-divider-section-0-90-180-270": "Ящики стоят в одной секции и не задевают перегородку (0/90/180/270°)",
-  "shelves-above-drawer-zone-0-90-180-270": "Полки над зоной ящиков, ящики не упираются в крышу (0/90/180/270°)",
-  "doors-with-drawers-warning-0-90-180-270": "Двери и ящики в одном корпусе дают предупреждение (0/90/180/270°)",
-  "confirmat-points-0-90-180-270": "Точки и направление конфирматов (0/90/180/270°)",
-  "tool-access-corridor-0-90-180-270": "Коридор доступа инструмента к крепежу (0/90/180/270°)",
-  "assembly-front-approach-rotates": "Монтажная зона подхода спереди поворачивается с корпусом",
-  "module-intersection": "Пересечение корпусов под разными углами",
-  "floor-check": "Проверка выхода ниже уровня пола",
-  "complete-specification": "Спецификация формируется с одинаковым числом столбцов",
-  "specification-product-source": "В спецификации у каждой детали указано изделие",
-  "sheet-fit-directional-part-fits": "Деталь 2200×600 мм с направленной текстурой помещается на лист 2800×2070 мм",
-  "sheet-fit-oversized-part-reported": "Деталь 2900×600 мм отмечается как не помещающаяся на лист",
-  "sheet-fit-rotation-only-without-grain": "Поворот детали на листе разрешён только без направленной текстуры",
-  "sheet-fit-machine-limit-reported": "Лист больше габарита станка отмечается замечанием",
-  "price-list-search-and-assignment": "Прайс-лист: поиск по размеру с «х» и подстановка цены и формата плиты в материал",
-  "price-list-index-rejects-unsafe-path": "Прайс-лист: индекс с путём вне папки prices/ отклоняется",
-  "voice-set-example-three-modules": "Голосовой комплект: пример из трёх модулей разбирается на три корпуса",
-  "voice-set-conflict-negative-correction": "Голосовой комплект: конфликт размеров, отрицательное значение и исправление «не …, а …»",
-  "voice-set-count-order-hardware": "Голосовой комплект: несовпадение количества, неоднозначный порядок, фурнитура как заметка",
-  "voice-set-needs-two-modules": "Голосовой комплект: описание одного корпуса не принимается как комплект",
-  "voice-set-atomic-creation": "Голосовой комплект: при ошибке в модуле не создаётся ни один корпус",
+  "assembly-plan": "Граф складальних операцій проходить перевірку формату",
+  "resource-bundle": "Каталог матеріалів і налаштування розкрою проходять перевірку формату",
+  "snapshot": "Знімок поточного проєкту проходить перевірку формату",
+  "csv-export": "Формується CSV для ViyarPro (потрібна хоча б одна деталь)",
+  "save-open-cycle": "Доступна історія редакцій проєкту",
+  "estimate-limit-asks-before-removal": "Кошториси: при 50 версіях перед видаленням найстарішої ставиться запитання",
+  "estimate-archive-single-and-project": "Архів кошторисів: один кошторис і кілька кошторисів проєкту в одному файлі, запитання перед архівуванням",
+  "menu-bar-single-open": "Меню: відкрито не більше одного, повторне клацання, клацання поза меню, Escape і вибір команди закривають, підменю закривається з батьківським",
+  "fixed-views-front-top-left":"Види спереду, зверху, зліва: напрямки осей на екрані та весь об’єкт у кадрі",
+  "undo-redo-history":"Скасування та повтор: крок на кожну зміну, повтор скидається новою дією, ліміт кроків, скидання історії",
+  "voice-speech-without-commas": "Голосове введення: мовлення без ком («шириною 800 высотой 720 и глубиной 560 мм лдсп 18 мм») розбирається без хибного конфлікту",
+  "sketch-voice-commands":"Ескіз: голосові команди — габарит, полиця посередині, ділення прорізу, полиця на висоті від підлоги до центра, двері поки не підтримуються",
+  "sketch-move-and-remove-panel":"Ескіз: перенесення панелі змінює лише сусідні прорізи, видалення об’єднує прорізи, при діленнях з обох боків видалення відхиляється",
+  "sketch-drawing-snaps-and-insert":"Ескіз: прив’язки (середина, по сусідній полиці), вставка панелі, сусідні прорізи не змінюються, біля краю панель не ставиться",
+  "sketch-layout-parts-0-90-180-270":"Ескіз: прорізи та панелі з дерева з урахуванням товщин, без перетинів, неправильне дерево відхиляється (0/90/180/270°)",
+  "facade-sketch-all-cabinets-0-90-180-270":"Ескіз фасадів: усі корпуси проєкту, двері поверх корпуса, повернутий корпус видно збоку (0/90/180/270°)",
+  "material-catalog-custom-code": "Каталог матеріалів: свій код, товщина, формат листа, текстура та колір; неправильний код відхиляється",
+  "material-thickness-mismatch-reported": "Товщина деталі, що не збігається з товщиною матеріалу, відзначається зауваженням",
+  "legacy-placement-defaults":"Корпус без Y і повороту отримує значення за замовчуванням",
+  "placement-rejects-invalid-coordinates": "Неприпустимі координати корпуса відхиляються",
+  "quarter-turn-oriented-box": "Об’єм деталі повертається разом із корпусом на 90°",
+  "custom-panel-default-axes-0-90-180-270": "Користувацька деталь повертається з корпусом (0/90/180/270°)",
+  "coordinate-round-trip-0-90-180-270": "Пряме та зворотне перетворення координат (0/90/180/270°)",
+  "cabinet-side-faces-0-90-180-270": "Положення та орієнтація боковини корпуса (0/90/180/270°)",
+  "door-swing-local-front-0-90-180-270": "Двері відчиняються назовні навколо петель (0/90/180/270°)",
+  "drawer-extension-local-front-0-90-180-270": "Шухляда висувається в бік фасаду (0/90/180/270°)",
+  "drawer-sides-along-depth-inside-cabinet-0-90-180-270": "Боковини шухляди йдуть по глибині й не зачіпають корпус (0/90/180/270°)",
+  "drawers-inside-divider-section-0-90-180-270": "Шухляди стоять в одній секції й не зачіпають перегородку (0/90/180/270°)",
+  "shelves-above-drawer-zone-0-90-180-270": "Полиці над зоною шухляд, шухляди не впираються в кришку (0/90/180/270°)",
+  "doors-with-drawers-warning-0-90-180-270": "Двері та шухляди в одному корпусі дають попередження (0/90/180/270°)",
+  "confirmat-points-0-90-180-270": "Точки та напрямок конфірматів (0/90/180/270°)",
+  "tool-access-corridor-0-90-180-270": "Коридор доступу інструмента до кріплення (0/90/180/270°)",
+  "assembly-front-approach-rotates": "Монтажна зона підходу спереду повертається з корпусом",
+  "module-intersection": "Перетин корпусів під різними кутами",
+  "floor-check": "Перевірка виходу нижче рівня підлоги",
+  "complete-specification": "Специфікація формується з однаковою кількістю стовпців",
+  "specification-product-source": "У специфікації в кожної деталі вказаний виріб",
+  "sheet-fit-directional-part-fits": "Деталь 2200×600 мм зі спрямованою текстурою вміщається на лист 2800×2070 мм",
+  "sheet-fit-oversized-part-reported": "Деталь 2900×600 мм відзначається як така, що не вміщається на лист",
+  "sheet-fit-rotation-only-without-grain": "Поворот деталі на листі дозволений лише без спрямованої текстури",
+  "sheet-fit-machine-limit-reported": "Лист, більший за габарит верстата, відзначається зауваженням",
+  "price-list-search-and-assignment": "Прайс-лист: пошук за розміром з «х» і підстановка ціни та формату плити в матеріал",
+  "price-list-index-rejects-unsafe-path": "Прайс-лист: індекс зі шляхом поза папкою prices/ відхиляється",
+  "voice-set-example-three-modules": "Голосовий комплект: приклад із трьох модулів розбирається на три корпуси",
+  "voice-set-conflict-negative-correction": "Голосовий комплект: конфлікт розмірів, від’ємне значення та виправлення «не …, а …»",
+  "voice-set-count-order-hardware": "Голосовий комплект: невідповідність кількості, неоднозначний порядок, фурнітура як примітка",
+  "voice-set-needs-two-modules": "Голосовий комплект: опис одного корпуса не приймається як комплект",
+  "voice-set-atomic-creation": "Голосовий комплект: при помилці в модулі не створюється жоден корпус",
 };
 
 byId("project-self-check").addEventListener("click", () => {
@@ -10154,14 +10189,14 @@ byId("project-self-check").addEventListener("click", () => {
     report.className = ok ? "valid" : "error";
     report.textContent = [
       ok
-        ? `Самопроверки пройдены: ${results.length} из ${results.length}.`
-        : `Самопроверки не пройдены: ${failed.length} из ${results.length}.`,
+        ? `Самоперевірки пройдені: ${results.length} з ${results.length}.`
+        : `Самоперевірки не пройдені: ${failed.length} з ${results.length}.`,
       ...results.map(([name, passed]) => `${passed ? "✓" : "✗"} ${selfCheckLabels[name] || name}`),
-      "Самопроверки контролируют расчёты FURNIX на типовых примерах и не подтверждают производственную пригодность проекта.",
+      "Самоперевірки контролюють розрахунки FURNIX на типових прикладах і не підтверджують виробничу придатність проєкту.",
     ].join("\n");
   } catch (error) {
     report.className = "error";
-    report.textContent = `Самопроверки прервались с ошибкой: ${error.message}`;
+    report.textContent = `Самоперевірки перервалися з помилкою: ${error.message}`;
   }
 });
 
@@ -10182,12 +10217,12 @@ byId("viyar-export-csv").addEventListener("click", () => {
     const edgeThickness = Number(byId("edgeThickness").value);
     const hasEdgedParts = viyarMaterialGroups().some((group) =>
       group.parts.some(({ part }) => part.edges?.some(Boolean)));
-    status.textContent = `Подготовлен CSV: ${result.count} деталей. Файл передаёт длину и ширину как есть; проверьте, что это пильные размеры. Выберите в ViyarPro материал «${projectResources.materials.find((item) => item.code === byId("viyar-export-group").value.split("|")[0])?.name || "по списку"}» толщиной ${byId("viyar-export-group").value.split("|")[1]} мм и сверьте кромки. ${
+    status.textContent = `Підготовлено CSV: ${result.count} деталей. Файл передає довжину та ширину як є; перевірте, що це пильні розміри. Виберіть у ViyarPro матеріал «${projectResources.materials.find((item) => item.code === byId("viyar-export-group").value.split("|")[0])?.name || "за списком"}» товщиною ${byId("viyar-export-group").value.split("|")[1]} мм і звірте крайки. ${
       hasEdgedParts && edgeThickness === 0.4
-        ? "Индекс 1 по документации ВИЯР означает 0,5 мм по умолчанию, поэтому назначьте фактическую кромку вручную."
+        ? "Індекс 1 за документацією ВІЯР означає 0,5 мм за замовчуванням, тому призначте фактичну крайку вручну."
         : ""
     }`;
-    status.textContent += " Проверьте ориентацию кромок контрольным импортом; присадка, пазы и другие операции в CSV не передаются.";
+    status.textContent += " Перевірте орієнтацію крайок контрольним імпортом; присадка, пази та інші операції в CSV не передаються.";
   } catch (error) {
     status.className = "error";
     status.textContent = error.message;
@@ -10215,8 +10250,8 @@ byId("csv").onclick = async () => {
     byId("errors").textContent = error.message;
     return;
   }
-  const rows = [["Изделие", "Деталь", "Длина_X_мм", "Ширина_Z_мм", "Толщина_Y_мм", "Материал",
-    "Количество", "Позиция", "Кромка_L1", "Кромка_L2", "Кромка_W1", "Кромка_W2", "Текстура", "Статус", "Источник"]];
+  const rows = [["Виріб", "Деталь", "Довжина_X_мм", "Ширина_Z_мм", "Товщина_Y_мм", "Матеріал",
+    "Кількість", "Позиція", "Крайка_L1", "Крайка_L2", "Крайка_W1", "Крайка_W2", "Текстура", "Статус", "Джерело"]];
   for (const product of products) {
     if (product.type !== "cabinet") continue;
     const precision = /^3860-[12]SB$/.test(product.parameters?.construction?.id);
@@ -10224,11 +10259,11 @@ byId("csv").onclick = async () => {
       const bom = buildPrecisionBom([product], getProductParts, projectResources.materials, precisionPanel.getMountingSource(product));
       for (const part of bom.panels) {
         const edgeNames = ["L1", "L2", "W1", "W2"];
-        const edgeThickness = part.edgeBands.map((band, index) => band ? `${edgeNames[index]}:${band.thickness ?? "не подтверждена"}мм` : "");
+        const edgeThickness = part.edgeBands.map((band, index) => band ? `${edgeNames[index]}:${band.thickness ?? "не підтверджена"}мм` : "");
         const material = projectResources.materials.find(item => item.code === part.material);
-        rows.push([product.name, part.name, part.length, part.width, part.thickness, part.material,
+        rows.push([product.name, partLabel(part.name), part.length, part.width, part.thickness, part.material,
           part.quantity, part.position, ...edgeThickness, material?.grain || "не задано", part.status,
-          part.source?.assembly || "контрольный профиль"]);
+          part.source?.assembly || "контрольний профіль"]);
       }
       continue;
     }
@@ -10236,12 +10271,12 @@ byId("csv").onclick = async () => {
       const material = projectResources.materials.find(item => item.code === (part.material || product.parameters.color));
       const edgeNames = ["L1", "L2", "W1", "W2"];
       const edgeThickness = (part.edges || [false, false, false, false]).map((on, index) => on
-        ? `${edgeNames[index]}:не подтверждена`
+        ? `${edgeNames[index]}:не підтверджена`
         : "");
-      rows.push([product.name, part.name, part.length, part.width, part.thickness,
+      rows.push([product.name, partLabel(part.name), part.length, part.width, part.thickness,
         part.material || product.parameters.color, part.quantity || 1, part.position || part.id,
         ...edgeThickness, material?.grain || "directional", part.verification || "UNVERIFIED",
-        part.source || "параметрическая генерация"]);
+        part.source || "параметрична генерація"]);
     }
     for (const connection of product.connections || []) {
       for (const component of (product.hardwareComponents || [])
@@ -10252,7 +10287,7 @@ byId("csv").onclick = async () => {
           component.dimensions.length || 0,
           component.dimensions.diameter || 0,
           0,
-          "Металл",
+          "Метал",
         ]);
       }
     }
@@ -10265,7 +10300,8 @@ byId("hardware-csv").textContent = "CSV Hardware BOM";
 byId("hardware-csv").onclick = () => hardwareBomPanel.exportHardware();
 const drillOperationsCsv = document.createElement("button");
 drillOperationsCsv.id = "drill-operations-csv";
-drillOperationsCsv.textContent = "CSV Drill Operations";
+drillOperationsCsv.textContent = "CSV Drill Operations · діагностика";
+drillOperationsCsv.title = "Діагностичний звіт щодо присадки. Не завантажуйте в ЧПК.";
 drillOperationsCsv.type = "button";
 byId("hardware-csv").parentElement.append(drillOperationsCsv);
 drillOperationsCsv.onclick = async () => {
@@ -10277,8 +10313,8 @@ drillOperationsCsv.onclick = async () => {
     byId("errors").textContent = error.message;
     return;
   }
-  const rows = [["Изделие", "Деталь", "Экземпляр", "№", "Тип", "Сторона", "Привязка",
-    "X_мм", "Y_мм", "Диаметр_мм", "Глубина_мм", "Примечание", "Источник", "Статус"]];
+  const rows = [["Виріб", "Деталь", "Екземпляр", "№", "Тип", "Сторона", "Прив’язка",
+    "X_мм", "Y_мм", "Діаметр_мм", "Глибина_мм", "Примітка", "Джерело", "Статус"]];
   const skipped = [];
   for (const product of products) {
     if (product.type === "cabinet" && product.parameters?.constructionOptions?.hinges?.article) {
@@ -10286,8 +10322,10 @@ drillOperationsCsv.onclick = async () => {
       if (installation.reason) skipped.push(`${product.name}: ${installation.reason}`);
       installation.operations.forEach((op, index) => {
         rows.push([product.name, op.partId, op.instance, index + 1, "drilling", op.face, op.anchor,
-          op.x, op.y, op.diameter, op.depth, op.kind,
-          op.source.document + " · " + op.source.version + " · " + op.source.locator, op.status]);
+          op.x, op.y, op.diameter, op.depth,
+          op.conflict ? `${op.kind} · глибина: ${op.conflict.evidence.map(item =>
+            `${item.document} ${item.locator} — ${item.value} мм`).join(" / ")}` : op.kind,
+          `${op.source.document} · ${op.source.version} · ${op.source.locator}`, op.status]);
       });
     }
     if (!/^3860-[12]SB$/.test(product.parameters?.construction?.id)) continue;
@@ -10297,21 +10335,21 @@ drillOperationsCsv.onclick = async () => {
         operation.type, operation.face_source || operation.face || "", operation.anchor_source || "",
         operation.x_mm ?? "", operation.y_mm ?? "", operation.diameter_mm ?? "",
         operation.depth_source_mm ?? operation.depth_mm ?? "", operation.note_source || "",
-        operation.sourceVersion || operation.source || "контрольный профиль", operation.status || "UNVERIFIED"]);
+        operation.sourceVersion || operation.source || "контрольний профіль", operation.status || "UNVERIFIED"]);
     }
     for (const operation of bom.derivedOperations) {
       rows.push([product.name, operation.partId, "", "", operation.type, "", "",
-        "", "", "", operation.depth_mm ?? "", operation.basis || "", "выведено из размеров",
+        "", "", "", operation.depth_mm ?? "", operation.basis || "", "виведено з розмірів",
         operation.status || "UNVERIFIED"]);
     }
   }
   const csv = rows.map((row) => row.map((value) =>
     `"${String(value ?? "").replaceAll('"', '""')}"`).join(";")).join("\r\n");
   if (rows.length === 1) {
-    byId("errors").textContent = ["Нет операций сверления для экспорта.", ...skipped].join(" ");
+    byId("errors").textContent = ["Немає операцій свердління для експорту.", ...skipped].join(" ");
     return;
   }
-  if (skipped.length) byId("errors").textContent = skipped.join(" ");
+  byId("errors").textContent = ["CSV присадки призначений для звірки. Не завантажуйте його в ЧПК.", ...skipped].join(" ");
   downloadFile("furnix-drill-operations.csv", `\ufeff${csv}`, "text/csv;charset=utf-8");
 };
 const manualHardwareCsv = document.createElement("button");
@@ -10321,8 +10359,8 @@ manualHardwareCsv.type = "button";
 byId("hardware-csv").parentElement.append(manualHardwareCsv);
 manualHardwareCsv.onclick = () => {
   const rows = [[
-    "Изделие", "Группа", "Тип", "Модель", "Длина_мм", "Диаметр_мм", "Ширина_мм", "Высота_мм",
-    "Ссылка_на_установку", "Деталь_A", "Деталь_B", "Отступ_мм", "Позиция", "Позиций_в_наборе",
+    "Виріб", "Група", "Тип", "Модель", "Довжина_мм", "Діаметр_мм", "Ширина_мм", "Висота_мм",
+    "Посилання_на_установку", "Деталь_A", "Деталь_B", "Відступ_мм", "Позиція", "Позицій_у_наборі",
   ]];
   for (const product of products) {
     for (const component of product.hardwareComponents || []) {
@@ -10337,7 +10375,7 @@ manualHardwareCsv.onclick = () => {
         component.dimensions.diameter ?? "",
         component.dimensions.width ?? "",
         component.dimensions.height ?? "",
-        point.kind === "joint-edge" ? "общее ребро деталей" : point.reference || point.kind,
+        point.kind === "joint-edge" ? "спільне ребро деталей" : point.reference || point.kind,
         point.partAId || point.partId || "",
         point.partBId || "",
         point.edgeInset ?? "",
@@ -10360,8 +10398,8 @@ const cornerHandles = cabinetCornerSigns.map(signs => {
   handle.className = "resize-corner";
   handle.hidden = true;
   handle.tabIndex = -1;
-  handle.title = "Перетащите угол: ширина и высота. Shift: глубина и высота.";
-  handle.setAttribute("aria-label", "Изменить размеры за угол корпуса");
+  handle.title = "Перетягніть кут: ширина та висота. Shift: глибина та висота.";
+  handle.setAttribute("aria-label", "Змінити розміри за кут корпуса");
   handle.addEventListener("pointerdown", event => beginCornerDrag(event, handle, signs));
   handle.addEventListener("pointermove", queueCornerResize);
   handle.addEventListener("pointerup", event => finishCornerDrag(event));
@@ -10476,7 +10514,7 @@ function finishCornerDrag(event, cancelled = false) {
     renderTree();
     buildEditor();
   }
-  if (refusal) displayGeometryIssues(refusal.map((error) => `Изменение не применено. ${error.message}`));
+  if (refusal) displayGeometryIssues(refusal.map((error) => `Зміну не застосовано. ${error.message}`));
   renderUndoControls();
 }
 
@@ -10524,7 +10562,7 @@ byId("resource-save").addEventListener("click", () => {
     buildEditor();
     renderModel();
     byId("resource-status").className = "note";
-    byId("resource-status").textContent = "Параметры материалов, раскроя, движения и сервисных зон сохранены в проекте. JSON-снимок создаётся кнопкой «Сохранить JSON».";
+    byId("resource-status").textContent = "Параметри матеріалів, розкрою, руху та сервісних зон збережені в проєкті. JSON-знімок створюється кнопкою «Зберегти JSON».";
   } catch (error) {
     byId("resource-status").className = "error";
     byId("resource-status").textContent = error.message;
@@ -10537,7 +10575,7 @@ byId("material-catalog").addEventListener("click", (event) => {
     const code = remove.dataset.materialRemove;
     remove.closest("tr").remove();
     status.className = "note";
-    status.textContent = `Материал «${code}» убран из таблицы. Нажмите «Сохранить ресурсы и настройки», чтобы удалить его из каталога; материал, который используется в проекте, удалить нельзя.`;
+    status.textContent = `Матеріал «${code}» прибраний із таблиці. Натисніть «Зберегти ресурси та налаштування», щоб видалити його з каталогу; матеріал, який використовується в проєкті, видалити не можна.`;
     return;
   }
   if (event.target.id !== "material-add-button") return;
@@ -10559,7 +10597,7 @@ byId("material-catalog").addEventListener("click", (event) => {
       byId(id).value = "";
     }
     status.className = "note";
-    status.textContent = `Материал «${material.name}» (${material.code}) добавлен в таблицу. Нажмите «Сохранить ресурсы и настройки» — после этого он появится в списке материалов корпуса.`;
+    status.textContent = `Матеріал «${material.name}» (${material.code}) доданий у таблицю. Натисніть «Зберегти ресурси та налаштування» — після цього він з’явиться в списку матеріалів корпуса.`;
   } catch (error) {
     status.className = "error";
     status.textContent = error.message;
@@ -10596,12 +10634,12 @@ byId("environment-zone-form").addEventListener("submit", (event) => {
   };
   if (!validEnvironmentZone(zone)) {
     byId("collision-report").className = "error";
-    byId("collision-report").textContent = "Проверьте название, тип, координаты и положительные размеры зоны (до 100 000 мм).";
+    byId("collision-report").textContent = "Перевірте назву, тип, координати та додатні розміри зони (до 100 000 мм).";
     return;
   }
   if (projectResources.environmentZones.length >= 200) {
     byId("collision-report").className = "error";
-    byId("collision-report").textContent = "В проекте разрешено не более 200 объёмных зон.";
+    byId("collision-report").textContent = "У проєкті дозволено не більше 200 об’ємних зон.";
     return;
   }
   if (!commitEdit((draft) => { draft.resources.environmentZones.push(zone); })) return;
@@ -10648,7 +10686,7 @@ byId("assembly-operation-form").addEventListener("submit", (event) => {
 byId("assembly-plan-generate").addEventListener("click", () => {
   try {
     if (projectResources.assemblyPlan.operations.length &&
-        !window.confirm("Заменить текущий граф операций черновым планом?")) return;
+        !window.confirm("Замінити поточний граф операцій чорновим планом?")) return;
     generateDraftAssemblyPlan();
     renderModel();
   } catch (error) {
@@ -10663,13 +10701,13 @@ byId("assembly-plan-operations").addEventListener("click", (event) => {
       const card = save.closest(".assembly-operation");
       const updated = operationFromForm(card, save.dataset.saveOperation);
       if (!validAssemblyOperation(updated) || !operationTarget(updated)) {
-        throw new Error("Проверьте параметры операции и выбранную деталь.");
+        throw new Error("Перевірте параметри операції та вибрану деталь.");
       }
       const operations = projectResources.assemblyPlan.operations.map((operation) =>
         operation.id === updated.id ? { ...operation, ...updated } : operation);
       const nextPlan = { operations };
       if (!validAssemblyPlan(nextPlan)) {
-        throw new Error("Операция содержит повторяющиеся или недопустимые зависимости.");
+        throw new Error("Операція містить повторювані або неприпустимі залежності.");
       }
       let map = new Map();
       commitEdit((draft) => {
@@ -10741,16 +10779,16 @@ byId("estimate-create").addEventListener("click", () => {
       if (confirm(estimateRemovalMessage(removed))) {
         const file = estimateArchiveFile(removed);
         downloadFile(file.name, file.data, "application/json");
-        removalNote = ` Удалена из истории: ${versions}; скачана файлом ${file.name}.`;
+        removalNote = ` Видалено з історії: ${versions}; скачано файлом ${file.name}.`;
       } else {
-        removalNote = ` Удалена из истории без скачивания: ${versions}.`;
+        removalNote = ` Видалено з історії без скачування: ${versions}.`;
       }
     });
     renderEstimateHistory();
     status.className = "note";
-    status.textContent = `Добавлена версия ${estimate.revision} (${estimate.status === "materials-priced"
-      ? "оценены только листовые материалы по указанным вручную ценам"
-      : "оценка неполная; проверьте цены и исключения"}).${removalNote} Это не полный расчёт заказа ВИЯР. Сохраните проект JSON, чтобы записать историю смет на диск.`;
+    status.textContent = `Додано версію ${estimate.revision} (${estimate.status === "materials-priced"
+      ? "оцінені лише листові матеріали за вказаними вручну цінами"
+      : "оцінка неповна; перевірте ціни та винятки"}).${removalNote} Це не повний розрахунок замовлення ВІЯР. Збережіть проєкт JSON, щоб записати історію кошторисів на диск.`;
   } catch (error) {
     status.className = "error";
     status.textContent = error.message;
@@ -10762,7 +10800,7 @@ function runEstimateArchive(ids) {
     const result = archiveEstimates(ids, byId("estimate-archive-remove").checked);
     renderEstimateHistory();
     status.className = "note";
-    status.textContent = result || "Архивирование отменено, сметы не изменились.";
+    status.textContent = result || "Архівування скасовано, кошториси не змінилися.";
   } catch (error) {
     status.className = "error";
     status.textContent = error.message;
@@ -10795,7 +10833,7 @@ byId("estimate-history").addEventListener("click", (event) => {
   const estimate = projectResources.estimates.find((item) => item.id === button.dataset.exportEstimate);
   if (!estimate) {
     byId("estimate-status").className = "error";
-    byId("estimate-status").textContent = "Выбранная версия сметы не найдена.";
+    byId("estimate-status").textContent = "Вибрана версія кошторису не знайдена.";
     return;
   }
   const file = estimateFile(estimate);
@@ -10804,26 +10842,26 @@ byId("estimate-history").addEventListener("click", (event) => {
 byId("resource-cut-csv").addEventListener("click", () => {
   if (!cutPlanResult.length || !cutPlanSignature) {
     byId("resource-status").className = "error";
-    byId("resource-status").textContent = "Сначала рассчитайте раскрой.";
+    byId("resource-status").textContent = "Спочатку розрахуйте розкрій.";
     return;
   }
   try {
     if (cutPlanSignature !== currentCutSignature()) {
       cutPlanSignature = "";
-      throw new Error("Состав проекта или настройки изменились. Пересчитайте раскрой перед экспортом.");
+      throw new Error("Склад проєкту або налаштування змінилися. Перерахуйте розкрій перед експортом.");
     }
   } catch (error) {
     byId("resource-status").className = "error";
     byId("resource-status").textContent = error.message;
     return;
   }
-  const rows = [["Источник", "Тип", "Материал", "Толщина_мм", "Лист_ширина_мм", "Лист_длина_мм", "Изделие", "Деталь", "X_мм", "Y_мм", "Ширина_мм", "Длина_мм", "Поворот"]];
+  const rows = [["Джерело", "Тип", "Матеріал", "Товщина_мм", "Лист_ширина_мм", "Лист_довжина_мм", "Виріб", "Деталь", "X_мм", "Y_мм", "Ширина_мм", "Довжина_мм", "Поворот"]];
   for (const sheet of cutPlanResult) {
     for (const placement of sheet.placements) {
       rows.push([
         sheet.id, sheet.kind, sheet.material, sheet.thickness, sheet.width, sheet.length,
         placement.product, placement.part, placement.x, placement.y, placement.width,
-        placement.length, placement.rotated ? "да" : "нет",
+        placement.length, placement.rotated ? "так" : "ні",
       ]);
     }
   }
@@ -10834,7 +10872,7 @@ byId("resource-restore").addEventListener("click", () => {
   const snapshot = projectResources.history.find((item) => item.revision === revision);
   if (!snapshot || !validVersionSnapshot(snapshot)) {
     byId("resource-status").className = "error";
-    byId("resource-status").textContent = "Выбранная редакция отсутствует или повреждена.";
+    byId("resource-status").textContent = "Вибрана редакція відсутня або пошкоджена.";
     return;
   }
   const restored = commitEdit((draft) => {
@@ -10859,7 +10897,7 @@ byId("resource-restore").addEventListener("click", () => {
     draft.settings = structuredClone(snapshot.settings);
   }, (errors) => {
     byId("resource-status").className = "error";
-    byId("resource-status").textContent = `Редакция не восстановлена. ${errors.map((error) => error.message).join(" ")}`;
+    byId("resource-status").textContent = `Редакція не відновлена. ${errors.map((error) => error.message).join(" ")}`;
   });
   if (!restored) return;
   projectResources.revision = Math.max(projectResources.revision, revision);
@@ -10881,7 +10919,7 @@ byId("resource-restore").addEventListener("click", () => {
   renderModel();
   frameAssembly();
   byId("resource-status").className = "note";
-  byId("resource-status").textContent = `Восстановлена редакция ${revision}. Проект можно редактировать и сохранить новой редакцией.`;
+  byId("resource-status").textContent = `Відновлено редакцію ${revision}. Проєкт можна редагувати та зберегти новою редакцією.`;
 });
 
 // Sketch preview lives outside modelGroup, which is rebuilt on every render.
@@ -10942,7 +10980,7 @@ sketchMode = mountSketchMode(sketchHost, {
   createCabinet: (size) => {
     const sketches = products.filter((product) => product.parameters?.layout).length;
     return addCabinet({
-      ...readForm(), ...size, name: `Эскиз ${sketches + 1}`,
+      ...readForm(), ...size, name: `Ескіз ${sketches + 1}`,
       shelves: 0, divider: false, doors: 0, drawers: 0, layout: newLayout(),
     });
   },

@@ -21,7 +21,7 @@ export function collectExtensions(source, known, version) {
   const native = version === 5;
   const stored = native && source.extensions !== undefined ? source.extensions : [];
   if (!Array.isArray(stored) || !stored.every(pair => Array.isArray(pair) && pair.length === 2 && typeof pair[0] === 'string')) {
-    throw new Error('В проекте повреждены сохранённые дополнительные поля.');
+    throw new Error('У проєкті пошкоджені збережені додаткові поля.');
   }
   const found = Object.keys(source)
     .filter(key => !known.has(key) && !(native && key === 'extensions'))
@@ -48,8 +48,8 @@ export function externalDependencies(copies, sourceProductId) {
   return copies.flatMap(operation => operation.dependsOn.filter(id => !own.has(id)).map(reference => ({
     code: 'EXTERNAL_DEPENDENCY', level: 'warning', operationId: operation.id, productId: operation.productId,
     sourceProductId, reference, path: 'dependsOn',
-    reason: 'Копия операции зависит от операции вне скопированного изделия.',
-    action: 'Проверьте зависимость и сохраните карточку операции.', blocksProduction: true,
+    reason: 'Копія операції залежить від операції поза скопійованим виробом.',
+    action: 'Перевірте залежність і збережіть картку операції.', blocksProduction: true,
   })));
 }
 
@@ -62,7 +62,7 @@ export function lostTargets(operations, liveParts) {
     code: /^(p1:|detail-)/.test(operation.targetPartId) ? 'ORPHANED_REFERENCE' : 'AMBIGUOUS_LEGACY_REFERENCE',
     level: 'error', operationId: operation.id, productId: operation.productId, reference: operation.targetPartId,
     path: `/resources/assemblyPlan/operations/${index}/targetPartId`,
-    reason: 'Целевая деталь операции отсутствует.', action: 'Выберите деталь заново или удалите операцию.',
+    reason: 'Цільова деталь операції відсутня.', action: 'Виберіть деталь заново або видаліть операцію.',
     blocksProduction: true,
   }]);
 }
@@ -76,7 +76,7 @@ function downgradeProduct(product, losses) {
     }
     delete product.parameters.panelIdentity;
     for (const panel of layoutPanelObjects(product.parameters.layout)) delete panel.token;
-    losses.push(`${label}: устойчивые ключи панелей заменяются ссылками по именам.`);
+    losses.push(`${label}: стійкі ключі панелей замінюються посиланнями за назвами.`);
   }
   const next = id => map.get(id) ?? id;
   product.overrides = Object.fromEntries(Object.entries(product.overrides || {}).map(([id, value]) => [next(id), value]));
@@ -89,16 +89,16 @@ function downgradeProduct(product, losses) {
       if (component.installationPoint?.[field] !== undefined) component.installationPoint[field] = next(component.installationPoint[field]);
     }
   }
-  if (product.customParts?.length) losses.push(`${label}: прежний редактор переназначит ID пользовательских деталей.`);
+  if (product.customParts?.length) losses.push(`${label}: попередній редактор перепризначить ID користувацьких деталей.`);
   for (const key of Object.keys(unknownParameters(product.parameters))) {
-    losses.push(`${label}: дополнительный параметр «${key}» не переносится.`);
+    losses.push(`${label}: додатковий параметр «${key}» не переноситься.`);
     delete product.parameters[key];
   }
   const owners = [[label, product], ...(product.customParts || []).map(part => [`${label} / ${part.name}`, part]),
     ...Object.values(product.overrides).map(value => [`${label} / ${value.name}`, value]),
-    ...(product.connections || []).map(item => [`${label} / соединение`, item])];
+    ...(product.connections || []).map(item => [`${label} / з’єднання`, item])];
   for (const [owner, object] of owners) {
-    for (const [key] of object.extensions || []) losses.push(`${owner}: дополнительное поле «${key}» не переносится.`);
+    for (const [key] of object.extensions || []) losses.push(`${owner}: додаткове поле «${key}» не переноситься.`);
     delete object.extensions;
   }
   return next;
@@ -121,19 +121,19 @@ export function exportV4(document, liveParts, { excludeLost = false } = {}) {
     dependsOn: operation.dependsOn.filter(id => !excluded.has(id)),
   }));
   data.resources.assemblyPlan = { operations: kept };
-  for (const item of blockers) losses.push(`Операция «${item.name}» с потерянной целью ${item.reference} исключается.`);
+  for (const item of blockers) losses.push(`Операція «${item.name}» із втраченою ціллю ${item.reference} виключається.`);
   for (const item of data.diagnostics || []) {
-    if (item.code === 'EXTERNAL_DEPENDENCY') losses.push(`Пометка о внешней зависимости операции ${item.operationId} не переносится.`);
+    if (item.code === 'EXTERNAL_DEPENDENCY') losses.push(`Позначка про зовнішню залежність операції ${item.operationId} не переноситься.`);
   }
-  for (const [owner, list] of [['Проект', data.extensions], ['Ресурсы', data.resources.extensions],
-    ['Настройки', data.settings?.extensions]]) {
-    for (const [key] of list || []) losses.push(`${owner}: дополнительное поле «${key}» не переносится.`);
+  for (const [owner, list] of [['Проєкт', data.extensions], ['Ресурси', data.resources.extensions],
+    ['Налаштування', data.settings?.extensions]]) {
+    for (const [key] of list || []) losses.push(`${owner}: додаткове поле «${key}» не переноситься.`);
   }
   delete data.extensions;
   delete data.resources.extensions;
   delete data.settings?.extensions;
   delete data.diagnostics;
-  if (data.history?.length) losses.push(`История редакций (${data.history.length}) не переносится.`);
+  if (data.history?.length) losses.push(`Історія редакцій (${data.history.length}) не переноситься.`);
   data.history = [];
   data.version = 4;
   return { data: blockers.length && !excludeLost ? null : data, losses, blockers };

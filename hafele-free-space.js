@@ -42,13 +42,13 @@ const pushRows = [
 
 export const HAFELE_SERIES = Object.freeze({
   "1.11": Object.freeze({
-    label: "Free Space 1.11 — для фасадов с ручкой",
+    label: "Free Space 1.11 — для фасадів із ручкою",
     models: freeSpace111Models,
     rows: makeRows("1.11", freeSpace111Models, instructionRows, "free-space-instruction 25.pdf", 3),
     sourceFile: "free-space-instruction 25.pdf", sourcePage: 3,
   }),
   "1.8-push": Object.freeze({
-    label: "Free Space 1.8 push — для фасадов без ручки",
+    label: "Free Space 1.8 push — для фасадів без ручки",
     models: freeSpace18PushModels,
     rows: makeRows("1.8-push", freeSpace18PushModels, pushRows, "hafele-free-space 25.pdf", 13),
     sourceFile: "hafele-free-space 25.pdf", sourcePage: 13,
@@ -57,7 +57,7 @@ export const HAFELE_SERIES = Object.freeze({
 
 const colors = ["white", "lightGrey", "anthracite", "black"];
 export const HAFELE_COLORS = Object.freeze({
-  white: "Белый", lightGrey: "Светло-серый", anthracite: "Антрацит", black: "Чёрный",
+  white: "Білий", lightGrey: "Світло-сірий", anthracite: "Антрацит", black: "Чорний",
 });
 export const HAFELE_ARTICLES = Object.freeze({
   "1.11": {
@@ -88,47 +88,47 @@ function parseFinite(value) {
 export function estimateHafeleMass({ frontHeightMm, frontWidthMm, material, handleMassKg, extraMassKg = 0 } = {}) {
   const height = parseFinite(frontHeightMm), width = parseFinite(frontWidthMm);
   const handle = parseFinite(handleMassKg), extra = extraMassKg === "" ? { value:0 } : parseFinite(extraMassKg);
-  if ([height,width,handle,extra].some((item) => item.empty)) return { status: "incomplete", errorText: "Введите размеры фасада, массу одной ручки и дополнительные добавки (если есть)" };
-  if ([height,width,handle,extra].some((item) => item.error)) return { status: "invalid", errorText: "Введите корректное число" };
+  if ([height,width,handle,extra].some((item) => item.empty)) return { status: "incomplete", errorText: "Введіть розміри фасаду, масу однієї ручки та додаткові добавки (якщо є)" };
+  if ([height,width,handle,extra].some((item) => item.error)) return { status: "invalid", errorText: "Введіть коректне число" };
   const factors = { chipboard:15.1, mdf:17.1 };
-  if (!Object.hasOwn(factors, material)) return { status: "invalid", errorText: "Для этого материала нет коэффициента массы в исходном XLSX GIFF" };
-  if (height.value <= 0 || width.value <= 0 || handle.value < 0 || extra.value < 0) return { status: "invalid", errorText: "Размеры должны быть положительными, добавки к массе — неотрицательными" };
+  if (!Object.hasOwn(factors, material)) return { status: "invalid", errorText: "Для цього матеріалу немає коефіцієнта маси у вихідному XLSX GIFF" };
+  if (height.value <= 0 || width.value <= 0 || handle.value < 0 || extra.value < 0) return { status: "invalid", errorText: "Розміри мають бути додатними, добавки до маси — невід’ємними" };
   const panelAreaM2 = height.value * width.value / 1_000_000;
   const panelMassKg = panelAreaM2 * factors[material];
   const selectionMassKg = panelMassKg + 2 * handle.value + extra.value;
-  if (![panelAreaM2,panelMassKg,selectionMassKg].every(Number.isFinite)) return { status: "invalid", errorText: "Значения выходят за числовой диапазон расчёта" };
-  return { status: "estimated", material, panelAreaM2, panelMassKg, handleMassKg:handle.value, handleCountBySourceDiagram:2, extraMassKg:extra.value, selectionMassKg, source:"Рассчитано по схеме: масса панели + 2 × масса одной ручки + заданные добавки", coefficientSource:"Исходный XLSX GIFF, не документация Häfele" };
+  if (![panelAreaM2,panelMassKg,selectionMassKg].every(Number.isFinite)) return { status: "invalid", errorText: "Значення виходять за числовий діапазон розрахунку" };
+  return { status: "estimated", material, panelAreaM2, panelMassKg, handleMassKg:handle.value, handleCountBySourceDiagram:2, extraMassKg:extra.value, selectionMassKg, source:"Розраховано за схемою: маса панелі + 2 × маса однієї ручки + задані добавки", coefficientSource:"Вихідний XLSX GIFF, не документація Häfele" };
 }
 
 export function calculateHafele({ series, cabinetHeightMm, cabinetWidthMm, innerDepthMm, selectionMassKg, color = "white" } = {}) {
   const base = { status:"incomplete", series, cabinetHeightMm:null, selectionMassKg:null, candidates:[], installationStatus:"not-checked", installationNotes:[] };
-  if (!HAFELE_SERIES[series]) return { ...base, status:"invalid", errorCode:"unknown-series", errorText:"Выберите серию Häfele Free Space" };
+  if (!HAFELE_SERIES[series]) return { ...base, status:"invalid", errorCode:"unknown-series", errorText:"Виберіть серію Häfele Free Space" };
   const kh = parseFinite(cabinetHeightMm), mass = parseFinite(selectionMassKg);
-  if (kh.empty || mass.empty) return { ...base, errorCode:"incomplete", errorText:"Введите высоту корпуса KH и массу для подбора" };
-  if (kh.error || mass.error) return { ...base, status:"invalid", errorCode:"invalid-number", errorText:"Введите корректное число" };
-  if (kh.value < 225 || kh.value > 650) return { ...base, status:"invalid", cabinetHeightMm:kh.value, selectionMassKg:mass.value, errorCode:"height-out-of-range", errorText:"Высота корпуса KH должна быть в пределах таблиц 225–650 мм" };
-  if (mass.value < 0) return { ...base, status:"invalid", cabinetHeightMm:kh.value, selectionMassKg:mass.value, errorCode:"negative-mass", errorText:"Масса для подбора не может быть отрицательной" };
+  if (kh.empty || mass.empty) return { ...base, errorCode:"incomplete", errorText:"Введіть висоту корпуса KH і масу для підбору" };
+  if (kh.error || mass.error) return { ...base, status:"invalid", errorCode:"invalid-number", errorText:"Введіть коректне число" };
+  if (kh.value < 225 || kh.value > 650) return { ...base, status:"invalid", cabinetHeightMm:kh.value, selectionMassKg:mass.value, errorCode:"height-out-of-range", errorText:"Висота корпуса KH має бути в межах таблиць 225–650 мм" };
+  if (mass.value < 0) return { ...base, status:"invalid", cabinetHeightMm:kh.value, selectionMassKg:mass.value, errorCode:"negative-mass", errorText:"Маса для підбору не може бути від’ємною" };
   const data = HAFELE_SERIES[series];
   const row = data.rows[kh.value];
-  if (!row) return { ...base, status:"no-exact-row", cabinetHeightMm:kh.value, selectionMassKg:mass.value, errorCode:"no-exact-row", errorText:"Нет точной строки для этой высоты корпуса; интерполяция и выбор соседней строки не выполняются", neighbouringRows:Object.keys(data.rows).map(Number).filter((value) => value < kh.value).slice(-1).concat(Object.keys(data.rows).map(Number).find((value) => value > kh.value) || []) };
+  if (!row) return { ...base, status:"no-exact-row", cabinetHeightMm:kh.value, selectionMassKg:mass.value, errorCode:"no-exact-row", errorText:"Немає точного рядка для цієї висоти корпуса; інтерполяція та вибір сусіднього рядка не виконуються", neighbouringRows:Object.keys(data.rows).map(Number).filter((value) => value < kh.value).slice(-1).concat(Object.keys(data.rows).map(Number).find((value) => value > kh.value) || []) };
   const matches = data.models.filter((model) => mass.value >= row[model].minMassKg && mass.value <= row[model].maxMassKg);
   const allRanges = data.models.map((model) => row[model]);
   if (!matches.length) {
     const errorText = mass.value < Math.min(...allRanges.map((range) => range.minMassKg))
-      ? "Масса ниже диапазона моделей в предоставленной таблице"
+      ? "Маса нижча за діапазон моделей у наданій таблиці"
       : mass.value > Math.max(...allRanges.map((range) => range.maxMassKg))
-        ? "Масса выше диапазона моделей в предоставленной таблице"
-        : "Для этих параметров в таблице нет подходящей модели";
+        ? "Маса вища за діапазон моделей у наданій таблиці"
+        : "Для цих параметрів у таблиці немає придатної моделі";
     return { ...base, status:"no-match", cabinetHeightMm:kh.value, selectionMassKg:mass.value, errorCode:"no-match", errorText, sourceFile:data.sourceFile, sourcePage:data.sourcePage };
   }
   const notes = [];
   const width = parseFinite(cabinetWidthMm), depth = parseFinite(innerDepthMm);
-  if (width.error || depth.error || (!width.empty && width.value <= 0) || (!depth.empty && depth.value <= 0)) notes.push("Ширина и внутренняя глубина требуют корректного ввода");
-  if (width.empty) notes.push("Ширина корпуса не указана: проверка схемы шириной ≤1800 мм не выполнена");
-  else if (series === "1.11" && width.value > 1800) notes.push("Ширина корпуса превышает 1800 мм на схеме 1.11; подбор по массе сохранён, совместимость установки не подтверждена");
-  if (series === "1.8-push") notes.push("Отдельная монтажная инструкция 1.8 push не подтверждена; полная монтажная совместимость не проверена. Ограничение ширины 1800 мм из инструкции 1.11 сюда не переносится");
-  if (depth.empty) notes.push("Внутренняя глубина не указана: минимальное пространство 63 мм не проверено");
-  else if (depth.value < 63) notes.push("Внутренняя глубина меньше 63 мм — указанное в брошюре минимальное пространство не соблюдено");
+  if (width.error || depth.error || (!width.empty && width.value <= 0) || (!depth.empty && depth.value <= 0)) notes.push("Ширина та внутрішня глибина потребують коректного введення");
+  if (width.empty) notes.push("Ширина корпуса не вказана: перевірка схеми шириною ≤1800 мм не виконана");
+  else if (series === "1.11" && width.value > 1800) notes.push("Ширина корпуса перевищує 1800 мм на схемі 1.11; підбір за масою збережений, сумісність установки не підтверджена");
+  if (series === "1.8-push") notes.push("Окрема монтажна інструкція 1.8 push не підтверджена; повна монтажна сумісність не перевірена. Обмеження ширини 1800 мм з інструкції 1.11 сюди не переноситься");
+  if (depth.empty) notes.push("Внутрішня глибина не вказана: мінімальний простір 63 мм не перевірений");
+  else if (depth.value < 63) notes.push("Внутрішня глибина менша за 63 мм — указаний у брошурі мінімальний простір не дотриманий");
   const candidates = matches.map((model) => ({
     model, ...row[model], articleNumber:HAFELE_ARTICLES[series][model]?.[colors.indexOf(color)] || null,
     color:HAFELE_COLORS[color] || null, sourceFile:data.sourceFile, sourcePage:data.sourcePage,
@@ -140,9 +140,9 @@ export function calculateHafele({ series, cabinetHeightMm, cabinetWidthMm, inner
 
 export function getHafeleDimensionX({ frontThicknessMm, topPanelThicknessMm } = {}) {
   const front = parseFinite(frontThicknessMm), top = parseFinite(topPanelThicknessMm);
-  if (front.empty || top.empty) return { status:"incomplete", errorText:"Укажите толщину фасада Y и толщину верхней панели корпуса" };
-  if (front.error || top.error) return { status:"invalid", errorText:"Введите корректную толщину" };
-  if (top.value !== 16 || !Object.hasOwn(X_BY_FRONT_THICKNESS, front.value)) return { status:"not-in-table", errorText:"В предоставленных документах нет точного значения X для этого сочетания" };
+  if (front.empty || top.empty) return { status:"incomplete", errorText:"Укажіть товщину фасаду Y і товщину верхньої панелі корпуса" };
+  if (front.error || top.error) return { status:"invalid", errorText:"Введіть коректну товщину" };
+  if (top.value !== 16 || !Object.hasOwn(X_BY_FRONT_THICKNESS, front.value)) return { status:"not-in-table", errorText:"У наданих документах немає точного значення X для цього поєднання" };
   return { status:"available", xMm:X_BY_FRONT_THICKNESS[front.value], sourceFile:"free-space-instruction 25.pdf", sourcePage:2 };
 }
 
@@ -168,7 +168,7 @@ export function runHafeleSelfChecks() {
   check("width 1800 allowed with limited check",calculateHafele({series:"1.11",cabinetHeightMm:400,selectionMassKg:3,cabinetWidthMm:1800,innerDepthMm:63}).installationStatus==="limited-check");
   check("width over 1800 flags mount only",calculateHafele({series:"1.11",cabinetHeightMm:400,selectionMassKg:3,cabinetWidthMm:1800.001,innerDepthMm:63}).installationStatus==="needs-review");
   const pushMount=calculateHafele({series:"1.8-push",cabinetHeightMm:400,selectionMassKg:3,cabinetWidthMm:1800.001,innerDepthMm:63});
-  check("push has no 1.11 width rule and mount remains unverified",pushMount.installationStatus==="needs-review"&&pushMount.installationNotes.some((note)=>note.includes("не переносится")));
+  check("push has no 1.11 width rule and mount remains unverified",pushMount.installationStatus==="needs-review"&&pushMount.installationNotes.some((note)=>note.includes("не переноситься")));
   check("depth 63 allowed with limited check",calculateHafele({series:"1.11",cabinetHeightMm:400,selectionMassKg:3,cabinetWidthMm:500,innerDepthMm:63}).installationStatus==="limited-check");
   check("depth below flags mount",calculateHafele({series:"1.11",cabinetHeightMm:400,selectionMassKg:3,cabinetWidthMm:500,innerDepthMm:62.999}).installationStatus==="needs-review");
   const allArticles=Object.values(HAFELE_ARTICLES).flatMap((series)=>Object.values(series).flat());
@@ -178,8 +178,8 @@ export function runHafeleSelfChecks() {
   const mass=estimateHafeleMass({frontHeightMm:1000,frontWidthMm:3e6/(15.1*1000),material:"chipboard",handleMassKg:.1});
   check("estimated mass adds two handles",mass.status==="estimated"&&mass.selectionMassKg===3.2&&mass.handleCountBySourceDiagram===2);
   check("manual mass is not augmented",calculateHafele({series:"1.11",cabinetHeightMm:400,selectionMassKg:3.2}).selectionMassKg===3.2);
-  check("mass below table has distinct explanation",calculateHafele({series:"1.11",cabinetHeightMm:400,selectionMassKg:1.19}).errorText==="Масса ниже диапазона моделей в предоставленной таблице");
-  check("mass above table has distinct explanation",calculateHafele({series:"1.11",cabinetHeightMm:400,selectionMassKg:10.700001}).errorText==="Масса выше диапазона моделей в предоставленной таблице");
+  check("mass below table has distinct explanation",calculateHafele({series:"1.11",cabinetHeightMm:400,selectionMassKg:1.19}).errorText==="Маса нижча за діапазон моделей у наданій таблиці");
+  check("mass above table has distinct explanation",calculateHafele({series:"1.11",cabinetHeightMm:400,selectionMassKg:10.700001}).errorText==="Маса вища за діапазон моделей у наданій таблиці");
   check("unknown coefficient refused",estimateHafeleMass({frontHeightMm:1000,frontWidthMm:1000,material:"unknown",handleMassKg:0}).status==="invalid");
   check("X for Y19/top16",getHafeleDimensionX({frontThicknessMm:19,topPanelThicknessMm:16}).xMm===107);
   check("X for intermediate Y unavailable",getHafeleDimensionX({frontThicknessMm:20,topPanelThicknessMm:16}).status==="not-in-table");

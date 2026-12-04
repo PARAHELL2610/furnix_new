@@ -1,10 +1,11 @@
+import { partLabel } from './part-labels.mjs';
 import { parseHardwareRules, projectHardwareBom, hardwareBomCsv, validHardwareSelection } from './hardware-bom-engine.mjs';
 
 export function createHardwareBomPanel(document, api) {
   const root=document.createElement('section');root.id='hardware-bom-panel';
   const el=(tag,value,parent=root)=>{const e=document.createElement(tag);e.textContent=value;parent.append(e);return e;};
-  el('h3','Hardware BOM · петли и системы ящиков');
-  el('p','Петли включаются по выбранному артикулу и количеству из раздела «Фурнитура».');
+  el('h3','Комплектація · Hardware BOM');
+  el('p','Петлі включаються за вибраним артикулом і кількістю з розділу «Фурнітура».');
   el('p','Умовні панелі шухляд не визначають фурнітуру. Потрібні конкретна конфігурація і незалежно перевірені правила ProDS/BXF2. Ручні hardwareComponents зберігаються окремо.');
   const fields={};
   for(const [key,label,value] of [['manufacturer','Виробник','Blum'],['system','Система','MOVENTO'],['model','Модель','760H4500S'],['nominalLength','Номінальна довжина, мм','450'],['variant','Варіант / код завершеної конфігурації','']]) {
@@ -18,12 +19,70 @@ export function createHardwareBomPanel(document, api) {
   const consent=document.createElement('input');consent.type='checkbox';consentLabel.append(consent);
   const importButton=el('button','Зберегти перевірений пакет правил у корпусі');importButton.type='button';
   const status=el('pre','UNVERIFIED');status.setAttribute('aria-live','polite');
-  const table=document.createElement('table');root.append(table);
+  const viewLabel=el('label','Подання комплектації');
+  const view=document.createElement('select');view.id='hardware-bom-view';viewLabel.append(view);
+  for(const [value,label] of [['purchase','Для закупівлі'],['installation','За місцем встановлення']]) {
+    el('option',label,view).value=value;
+  }
+  view.value='purchase';
+  const list=el('div','');list.id='hardware-bom-lines';
   const exportButton=el('button','CSV Hardware BOM');exportButton.type='button';exportButton.disabled=true;
   const debug=el('button','Звіт Hardware BOM JSON');debug.type='button';
   function selected(){const p=api.getSelected();if(!p || p.type!=='cabinet')throw new Error('Виберіть корпус');return p;}
   function fail(e){status.textContent=e.message;exportButton.disabled=true;}
   function result(){return projectHardwareBom(api.getProducts(), undefined, api.getHingeInstallation);}
+  let visibleRows = new Map();
+  const expandedRows = new Set();
+  function showLocation(location, parent) {
+    const {productId, doorId, sideId, side, label} = location;
+    const node=el('div','',parent);
+    if (!doorId) {
+      el('p',label || 'Місце встановлення не задано',node);
+      return;
+    }
+    const right=side==='right';
+    const door=partLabel(api.getPartName?.(productId,doorId) || (right?'Фасад 2':'Фасад 1'));
+    const panel=partLabel(api.getPartName?.(productId,sideId) || (right?'Боковина правая':'Боковина левая'));
+    el('p',`${door} → ${panel}`,node);
+    for (const [partId,caption] of [[doorId,'Показати в 3D'],[sideId,'Показати боковину в 3D']]) {
+      const button=el('button',caption,node);button.type='button';
+      button.addEventListener('click',()=>api.showPart?.(productId,partId));
+    }
+  }
+  function renderRows(bom) {
+    for(const [key,row] of visibleRows) {
+      if(row.open) expandedRows.add(key);
+      else expandedRows.delete(key);
+    }
+    visibleRows=new Map();
+    list.replaceChildren();
+    if (view.value==='installation') {
+      const cabinets=new Map();
+      for (const installation of bom.installations) {
+        const {productId, productName, components}=installation;
+        if(!cabinets.has(productId)) {
+          const cabinet=el('section','',list);el('h4',productName,cabinet);cabinets.set(productId,cabinet);
+        }
+        const node=el('div','',cabinets.get(productId));
+        showLocation(installation,node);
+        const entries=el('ul','',node);
+        for(const item of components) el('li',`${item.article} × ${item.quantity} ${item.unit}`,entries);
+      }
+      return;
+    }
+    for(const row of bom.lines) {
+      const key=JSON.stringify([row.manufacturer,row.article,row.variant,row.hand,row.unit]);
+      const entry=el('details','',list);entry.open=expandedRows.has(key);visibleRows.set(key,entry);
+      const position=[row.manufacturer,row.article,row.variant,row.hand==='none'?'':row.hand].filter(Boolean).join(' · ');
+      el('summary',`${position} × ${row.quantity} ${row.unit}`,entry);
+      for(const location of row.sources) {
+        const node=el('div','',entry);
+        el('strong',`${location.productName} · ${location.quantity} ${row.unit}`,node);
+        showLocation(location,node);
+      }
+    }
+  }
+  view.addEventListener('change',()=>root.refreshHardware());
   root.refreshHardware=()=>{
     const p=api.getSelected(),s=p?.parameters?.hardwareSystem;
     if(s) for(const key of Object.keys(fields)) fields[key].value=String(s[key]);
@@ -31,9 +90,7 @@ export function createHardwareBomPanel(document, api) {
     status.textContent=`${bom.status} · ${bom.lines.length} рядків замовлення\n`+
       bom.results.map(r=>`${r.productId}: ${r.status} · ${r.components.length} компонентів · ${r.rule?.id??'немає перевіреного правила'}`).join('\n')+'\n'+
       bom.issues.map(i=>`${i.productId??''}: ${i.message}`).join('\n');
-    table.replaceChildren();const header=document.createElement('tr');table.append(header);
-    for(const h of ['Артикул','Сторона','Кількість','Одиниця'])el('th',h,header);
-    for(const row of bom.lines){const tr=document.createElement('tr');table.append(tr);for(const v of [row.article,row.hand,row.quantity,row.unit])el('td',String(v),tr);}
+    renderRows(bom);
     return bom;
   };
   apply.addEventListener('click',()=>{try{

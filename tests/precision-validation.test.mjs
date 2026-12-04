@@ -1,3 +1,4 @@
+import { partLabel } from '../part-labels.mjs';
 import { prepareCandidate } from '../project-transaction.mjs';
 import { createIntegrityCheck, createNormalizer } from '../project-integrity.mjs';
 import * as projectFormat from '../project-format.mjs';
@@ -102,7 +103,7 @@ test('JSON/CSV references validate IDs and numbers; scoped comparison avoids unr
 });
 test('dedicated part dispatch and fractional specification are integrated in actual editor functions',()=>{
   const p=product(),nodes=new Map();
-  const context=vm.createContext({precisionParts,validPrecisionConstruction,structuredClone,p,byId:id=>{if(!nodes.has(id))nodes.set(id,{});return nodes.get(id);}});
+  const context=vm.createContext({partLabel,precisionParts,validPrecisionConstruction,structuredClone,p,byId:id=>{if(!nodes.has(id))nodes.set(id,{});return nodes.get(id);}});
   vm.runInContext(`let serial=0;const products=[p];let selected={productId:p.id};const materialCodePattern=/^[a-z0-9_-]{1,40}$/;const hardwareCategoryLabels={};`+functions,context);
   assert.equal(vm.runInContext('validCabinet(p.parameters)',context),true);
   assert.equal(vm.runInContext('generatedParts(p).length',context),7);

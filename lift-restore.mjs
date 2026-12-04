@@ -36,7 +36,7 @@ export const restorableSystems = Object.keys(FORMS);
 export function planRestore(record) {
   const form = FORMS[record?.system];
   if (!form || !record.inputs || typeof record.inputs !== 'object') {
-    return { supported: false, reason: `Расчёт системы «${record?.systemName ?? record?.system ?? 'неизвестно'}» нельзя вернуть в форму.` };
+    return { supported: false, reason: `Розрахунок системи «${record?.systemName ?? record?.system ?? 'невідомо'}» не можна повернути у форму.` };
   }
   const inputs = { ...record.inputs };
   // Older Free Space snapshots stored only the mass used for the selection.
@@ -65,23 +65,23 @@ export function matchingCandidate(record, current) {
 }
 
 export function compareRestored(record, current) {
-  if (!current) return ['Форма не дала результата подбора.'];
+  if (!current) return ['Форма не дала результату підбору.'];
   const differences = [];
   const index = matchingCandidate(record, current);
-  if (index < 0) differences.push(`Сохранённая модель «${record.candidate?.modelName}» в новом результате отсутствует.`);
+  if (index < 0) differences.push(`Збережена модель «${record.candidate?.modelName}» у новому результаті відсутня.`);
   else if (described(current.candidates[index]) !== described(record.candidate)) {
-    differences.push(`Модель, артикул или количество: было ${described(record.candidate)}, стало ${described(current.candidates[index])}.`);
+    differences.push(`Модель, артикул або кількість: було ${described(record.candidate)}, стало ${described(current.candidates[index])}.`);
   }
-  if (current.summary !== record.summary) differences.push(`Итог: было «${record.summary}», стало «${current.summary}».`);
+  if (current.summary !== record.summary) differences.push(`Підсумок: було «${record.summary}», стало «${current.summary}».`);
   if (record.datasetVersion && current.datasetVersion && record.datasetVersion !== current.datasetVersion) {
-    differences.push(`Версия таблиц: расчёт ${record.datasetVersion}, сейчас ${current.datasetVersion}.`);
+    differences.push(`Версія таблиць: розрахунок ${record.datasetVersion}, зараз ${current.datasetVersion}.`);
   }
   return differences;
 }
 
 export function restoreReport(plan, differences) {
   const parts = [];
-  if (plan.missing.length) parts.push(`В сохранённом расчёте нет значений: ${plan.missing.join(', ')}.`);
-  parts.push(differences.length ? `Результат отличается. ${differences.join(' ')}` : 'Результат совпадает с сохранённым.');
-  return `Расчёт возвращён в форму. ${parts.join(' ')}`;
+  if (plan.missing.length) parts.push(`У збереженому розрахунку немає значень: ${plan.missing.join(', ')}.`);
+  parts.push(differences.length ? `Результат відрізняється. ${differences.join(' ')}` : 'Результат збігається зі збереженим.');
+  return `Розрахунок повернуто у форму. ${parts.join(' ')}`;
 }

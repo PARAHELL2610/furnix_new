@@ -2,11 +2,11 @@
 export function mountWorkspaceNavigation({ document, main, sidebar, sections, actions = [], onSelect = () => {} }) {
   const nav = document.createElement('nav');
   nav.id = 'workspace-navigation';
-  nav.setAttribute('aria-label', 'Разделы проекта');
+  nav.setAttribute('aria-label', 'Розділи проєкту');
   const tabs = document.createElement('div');
   tabs.className = 'workspace-section-tabs';
   tabs.setAttribute('role', 'tablist');
-  tabs.setAttribute('aria-label', 'Инструменты проектирования');
+  tabs.setAttribute('aria-label', 'Інструменти проєктування');
   nav.append(tabs);
   const entries = sections.map(({ id, label, nodes, labelledBy }) => {
     const button = labelledBy ? null : document.createElement('button');
@@ -56,7 +56,7 @@ export function mountWorkspaceNavigation({ document, main, sidebar, sections, ac
   const commands = document.createElement('div');
   commands.className = 'workspace-quick-actions';
   commands.setAttribute('role', 'group');
-  commands.setAttribute('aria-label', 'Действия с выбранным элементом');
+  commands.setAttribute('aria-label', 'Дії з вибраним елементом');
   for (const action of actions) commands.append(action);
   nav.append(commands);
   main.prepend(nav);

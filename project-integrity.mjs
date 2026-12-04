@@ -16,7 +16,7 @@ export function createNormalizer({ uuid, syncBom = syncHardwareBom } = {}) {
 function duplicates(code, owner, ids) {
   const seen = new Set();
   return ids.filter(id => seen.has(id) || !seen.add(id))
-    .map(id => ({ code, owner: `${owner}${id}`, message: `Повторяющийся идентификатор: ${id}` }));
+    .map(id => ({ code, owner: `${owner}${id}`, message: `Повторюваний ідентифікатор: ${id}` }));
 }
 
 // The geometric and structural rules live in the editor and are provided by the caller.
@@ -26,15 +26,15 @@ export function createIntegrityCheck({ validCabinet, validPlacement, validPart, 
       ...duplicates('DUPLICATE_PRODUCT_ID', '', state.products.map(product => product.id)),
       ...duplicates('DUPLICATE_PRODUCT_KEY', '', state.products.map(product => product.parameters?.panelIdentity?.productKey).filter(Boolean)),
     ];
-    if (!state.products.length) errors.push({ code: 'EMPTY_PROJECT', message: 'В проекте должно остаться хотя бы одно изделие.' });
+    if (!state.products.length) errors.push({ code: 'EMPTY_PROJECT', message: 'У проєкті має залишитися хоча б один виріб.' });
     for (const product of state.products) {
       const fail = (code, owner, message) => errors.push({ code, owner: `${product.id}/${owner}`, message: `${product.name}: ${message}` });
-      if (!validCabinet(product.parameters)) fail('INVALID_PARAMETERS', '', 'недопустимые параметры корпуса.');
-      if (!validPlacement(product)) fail('INVALID_PLACEMENT', '', 'недопустимы координаты или поворот.');
+      if (!validCabinet(product.parameters)) fail('INVALID_PARAMETERS', '', 'неприпустимі параметри корпуса.');
+      if (!validPlacement(product)) fail('INVALID_PLACEMENT', '', 'неприпустимі координати або поворот.');
       const identity = product.parameters?.panelIdentity;
-      if (identity && !validPanelIdentity(identity)) fail('INVALID_PANEL_IDENTITY', '', 'повреждены ключи панелей.');
+      if (identity && !validPanelIdentity(identity)) fail('INVALID_PANEL_IDENTITY', '', 'пошкоджені ключі панелей.');
       for (const part of product.customParts) {
-        if (!validPart(part)) fail('INVALID_PART', part.id, `недопустима деталь ${part.name}.`);
+        if (!validPart(part)) fail('INVALID_PART', part.id, `неприпустима деталь ${part.name}.`);
       }
       errors.push(...duplicates('DUPLICATE_PART_ID', `${product.id}/`, product.customParts.map(part => part.id)),
         ...duplicates('DUPLICATE_COMPONENT_ID', `${product.id}/`, (product.hardwareComponents || []).map(item => item.id)),
@@ -42,7 +42,7 @@ export function createIntegrityCheck({ validCabinet, validPlacement, validPart, 
     }
     const plan = state.resources.assemblyPlan;
     errors.push(...duplicates('DUPLICATE_OPERATION_ID', '', plan.operations.map(operation => operation.id)));
-    if (!validPlan(plan)) errors.push({ code: 'INVALID_PLAN', message: 'План сборки содержит недопустимые операции.' });
+    if (!validPlan(plan)) errors.push({ code: 'INVALID_PLAN', message: 'План складання містить неприпустимі операції.' });
     return errors;
   };
 }

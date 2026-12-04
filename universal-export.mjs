@@ -1,3 +1,4 @@
+import { partLabel } from './part-labels.mjs';
 // External universal v1.0, draft profile. No geometry or browser dependencies.
 export const EDGE_SIDES = ['top', 'bottom', 'left', 'right'];
 const positive = n => typeof n === 'number' && Number.isFinite(n) && n > 0;
@@ -28,7 +29,7 @@ export function exportUniversal(source, options = {}) {
     productIds.add(product.id);
     data.products.push({id: product.id, name: product.name});
     product.parts.forEach((part, index) => {
-      const label = `${product.name} / ${part.name}`;
+      const label = `${product.name} / ${partLabel(part.name)}`;
       if (part.verification && part.verification !== 'VERIFIED') errors.push(`${label}: виробничі дані UNVERIFIED; контрольний профіль не можна видавати за підтверджений експорт.`);
       if (part.edgeBands?.some(Boolean)) errors.push(`${label}: індивідуальні кромки/обробки потребують окремого підтвердженого адаптера; один загальний тип кромки не є еквівалентом.`);
       if (![part.length,part.width,part.thickness].every(positive)) errors.push(`${label}: недопустимі розміри.`);

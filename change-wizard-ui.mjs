@@ -1,7 +1,8 @@
+import { partLabel } from './part-labels.mjs';
 // The wizard panel shown in the left sidebar while a draft is previewed in the 3D view.
 const CREATE_FIELDS = [
-  ['name', 'Название', 'text'], ['width', 'Ширина, мм', 'number'], ['height', 'Высота, мм', 'number'],
-  ['depth', 'Глубина, мм', 'number'], ['shelves', 'Полки', 'number'], ['doors', 'Фасады', 'number'], ['drawers', 'Ящики', 'number'],
+  ['name', 'Назва', 'text'], ['width', 'Ширина, мм', 'number'], ['height', 'Висота, мм', 'number'],
+  ['depth', 'Глибина, мм', 'number'], ['shelves', 'Полиці', 'number'], ['doors', 'Фасади', 'number'], ['drawers', 'Шухляди', 'number'],
 ];
 
 export function createChangeWizard(document, { apply, cancel, setField, setChoice }) {
@@ -15,7 +16,7 @@ export function createChangeWizard(document, { apply, cancel, setField, setChoic
   const root = element('section', null, undefined, 'input-source-panel');
   root.id = 'change-wizard';
   root.hidden = true;
-  root.setAttribute('aria-label', 'Предпросмотр изменения');
+  root.setAttribute('aria-label', 'Попередній перегляд зміни');
   const title = element('h3', root);
   const fields = element('div', root);
   const body = element('div', root);
@@ -24,7 +25,7 @@ export function createChangeWizard(document, { apply, cancel, setField, setChoic
   const confirm = element('button', actions, undefined, 'primary');
   confirm.type = 'button';
   confirm.dataset.wizard = 'apply';
-  const back = element('button', actions, 'Отмена');
+  const back = element('button', actions, 'Скасувати');
   back.type = 'button';
   back.dataset.wizard = 'cancel';
   confirm.addEventListener('click', () => apply());
@@ -40,29 +41,29 @@ export function createChangeWizard(document, { apply, cancel, setField, setChoic
 
   function showChange(description) {
     for (const change of description.parameters) element('p', body, `${change.label}: ${change.from} → ${change.to}`);
-    element('h4', body, 'Что изменится');
-    element('p', body, `Детали: ${description.count.from} → ${description.count.to}`);
-    if (description.removed.length) element('p', body, `Удаляются: ${joined(description.removed)}`);
-    if (description.added.length) element('p', body, `Добавляются: ${joined(description.added)}`);
-    if (description.resized.length) element('p', body, `Меняют размер: ${joined(description.resized)}`);
-    list('Требует внимания', [
-      ...description.lostOperations.map(name => `Операция «${name}» потеряет цель.`),
-      ...description.removedJoints.map(name => `Соединение «${name}» будет удалено.`),
-      ...(description.removedFasteners ? [`Будет удалено компонентов крепежа: ${description.removedFasteners}.`] : []),
-      ...description.brokenJoints.map(name => `Соединение «${name}» разорвётся.`),
+    element('h4', body, 'Що зміниться');
+    element('p', body, `Деталі: ${description.count.from} → ${description.count.to}`);
+    if (description.removed.length) element('p', body, `Видаляються: ${joined(description.removed.map(partLabel))}`);
+    if (description.added.length) element('p', body, `Додаються: ${joined(description.added.map(partLabel))}`);
+    if (description.resized.length) element('p', body, `Змінюють розмір: ${joined(description.resized.map(partLabel))}`);
+    list('Потребує уваги', [
+      ...description.lostOperations.map(name => `Операція «${name}» втратить ціль.`),
+      ...description.removedJoints.map(name => `З’єднання «${name}» буде видалено.`),
+      ...(description.removedFasteners ? [`Буде видалено компонентів кріплення: ${description.removedFasteners}.`] : []),
+      ...description.brokenJoints.map(name => `З’єднання «${name}» розірветься.`),
       ...description.newIssues,
     ], 'error');
   }
 
   function showEdits(description, chosen) {
     if (!description.manualEdits.length) return;
-    element('h4', body, 'Ваши ручные правки');
+    element('h4', body, 'Ваші ручні правки');
     for (const edit of description.manualEdits) {
       const group = element('fieldset', body);
-      element('legend', group, edit.name);
+      element('legend', group, partLabel(edit.name));
       for (const [value, text] of [
-        ['keep', `Оставить: ${edit.values.map(item => `${item.label} ${item.kept}`).join(', ')}`],
-        ['recalculate', `Пересчитать: ${edit.values.map(item => `${item.label} ${Math.round(item.recalculated * 1000) / 1000}`).join(', ')}`],
+        ['keep', `Залишити: ${edit.values.map(item => `${item.label} ${item.kept}`).join(', ')}`],
+        ['recalculate', `Перерахувати: ${edit.values.map(item => `${item.label} ${Math.round(item.recalculated * 1000) / 1000}`).join(', ')}`],
       ]) {
         const label = element('label', group);
         const input = element('input', label);
@@ -93,18 +94,18 @@ export function createChangeWizard(document, { apply, cancel, setField, setChoic
     show(view) {
       root.hidden = false;
       title.textContent = view.title;
-      confirm.textContent = view.kind === 'create' ? 'Создать' : 'Применить';
+      confirm.textContent = view.kind === 'create' ? 'Створити' : 'Застосувати';
       confirm.disabled = !!view.errors.length;
       body.replaceChildren();
       if (view.kind === 'create') showFields(view.values);
-      list('Изменение невозможно', view.errors, 'error');
+      list('Зміна неможлива', view.errors, 'error');
       if (!view.description) return;
       if (view.kind === 'create') {
         const { count, area, neighbour, newIssues } = view.description;
-        element('h4', body, 'Будет создано');
+        element('h4', body, 'Буде створено');
         element('p', body, `${count} деталей, ${area.toFixed(2)} м² плит`);
-        if (neighbour) element('p', body, `Место: справа от «${neighbour}»`);
-        list('Требует внимания', newIssues, 'error');
+        if (neighbour) element('p', body, `Місце: праворуч від «${neighbour}»`);
+        list('Потребує уваги', newIssues, 'error');
       } else {
         showChange(view.description);
         showEdits(view.description, view.chosen);

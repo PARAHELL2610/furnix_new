@@ -1,3 +1,4 @@
+import { partLabel } from "./part-labels.mjs";
 // Sketch mode: the cabinet interior as a tree of openings, as in Bazis.
 // A split divides an opening along X (vertical panels, «Перегородка N») or Y (horizontal panels, «Полка N»).
 // Each child opening has a fixed size in mm or null — a "rubber" size that shares the rest equally,
@@ -57,8 +58,8 @@ export function resolveLayout(layout, box, thickness) {
     const rubber = node.children.filter((child) => child.size === null).length;
     const rubberSize = (end - start - fixed - thickness * node.panels.length) / rubber;
     if (rubberSize < layoutLimits.minOpening) {
-      issues.push(`проёмы деления «${node.panels.map((panel) => panel.name).join(", ")}» не помещаются: ` +
-        `не хватает ${Math.round(layoutLimits.minOpening - rubberSize)} мм`);
+      issues.push(`прорізи ділення «${node.panels.map((panel) => partLabel(panel.name)).join(", ")}» не вміщаються: ` +
+        `не вистачає ${Math.round(layoutLimits.minOpening - rubberSize)} мм`);
     }
     let cursor = start;
     node.children.forEach((child, index) => {
@@ -120,7 +121,7 @@ function nextNumber(values) {
 // Splits an opening into `count` equal rubber openings along the axis. Returns a new layout.
 export function splitOpening(layout, openingId, axis, count = 2) {
   if (!["x", "y"].includes(axis) || !Number.isInteger(count) || count < 2 || count > 20) {
-    throw new Error("Проём делится на 2–20 частей по вертикали или горизонтали.");
+    throw new Error("Проріз ділиться на 2–20 частин по вертикалі або горизонталі.");
   }
   const next = structuredClone(layout);
   const nodes = layoutNodes(next);
@@ -158,7 +159,7 @@ export function splitOpening(layout, openingId, axis, count = 2) {
       }
     }
   }
-  throw new Error(`Проём «${openingId}» не найден.`);
+  throw new Error(`Проріз «${openingId}» не знайдений.`);
 }
 
 export function openingAt(p, point) {
@@ -182,7 +183,7 @@ export function snapPanelCenter(p, opening, axis, raw, threshold) {
   for (const panel of resolveLayout(p.layout, cabinetInterior(p), T).panels) {
     if (panel.axis !== axis) continue;
     const center = axis === "x" ? (panel.box.x0 + panel.box.x1) / 2 : (panel.box.y0 + panel.box.y1) / 2;
-    candidates.push({ center, label: `по ${panel.name}` });
+    candidates.push({ center, label: `як ${partLabel(panel.name)}` });
   }
   let best = null;
   for (const candidate of candidates) {
@@ -210,13 +211,13 @@ function findParent(layout, nodeId) {
 // a nested split is made instead, so openings the user did not touch keep their size.
 export function insertPanel(p, openingId, axis, center) {
   const opening = resolveLayout(p.layout, cabinetInterior(p), p.thickness).openings.find((item) => item.id === openingId);
-  if (!opening) throw new Error(`Проём «${openingId}» не найден.`);
+  if (!opening) throw new Error(`Проріз «${openingId}» не знайдений.`);
   const T = p.thickness;
   const [start, end] = axis === "x" ? [opening.box.x0, opening.box.x1] : [opening.box.y0, opening.box.y1];
   const before = Math.round((center - T / 2 - start) * 1000) / 1000;
   const after = Math.round((end - center - T / 2) * 1000) / 1000;
   if (before < layoutLimits.minOpening || after < layoutLimits.minOpening) {
-    throw new Error("Панель не помещается в проём: до краёв проёма должно оставаться место.");
+    throw new Error("Панель не вміщається в проріз: до країв прорізу має залишатися місце.");
   }
   const next = structuredClone(p.layout);
   const nodes = layoutNodes(next);
@@ -247,7 +248,7 @@ export function insertPanel(p, openingId, axis, center) {
     if (parent) child.node = split;
     else next.root = split;
   }
-  if (!validLayout(next)) throw new Error("Не удалось вставить панель: дерево проёмов стало бы неверным.");
+  if (!validLayout(next)) throw new Error("Не вдалося вставити панель: дерево прорізів стало б неправильним.");
   return { layout: next, name };
 }
 
@@ -271,7 +272,7 @@ function findPanel(layout, name) {
 // The two openings on both sides of a panel along its axis: where the panel may move.
 export function panelRegion(p, name) {
   const found = findPanel(p.layout, name);
-  if (!found) throw new Error(`Панель «${name}» не найдена в эскизе.`);
+  if (!found) throw new Error(`Панель «${partLabel(name)}» не знайдена в ескізі.`);
   const { split, index } = found;
   const { nodeBoxes } = resolveLayout(p.layout, cabinetInterior(p), p.thickness);
   const first = nodeBoxes.get(split.children[index].node.id);
@@ -290,7 +291,7 @@ export function movePanel(p, name, center) {
   const before = Math.round((center - T / 2 - region.start) * 1000) / 1000;
   const after = Math.round((region.end - center - T / 2) * 1000) / 1000;
   if (before < layoutLimits.minOpening || after < layoutLimits.minOpening) {
-    throw new Error("Панель нельзя сдвинуть так далеко: проём по одну из сторон исчез бы.");
+    throw new Error("Панель не можна зсунути так далеко: проріз з одного боку зник би.");
   }
   const next = structuredClone(p.layout);
   const { split, index } = findPanel(next, name);
@@ -301,7 +302,7 @@ export function movePanel(p, name, center) {
   // Fixing both exact sizes keeps other rubber openings unchanged; if no rubber one is left,
   // one neighbour stays rubber — being the only one, it gets exactly its new size.
   if (!split.children.some((child) => child.size === null)) (rubber.at(-1) || second).size = null;
-  if (!validLayout(next)) throw new Error("Не удалось сдвинуть панель: дерево проёмов стало бы неверным.");
+  if (!validLayout(next)) throw new Error("Не вдалося зсунути панель: дерево прорізів стало б неправильним.");
   return next;
 }
 
@@ -313,7 +314,7 @@ export function removePanel(p, name) {
   const { split, index } = findPanel(next, name);
   const [first, second] = [split.children[index], split.children[index + 1]];
   if (first.node.type === "split" && second.node.type === "split") {
-    throw new Error("По обе стороны панели есть деления. Сначала удалите панели в одном из проёмов.");
+    throw new Error("З обох боків панелі є ділення. Спочатку видаліть панелі в одному з прорізів.");
   }
   const kept = first.node.type === "split" ? first.node : second.node.type === "split" ? second.node : first.node;
   const merged = { size: Math.round((region.end - region.start) * 1000) / 1000, node: kept };
@@ -327,7 +328,7 @@ export function removePanel(p, name) {
     if (parent) parent.node.children[parent.index].node = replacement;
     else next.root = replacement;
   }
-  if (!validLayout(next)) throw new Error("Не удалось удалить панель: дерево проёмов стало бы неверным.");
+  if (!validLayout(next)) throw new Error("Не вдалося видалити панель: дерево прорізів стало б неправильним.");
   return next;
 }
 
@@ -343,11 +344,11 @@ export function parseSketchCommand(text, helpers) {
   const t = source.toLocaleLowerCase().replaceAll("ё", "е").replace(/\s+/g, " ");
   const notes = [];
   const mm = (value, unit) => {
-    if (!unit) notes.push(`${value} — единицы не названы, приняты миллиметры`);
+    if (!unit) notes.push(`${value} — одиниці не названі, прийняті міліметри`);
     return Math.round(helpers.toMm(Number(String(value).replace(",", ".")), unit || "мм") * 1000) / 1000;
   };
   if (/двер|фасад|ящик|шухляд/.test(t)) {
-    return { type: "unsupported", source, reason: "Двери и ящики по проёмам появятся на шаге 6 — после ответов о фасадах и ящиках." };
+    return { type: "unsupported", source, reason: "Двері та шухляди по прорізах з’являться на кроці 6 — після відповідей про фасади та шухляди." };
   }
   const frame = t.match(new RegExp(`${commandNumber}\\s*${commandUnit}\\s*(?:на|x|х|×)\\s*${commandNumber}\\s*${commandUnit}\\s*(?:на|x|х|×)\\s*${commandNumber}\\s*${commandUnit}`));
   if (frame) {
@@ -363,7 +364,7 @@ export function parseSketchCommand(text, helpers) {
   if (split) {
     const count = helpers.number(split[1]);
     const vertical = /вертикал|перегородк|столб|колонк/.test(t);
-    if (!vertical && !/горизонтал|полк|ряд/.test(t)) notes.push("направление не названо — проём делится полками (по горизонтали)");
+    if (!vertical && !/горизонтал|полк|ряд/.test(t)) notes.push("напрямок не названий — проріз ділиться полицями (по горизонталі)");
     return { type: "split", source, axis: vertical ? "x" : "y", count, notes };
   }
   if (new RegExp(`полк[а-яa-z]*.*(?:${middleWords})|(?:${middleWords}).*полк`).test(t)) return { type: "middle", source, axis: "y", notes };
@@ -382,19 +383,19 @@ export function planSketchCommand(p, command, { selectedId = null, cabinetY = 0 
       if (opening) return opening;
     }
     if (openings.length === 1) return openings[0];
-    throw new Error("В корпусе несколько проёмов — сначала выберите проём инструментом «Выбор проёма».");
+    throw new Error("У корпусі кілька прорізів — спочатку виберіть проріз інструментом «Вибір прорізу».");
   };
   if (command.type === "split") {
     const opening = chosen();
     return { layout: splitOpening(p.layout, opening.id, command.axis, command.count), openingId: opening.id,
-      message: `Проём разделён поровну на ${command.count} ${command.axis === "x" ? "перегородками" : "полками"}.` };
+      message: `Проріз поділений порівну на ${command.count} ${command.axis === "x" ? "перегородками" : "полицями"}.` };
   }
   if (command.type === "middle") {
     const opening = chosen();
     const box = opening.box;
     const center = command.axis === "x" ? (box.x0 + box.x1) / 2 : (box.y0 + box.y1) / 2;
     const { layout, name } = insertPanel(p, opening.id, command.axis, center);
-    return { layout, openingId: opening.id, message: `«${name}» поставлена посередине проёма.` };
+    return { layout, openingId: opening.id, message: `«${partLabel(name)}» поставлена посередині прорізу.` };
   }
   if (command.type === "shelf-at") {
     const center = command.height - cabinetY;
@@ -403,16 +404,16 @@ export function planSketchCommand(p, command, { selectedId = null, cabinetY = 0 
     const opening = selected || (candidates.length === 1 ? candidates[0] : null);
     if (!opening) {
       throw new Error(candidates.length
-        ? `На высоте ${command.height} мм несколько проёмов — выберите нужный инструментом «Выбор проёма».`
-        : `На высоте ${command.height} мм от пола нет проёма этого корпуса.`);
+        ? `На висоті ${command.height} мм кілька прорізів — виберіть потрібний інструментом «Вибір прорізу».`
+        : `На висоті ${command.height} мм від підлоги немає прорізу цього корпуса.`);
     }
     const { layout, name } = insertPanel(p, opening.id, "y", center);
-    return { layout, openingId: opening.id, message: `«${name}»: центр на высоте ${command.height} мм от пола.` };
+    return { layout, openingId: opening.id, message: `«${partLabel(name)}»: центр на висоті ${command.height} мм від підлоги.` };
   }
-  throw new Error("Эта команда не меняет проёмы.");
+  throw new Error("Ця команда не змінює прорізи.");
 }
 
-const toolLabels ={ select: "Выбор проёма", x: "Вертикальная панель", y: "Горизонтальная панель" };
+const toolLabels ={ select: "Вибір прорізу", x: "Вертикальна панель", y: "Горизонтальна панель" };
 
 // Sketch mode UI. The editor passes what the mode needs, the 3D scene stays in assembly-editor.js:
 //   selectedCabinet() → product | null; createCabinet({ width, height, depth }) → product;
@@ -424,45 +425,45 @@ export function mountSketchMode(host, ctx) {
   const section = document.createElement("section");
   section.id = "sketch-panel";
   section.innerHTML = `
-    <h3>Режим эскиза</h3>
-    <p class="note">Рисование в виде спереди: панель встаёт в проём под курсором, её длина считается по проёму с учётом толщин. Привязки — середина, трети, четверти проёма и уже стоящие панели.</p>
+    <h3>Режим ескізу</h3>
+    <p class="note">Малювання у вигляді спереду: панель стає в проріз під курсором, її довжина рахується за прорізом з урахуванням товщин. Прив’язки — середина, третини, чверті прорізу та вже встановлені панелі.</p>
     <div class="sketch-row">
       <label>Ширина, мм<input id="sketch-width" type="number" min="300" max="3000" step="1"></label>
-      <label>Высота, мм<input id="sketch-height" type="number" min="300" max="3000" step="1"></label>
-      <label>Глубина, мм<input id="sketch-depth" type="number" min="200" max="1200" step="1"></label>
+      <label>Висота, мм<input id="sketch-height" type="number" min="300" max="3000" step="1"></label>
+      <label>Глибина, мм<input id="sketch-depth" type="number" min="200" max="1200" step="1"></label>
     </div>
     <div class="sketch-row">
-      <button type="button" id="sketch-new">Новый корпус эскизом</button>
-      <button type="button" id="sketch-edit">Эскиз выбранного корпуса</button>
+      <button type="button" id="sketch-new">Новий корпус ескізом</button>
+      <button type="button" id="sketch-edit">Ескіз вибраного корпуса</button>
     </div>
     <div class="sketch-row">
       <label>Команда<input id="sketch-command" maxlength="200" placeholder="поставь полку посередине"></label>
-      <button type="button" id="sketch-command-run">Выполнить</button>
-      <button type="button" id="sketch-command-voice" title="Сказать команду (распознавание браузера)">🎤 Сказать</button>
+      <button type="button" id="sketch-command-run">Виконати</button>
+      <button type="button" id="sketch-command-voice" title="Сказати команду (розпізнавання браузера)">🎤 Сказати</button>
     </div>
-    <p class="note">Команды: «корпус 800 на 720 на 560», «поставь полку посередине», «перегородку посередине», «раздели проём на три», «раздели на две по вертикали», «полка на высоте 800» (от пола до центра полки). Без единиц размеры — в мм.</p>
+    <p class="note">Команди (поки лише російською): «корпус 800 на 720 на 560», «поставь полку посередине», «перегородку посередине», «раздели проём на три», «раздели на две по вертикали», «полка на высоте 800» (від підлоги до центра полиці). Без одиниць розміри — в мм.</p>
     <div id="sketch-tools" hidden>
-      <div class="sketch-row" role="radiogroup" aria-label="Инструмент эскиза">
+      <div class="sketch-row" role="radiogroup" aria-label="Інструмент ескізу">
         ${Object.entries(toolLabels).map(([tool, label]) =>
     `<button type="button" role="radio" aria-checked="false" data-sketch-tool="${tool}">${label}</button>`).join("")}
       </div>
       <div class="sketch-row">
-        <label>Выбранный проём поровну на<input id="sketch-equal" type="number" min="2" max="20" step="1" value="2"></label>
-        <button type="button" data-sketch-equal="x">по вертикали</button>
-        <button type="button" data-sketch-equal="y">по горизонтали</button>
+        <label>Вибраний проріз порівну на<input id="sketch-equal" type="number" min="2" max="20" step="1" value="2"></label>
+        <button type="button" data-sketch-equal="x">по вертикалі</button>
+        <button type="button" data-sketch-equal="y">по горизонталі</button>
       </div>
       <div id="sketch-panel-edit" hidden>
         <strong id="sketch-panel-name"></strong>
         <div class="sketch-row">
-          <label><span id="sketch-before-label">До панели</span>, мм<input id="sketch-before" type="number" min="1" step="1"></label>
-          <label><span id="sketch-after-label">После панели</span>, мм<input id="sketch-after" type="number" min="1" step="1"></label>
+          <label><span id="sketch-before-label">До панелі</span>, мм<input id="sketch-before" type="number" min="1" step="1"></label>
+          <label><span id="sketch-after-label">Після панелі</span>, мм<input id="sketch-after" type="number" min="1" step="1"></label>
         </div>
         <div class="sketch-row">
-          <button type="button" id="sketch-panel-apply">Применить размер</button>
-          <button type="button" id="sketch-panel-delete">Удалить панель (Delete)</button>
+          <button type="button" id="sketch-panel-apply">Застосувати розмір</button>
+          <button type="button" id="sketch-panel-delete">Видалити панель (Delete)</button>
         </div>
       </div>
-      <button type="button" id="sketch-exit">Завершить эскиз</button>
+      <button type="button" id="sketch-exit">Завершити ескіз</button>
     </div>
     <p id="sketch-status" class="note" role="status" aria-live="polite"></p>`;
   host.append(section);
@@ -494,9 +495,9 @@ export function mountSketchMode(host, ctx) {
     }
     get("sketch-panel-edit").hidden = !region;
     if (!region) return;
-    get("sketch-panel-name").textContent = `Выбрана «${state.panelName}»`;
-    get("sketch-before-label").textContent = region.axis === "x" ? "Слева" : "Снизу";
-    get("sketch-after-label").textContent = region.axis === "x" ? "Справа" : "Сверху";
+    get("sketch-panel-name").textContent = `Вибрана «${state.panelName}»`;
+    get("sketch-before-label").textContent = region.axis === "x" ? "Зліва" : "Знизу";
+    get("sketch-after-label").textContent = region.axis === "x" ? "Справа" : "Зверху";
     if (document.activeElement !== get("sketch-before")) get("sketch-before").value = Math.round(region.before * 10) / 10;
     if (document.activeElement !== get("sketch-after")) get("sketch-after").value = Math.round(region.after * 10) / 10;
   };
@@ -509,7 +510,7 @@ export function mountSketchMode(host, ctx) {
       state.panelName = null;
       ctx.applyLayout(item, layout);
       ctx.showPreview(item, []);
-      status(`«${name}» удалена, проёмы по её сторонам объединены.`);
+      status(`«${partLabel(name)}» видалена, прорізи по її боках об’єднані.`);
     } catch (error) {
       status(error.message);
     }
@@ -524,11 +525,11 @@ export function mountSketchMode(host, ctx) {
 
   const enter = (item) => {
     if (!item?.parameters.layout) {
-      status("Эскиз доступен для корпусов, созданных в режиме эскиза. Перевод существующих корпусов ждёт ответа (вопрос 6 открытых вопросов).");
+      status("Ескіз доступний для корпусів, створених у режимі ескізу. Переведення наявних корпусів чекає на відповідь (питання 6 відкритих питань).");
       return;
     }
     if ((item.rotationY || 0) !== 0) {
-      status("Для эскиза поверните корпус на 0°: рисование идёт в виде спереди проекта.");
+      status("Для ескізу поверніть корпус на 0°: малювання йде у вигляді спереду проєкту.");
       return;
     }
     state.productId = item.id;
@@ -537,7 +538,7 @@ export function mountSketchMode(host, ctx) {
     state.panelName = null;
     state.drag = null;
     ctx.setView("front", item);
-    status(`Эскиз «${item.name}». Выберите инструмент и щёлкните в проёме.`);
+    status(`Ескіз «${item.name}». Виберіть інструмент і клацніть у прорізі.`);
     syncButtons();
   };
   const exit = () => {
@@ -547,7 +548,7 @@ export function mountSketchMode(host, ctx) {
     state.panelName = null;
     state.drag = null;
     ctx.showPreview(null, []);
-    status("Эскиз завершён. Корпус — обычная модель FURNIX: спецификация, проверки и раскрой работают как обычно.");
+    status("Ескіз завершений. Корпус — звичайна модель FURNIX: специфікація, перевірки та розкрій працюють як зазвичай.");
     syncButtons();
   };
 
@@ -555,7 +556,7 @@ export function mountSketchMode(host, ctx) {
     const size = Object.fromEntries(["width", "height", "depth"].map((key) => [key, Number(get(`sketch-${key}`).value)]));
     const item = ctx.createCabinet(size);
     if (!item) {
-      status("Корпус не создан: ширина и высота 300–3000 мм, глубина 200–1200 мм.");
+      status("Корпус не створений: ширина та висота 300–3000 мм, глибина 200–1200 мм.");
       return;
     }
     enter(item);
@@ -567,7 +568,7 @@ export function mountSketchMode(host, ctx) {
     const command = parseSketchCommand(text, ctx.voiceHelpers);
     const notes = command.notes?.length ? ` (${command.notes.join("; ")})` : "";
     if (command.type === "unknown") {
-      status(`Команда «${command.source}» не распознана. Примеры — под полем команды.`);
+      status(`Команда «${command.source}» не розпізнана. Приклади — під полем команди.`);
       return command;
     }
     if (command.type === "unsupported") {
@@ -579,7 +580,7 @@ export function mountSketchMode(host, ctx) {
       const size = { width: command.width, height: command.height, depth: command.depth };
       if (item) {
         if (!ctx.resizeCabinet(item, size)) {
-          status(`Размер не принят: ширина и высота 300–3000 мм, глубина 200–1200 мм${notes}.`);
+          status(`Розмір не прийнятий: ширина та висота 300–3000 мм, глибина 200–1200 мм${notes}.`);
           return command;
         }
         status(`Габарит «${item.name}»: ${size.width}×${size.height}×${size.depth} мм${notes}.`);
@@ -587,17 +588,17 @@ export function mountSketchMode(host, ctx) {
         Object.entries(size).forEach(([key, value]) => { get(`sketch-${key}`).value = value; });
         const created = ctx.createCabinet(size);
         if (!created) {
-          status(`Корпус не создан: ширина и высота 300–3000 мм, глубина 200–1200 мм${notes}.`);
+          status(`Корпус не створений: ширина та висота 300–3000 мм, глибина 200–1200 мм${notes}.`);
           return command;
         }
         enter(created);
-        status(`Новый корпус эскизом ${size.width}×${size.height}×${size.depth} мм${notes}.`);
+        status(`Новий корпус ескізом ${size.width}×${size.height}×${size.depth} мм${notes}.`);
       }
       return command;
     }
     const item = product();
     if (!item) {
-      status("Сначала начните эскиз: «Новый корпус эскизом» или команда «корпус 800 на 720 на 560».");
+      status("Спочатку почніть ескіз: «Новий корпус ескізом» або команда «корпус 800 на 720 на 560».");
       return command;
     }
     try {
@@ -623,11 +624,11 @@ export function mountSketchMode(host, ctx) {
   get("sketch-command-voice").onclick = () => {
     const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (typeof Recognition !== "function") {
-      status("Распознавание речи недоступно в этом браузере. Введите команду текстом.");
+      status("Розпізнавання мовлення недоступне в цьому браузері. Введіть команду текстом.");
       return;
     }
     if (!ctx.speechAllowed()) {
-      status("Для записи включите согласие на распознавание речи в блоке «Описание голосом». Команду можно ввести текстом.");
+      status("Для запису ввімкніть згоду на розпізнавання мовлення в блоці «Опис голосом». Команду можна ввести текстом.");
       return;
     }
     const recognition = new Recognition();
@@ -646,18 +647,18 @@ export function mountSketchMode(host, ctx) {
         get("sketch-command").value = heard;
         runCommand(heard);
       } else if (failure) {
-        status(`${ctx.voiceHelpers.errorText?.(failure) || `Ошибка распознавания (${failure}).`} Команду можно ввести текстом.`);
+        status(`${ctx.voiceHelpers.errorText?.(failure) || `Помилка розпізнавання (${failure}).`} Команду можна ввести текстом.`);
       } else {
-        status("Команда не услышана. Нажмите «Сказать» и говорите сразу; команду можно ввести текстом.");
+        status("Команда не почута. Натисніть «Сказати» й говоріть одразу; команду можна ввести текстом.");
       }
     };
     get("sketch-command-voice").disabled = true;
-    status("● Говорите команду…");
+    status("● Говоріть команду…");
     try {
       recognition.start();
     } catch (error) {
       get("sketch-command-voice").disabled = false;
-      status(`Не удалось начать запись: ${error.message}. Команду можно ввести текстом.`);
+      status(`Не вдалося почати запис: ${error.message}. Команду можна ввести текстом.`);
     }
   };
   get("sketch-exit").onclick = exit;
@@ -672,7 +673,7 @@ export function mountSketchMode(host, ctx) {
       const T = item.parameters.thickness;
       // Whichever field changed sets the position; the other one follows from the opening.
       const useBefore = Math.abs(before - region.before) >= 0.05 || Math.abs(after - region.after) < 0.05;
-      if (!Number.isFinite(useBefore ? before : after)) throw new Error("Введите размер в миллиметрах.");
+      if (!Number.isFinite(useBefore ? before : after)) throw new Error("Введіть розмір у міліметрах.");
       const center = useBefore ? region.start + before + T / 2 : region.end - after - T / 2;
       ctx.applyLayout(item, movePanel(item.parameters, state.panelName, center));
       const moved = panelRegion(item.parameters, state.panelName);
@@ -686,7 +687,7 @@ export function mountSketchMode(host, ctx) {
     const tool = event.target.closest("[data-sketch-tool]");
     if (tool) {
       state.tool = tool.dataset.sketchTool;
-      status(state.tool === "select" ? "Щёлкните в проёме, чтобы выбрать его." : `${toolLabels[state.tool]}: наведите на проём и щёлкните.`);
+      status(state.tool === "select" ? "Клацніть у прорізі, щоб вибрати його." : `${toolLabels[state.tool]}: наведіть на проріз і клацніть.`);
       syncButtons();
     }
     const equal = event.target.closest("[data-sketch-equal]");
@@ -694,7 +695,7 @@ export function mountSketchMode(host, ctx) {
       try {
         const count = Number(get("sketch-equal").value);
         ctx.applyLayout(product(), splitOpening(product().parameters.layout, state.openingId, equal.dataset.sketchEqual, count));
-        status(`Проём разделён поровну на ${count} (${equal.dataset.sketchEqual === "x" ? "по вертикали" : "по горизонтали"}).`);
+        status(`Проріз поділений порівну на ${count} (${equal.dataset.sketchEqual === "x" ? "по вертикалі" : "по горизонталі"}).`);
         state.openingId = null;
         ctx.showPreview(product(), []);
       } catch (error) {
@@ -722,7 +723,7 @@ export function mountSketchMode(host, ctx) {
         ? { ...region.box, x0: snap.center - p.thickness / 2, x1: snap.center + p.thickness / 2, kind: "panel" }
         : { ...region.box, y0: snap.center - p.thickness / 2, y1: snap.center + p.thickness / 2, kind: "panel" };
       ctx.showPreview(item, [{ ...region.box, kind: "opening" }, box]);
-      status(`«${state.drag.name}»: ${Math.round(snap.before)} мм ${region.axis === "x" ? "слева" : "снизу"} · ${Math.round(snap.after)} мм ${region.axis === "x" ? "справа" : "сверху"}${snap.label ? ` · привязка: ${snap.label}` : ""}`);
+      status(`«${partLabel(state.drag.name)}»: ${Math.round(snap.before)} мм ${region.axis === "x" ? "зліва" : "знизу"} · ${Math.round(snap.after)} мм ${region.axis === "x" ? "справа" : "зверху"}${snap.label ? ` · прив’язка: ${snap.label}` : ""}`);
       return null;
     }
     if (state.tool === "select" && point) {
@@ -730,7 +731,7 @@ export function mountSketchMode(host, ctx) {
       if (panel) {
         state.hover = { panel };
         ctx.showPreview(item, [...selectedBoxes(item), { ...panel.box, kind: "hoverPanel" }]);
-        status(`«${panel.name}»: щёлкните, чтобы выбрать, или перетащите.`);
+        status(`«${partLabel(panel.name)}»: клацніть, щоб вибрати, або перетягніть.`);
         return state.hover;
       }
     }
@@ -752,8 +753,8 @@ export function mountSketchMode(host, ctx) {
     ctx.showPreview(item, boxes);
     const box = opening.box;
     status(snap
-      ? `${axis === "x" ? "Перегородка" : "Полка"}: ${Math.round(snap.before)} мм ${axis === "x" ? "слева" : "снизу"} · ${Math.round(snap.after)} мм ${axis === "x" ? "справа" : "сверху"}${snap.label ? ` · привязка: ${snap.label}` : ""}`
-      : `Проём ${Math.round(box.x1 - box.x0)} × ${Math.round(box.y1 - box.y0)} мм`);
+      ? `${axis === "x" ? "Перегородка" : "Полиця"}: ${Math.round(snap.before)} мм ${axis === "x" ? "зліва" : "знизу"} · ${Math.round(snap.after)} мм ${axis === "x" ? "справа" : "зверху"}${snap.label ? ` · прив’язка: ${snap.label}` : ""}`
+      : `Проріз ${Math.round(box.x1 - box.x0)} × ${Math.round(box.y1 - box.y0)} мм`);
     return state.hover;
   };
   const selectedBoxes = (item) => {
@@ -775,7 +776,7 @@ export function mountSketchMode(host, ctx) {
       state.openingId = null;
       state.drag = { name: hover.panel.name, center: null, moved: false };
       ctx.showPreview(product(), selectedBoxes(product()));
-      status(`Выбрана «${hover.panel.name}». Перетащите её или введите размер; Delete — удалить.`);
+      status(`Вибрана «${partLabel(hover.panel.name)}». Перетягніть її або введіть розмір; Delete — видалити.`);
       syncButtons();
       return;
     }
@@ -783,18 +784,18 @@ export function mountSketchMode(host, ctx) {
       state.panelName = null;
       state.openingId = hover.opening.id;
       ctx.showPreview(product(), selectedBoxes(product()));
-      status(`Выбран проём ${Math.round(hover.opening.box.x1 - hover.opening.box.x0)} × ${Math.round(hover.opening.box.y1 - hover.opening.box.y0)} мм. Его можно разделить поровну.`);
+      status(`Вибраний проріз ${Math.round(hover.opening.box.x1 - hover.opening.box.x0)} × ${Math.round(hover.opening.box.y1 - hover.opening.box.y0)} мм. Його можна поділити порівну.`);
       syncButtons();
       return;
     }
     if (!hover.snap) {
-      status("Проём слишком мал для панели.");
+      status("Проріз замалий для панелі.");
       return;
     }
     try {
       const { layout, name } = insertPanel(product().parameters, hover.opening.id, hover.axis, hover.snap.center);
       ctx.applyLayout(product(), layout);
-      status(`Добавлена «${name}»: ${Math.round(hover.snap.before)} / ${Math.round(hover.snap.after)} мм.`);
+      status(`Додана «${partLabel(name)}»: ${Math.round(hover.snap.before)} / ${Math.round(hover.snap.after)} мм.`);
       track(event);
     } catch (error) {
       status(error.message);
@@ -809,7 +810,7 @@ export function mountSketchMode(host, ctx) {
     try {
       ctx.applyLayout(item, movePanel(item.parameters, drag.name, drag.center));
       const region = panelRegion(item.parameters, drag.name);
-      status(`«${drag.name}» перенесена: ${Math.round(region.before)} / ${Math.round(region.after)} мм.`);
+      status(`«${partLabel(drag.name)}» перенесена: ${Math.round(region.before)} / ${Math.round(region.after)} мм.`);
     } catch (error) {
       status(error.message);
     }
@@ -827,18 +828,18 @@ export function mountSketchMode(host, ctx) {
     if (state.drag) {
       state.drag = null;
       ctx.showPreview(product(), selectedBoxes(product()));
-      status("Перенос отменён.");
+      status("Перенесення скасоване.");
       return;
     }
     if (state.tool !== "select") {
       state.tool = "select";
-      status("Инструмент сброшен: выбор проёма.");
+      status("Інструмент скинутий: вибір прорізу.");
       syncButtons();
     } else if (state.panelName || state.openingId) {
       state.panelName = null;
       state.openingId = null;
       ctx.showPreview(product(), []);
-      status("Выбор снят.");
+      status("Вибір знятий.");
       syncButtons();
     }
   });
@@ -864,8 +865,8 @@ export function setOpeningSize(layout, openingId, size) {
     const child = node.children.find((item) => item.node.id === openingId);
     if (!child) continue;
     child.size = size;
-    if (!validLayout(next)) throw new Error("Хотя бы один проём деления должен оставаться «резиновым».");
+    if (!validLayout(next)) throw new Error("Хоча б один проріз ділення має залишатися «гумовим».");
     return next;
   }
-  throw new Error(`Проём «${openingId}» не входит ни в одно деление.`);
+  throw new Error(`Проріз «${openingId}» не входить у жодне ділення.`);
 }
