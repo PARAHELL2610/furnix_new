@@ -70,6 +70,25 @@ test('assigned Blum installations match the 30 normalized BXF holes and export b
   fs.writeFileSync(filename, downloads[0][1], 'utf8');
   const csv = fs.readFileSync(filename, 'utf8').split('\r\n').slice(1).map(row => row.slice(1, -1).split('";"'));
   assert.equal(csv.length, 30);
+  const plateRows = csv.filter(row => row[11].startsWith('кріплення планки'));
+  assert.equal(plateRows.length, 12);
+  const expectedPlateYs = [67, 99, 784, 816, 1501, 1533];
+  for (const side of ['left', 'right']) {
+    const pair = pairs.find(item => item.side === side);
+    const sideRows = plateRows.filter(row => row[1] === pair.sideId);
+    assert.equal(sideRows.length, 6);
+    assert.deepEqual(sideRows.map(row => Number(row[7])), [37, 37, 37, 37, 37, 37]);
+    assert.deepEqual(sideRows.map(row => Number(row[8])).sort((a, b) => a - b), expectedPlateYs);
+    assert.ok(sideRows.every(row => row[4] === 'drilling' && row[5] === 'внутрішня' &&
+      row[6] === 'від передньої крайки / знизу'));
+    assert.ok(sideRows.every(row => Number(row[9]) === 2.5));
+    assert.ok(sideRows.every(row => Number(row[10]) === 3));
+    assert.ok(sideRows.every(row => Number(row[10]) !== 11.5));
+  }
+  assert.deepEqual(
+    plateRows.filter(row => row[1] === pairs.find(item => item.side === 'left').sideId).map(row => Number(row[8])).sort((a, b) => a - b),
+    plateRows.filter(row => row[1] === pairs.find(item => item.side === 'right').sideId).map(row => Number(row[8])).sort((a, b) => a - b),
+  );
   for (const pair of pairs) for (const [part, role] of [[pair.doorId, 'Door'], [pair.sideId, 'Side']]) {
     const rows = csv.filter(row => row[1] === part);
     const reference = bxf.panels[pair.side + role];
