@@ -443,6 +443,10 @@ export function mountSketchMode(host, ctx) {
     </div>
     <p class="note">Команди (поки лише російською): «корпус 800 на 720 на 560», «поставь полку посередине», «перегородку посередине», «раздели проём на три», «раздели на две по вертикали», «полка на высоте 800» (від підлоги до центра полиці). Без одиниць розміри — в мм.</p>
     <div id="sketch-tools" hidden>
+      <div id="sketch-drag-controls">
+        <button type="button" id="sketch-drag-cancel" aria-describedby="sketch-drag-status" disabled>Скасувати перетягування</button>
+        <span id="sketch-drag-status">Почніть перетягувати панель.</span>
+      </div>
       <div class="sketch-row" role="radiogroup" aria-label="Інструмент ескізу">
         ${Object.entries(toolLabels).map(([tool, label]) =>
     `<button type="button" role="radio" aria-checked="false" data-sketch-tool="${tool}">${label}</button>`).join("")}
@@ -468,6 +472,7 @@ export function mountSketchMode(host, ctx) {
     <p id="sketch-status" class="note" role="status" aria-live="polite"></p>`;
   host.append(section);
   const get = (id) => section.querySelector(`#${id}`);
+  const cancelButton = get("sketch-drag-cancel");
   const state = { productId: null, tool: "select", openingId: null, hover: null, panelName: null, drag: null };
   const status = (text) => { get("sketch-status").textContent = text; };
   const product = () => {
@@ -478,6 +483,10 @@ export function mountSketchMode(host, ctx) {
   const syncButtons = () => {
     const active = !!product();
     get("sketch-tools").hidden = !active;
+    cancelButton.disabled = !state.drag;
+    get("sketch-drag-status").textContent = state.drag
+      ? "Відпустіть вказівник над кнопкою або натисніть Enter."
+      : "Почніть перетягувати панель.";
     get("sketch-edit").disabled = active || !ctx.selectedCabinet()?.parameters.layout;
     section.querySelectorAll("[data-sketch-tool]").forEach((button) =>
       button.setAttribute("aria-checked", String(button.dataset.sketchTool === state.tool)));
@@ -712,6 +721,7 @@ export function mountSketchMode(host, ctx) {
     const point = ctx.pointerToCabinet(event, item);
     const p = item.parameters;
     if (state.drag) {
+      if (state.drag.pointerId !== event.pointerId) return null;
       if (!point) return null;
       const region = panelRegion(p, state.drag.name);
       const raw = region.axis === "x" ? point.x : point.y;
@@ -766,18 +776,34 @@ export function mountSketchMode(host, ctx) {
       ...(panel ? [{ ...panel.box, kind: "selectedPanel" }] : []),
     ];
   };
+  function cancelDrag() {
+    if (!state.drag) return;
+    state.drag = null;
+    const item = product();
+    if (item) ctx.showPreview(item, selectedBoxes(item));
+    syncButtons();
+    status("Перетягування панелі скасовано.");
+  }
+  cancelButton.addEventListener("click", cancelDrag);
+  cancelButton.addEventListener("keydown", (event) => {
+    if (!state.drag || (event.key !== "Enter" && event.key !== " ")) return;
+    event.preventDefault();
+    cancelDrag();
+  });
   ctx.canvas.addEventListener("pointermove", track);
   ctx.canvas.addEventListener("pointerdown", (event) => {
-    if (event.button !== 0 || !product()) return;
+    if (event.button !== 0 || state.drag || !product()) return;
     const hover = track(event);
     if (!hover) return;
     if (state.tool === "select" && hover.panel) {
+      event.preventDefault();
       state.panelName = hover.panel.name;
       state.openingId = null;
-      state.drag = { name: hover.panel.name, center: null, moved: false };
+      state.drag = { name: hover.panel.name, pointerId: event.pointerId, center: null, moved: false };
       ctx.showPreview(product(), selectedBoxes(product()));
       status(`Вибрана «${partLabel(hover.panel.name)}». Перетягніть її або введіть розмір; Delete — видалити.`);
       syncButtons();
+      cancelButton.focus({ preventScroll: true });
       return;
     }
     if (state.tool === "select") {
@@ -802,11 +828,22 @@ export function mountSketchMode(host, ctx) {
     }
   });
   // Releasing the button ends a drag: one move is one undo step.
-  window.addEventListener("pointerup", () => {
+  window.addEventListener("pointercancel", (event) => {
+    if (state.drag?.pointerId === event.pointerId) cancelDrag();
+  });
+  window.addEventListener("pointerup", (event) => {
     const drag = state.drag;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    if (cancelButton.contains(document.elementFromPoint(event.clientX, event.clientY))) {
+      cancelDrag();
+      return;
+    }
     state.drag = null;
     const item = product();
-    if (!drag || !item || !drag.moved || drag.center === null) return;
+    if (!item || !drag.moved || drag.center === null) {
+      syncButtons();
+      return;
+    }
     try {
       ctx.applyLayout(item, movePanel(item.parameters, drag.name, drag.center));
       const region = panelRegion(item.parameters, drag.name);
@@ -826,9 +863,7 @@ export function mountSketchMode(host, ctx) {
     }
     if (event.key !== "Escape") return;
     if (state.drag) {
-      state.drag = null;
-      ctx.showPreview(product(), selectedBoxes(product()));
-      status("Перенесення скасоване.");
+      cancelDrag();
       return;
     }
     if (state.tool !== "select") {

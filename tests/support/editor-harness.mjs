@@ -42,7 +42,7 @@ export function createEditor({ without = [] } = {}) {
   for (const declaration of constants) {
     if (without.includes(declaration.split(' ')[1])) continue;
     // A constant that fails half-way would leave its name unusable, so stubbed names are skipped.
-    if (/^const (byId|products|liftControls|undoHistory|controls)\b/.test(declaration)) continue;
+    if (/^const (byId|products|liftControls|undoHistory|controls|countertopPanel)\b/.test(declaration)) continue;
     try { vm.runInContext(declaration, context); } catch { /* needs a document */ }
   }
   vm.runInContext('var projectResources;', context);

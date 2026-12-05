@@ -2,6 +2,7 @@
 // external dependencies are not listed here: they stay in the draft and block production.
 import { reconcilePanels, validPanelIdentity } from './panel-identity.mjs';
 import { syncHardwareBom } from './hardware-bom-engine.mjs';
+import { countertopError } from './countertop.mjs';
 
 // Writes that follow every edit. They run on the candidate, so a rejected edit leaves no trace.
 export function createNormalizer({ uuid, syncBom = syncHardwareBom } = {}) {
@@ -26,7 +27,11 @@ export function createIntegrityCheck({ validCabinet, validPlacement, validPart, 
       ...duplicates('DUPLICATE_PRODUCT_ID', '', state.products.map(product => product.id)),
       ...duplicates('DUPLICATE_PRODUCT_KEY', '', state.products.map(product => product.parameters?.panelIdentity?.productKey).filter(Boolean)),
     ];
-    if (!state.products.length) errors.push({ code: 'EMPTY_PROJECT', message: 'У проєкті має залишитися хоча б один виріб.' });
+    if (!state.products.length && !state.countertop) errors.push({ code: 'EMPTY_PROJECT', message: 'У проєкті має залишитися хоча б один виріб.' });
+    if (state.countertop) {
+      const message = countertopError(state.countertop);
+      if (message) errors.push({ code: 'INVALID_COUNTERTOP', message });
+    }
     for (const product of state.products) {
       const fail = (code, owner, message) => errors.push({ code, owner: `${product.id}/${owner}`, message: `${product.name}: ${message}` });
       if (!validCabinet(product.parameters)) fail('INVALID_PARAMETERS', '', 'неприпустимі параметри корпуса.');

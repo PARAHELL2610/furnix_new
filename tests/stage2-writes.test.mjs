@@ -33,6 +33,7 @@ const ALLOWED = {
   '#hardware-template-apply click': 'applies a compatible template through an accepted project edit',
   '#resource-restore click': 'file revision is not a project input',
   '#file onchange': 'loading replaces the project',
+  startNewProject: 'starts a separate project',
   initialProduct: 'creates the initial project',
 };
 
@@ -46,6 +47,49 @@ test('drawing records no history', () => {
   const source = fs.readFileSync(new URL('../assembly-editor.js', import.meta.url), 'utf8');
   const body = source.match(/^function renderModel\([^]*?^\}/m)[0];
   assert.doesNotMatch(body, /undoHistory/);
+});
+
+test('a new project starts empty, can be reopened and accepts a first named cabinet', async () => {
+  const editor = createEditor({ without: ['syncDocumentTitle'] });
+  editor.context.input = structuredClone(DEMO);
+  editor.run(`
+    products.push(newCabinet(input, 0, 0));
+    selected.productId = products[0].id;
+    byId('width').value = String(input.width);
+    var window = { confirm: () => false };
+    var focusedDrilling = { partId: 'old' }, voiceDraft = { old: true };
+    closeWizard = () => {};
+    refreshMaterialSelects = value => { byId('color').value = value; };
+    var syncDocumentTitle = () => {};
+  `);
+  assert.equal(editor.run('startNewProject()'), false);
+  assert.equal(editor.run('products.length'), 1);
+  assert.equal(editor.run('window.confirm = () => true; startNewProject()'), true);
+  assert.equal(editor.run('products.length'), 0);
+  assert.equal(editor.run('selected.productId'), null);
+  assert.equal(editor.run('byId("width").value'), '');
+  assert.notEqual(editor.run('projectResources.id'), 'baseline');
+
+  const blankFile = editor.run(`
+    projectResources.revision = 1;
+    projectResources.history.push({ ...projectSnapshot(), revision: 1, savedAt: new Date().toISOString() });
+    JSON.stringify(projectDocument());
+  `);
+  await editor.open(blankFile);
+  assert.equal(editor.run('products.length'), 0);
+  assert.equal(editor.run('selected.productId'), null);
+  assert.equal(editor.run('applyParameterForm({ preview: true })'), false);
+  editor.run(`
+    for (const [id, value] of Object.entries({ name: 'Перший корпус', width: 600, height: 720, depth: 560 })) {
+      byId(id).value = String(value);
+    }
+    byId('sheet').value = '2440x1220';
+    applyParameterForm({ preview: true });
+  `);
+  assert.equal(editor.run('products.length'), 1);
+  assert.equal(editor.run('selectedProduct().name'), 'Перший корпус');
+  assert.equal(editor.run('selectedProduct().parameters.width'), 600);
+  assert.equal(editor.run('projectResources.sheetSettings.sheet'), '2440x1220');
 });
 
 test('an accepted edit of resources is one undo step and restores them', () => {

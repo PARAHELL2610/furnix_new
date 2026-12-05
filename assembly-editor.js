@@ -2,6 +2,8 @@ import { mountWorkspaceNavigation } from './workspace-navigation.mjs';
 import { precisionParts, validPrecisionConstruction } from './cad-precision-profile.mjs';
 import { rectangularPanelFrame } from './panel-frame.mjs';
 import { KNOWN_KEYS, activeExternal, collectExtensions, exportV4, externalDependencies, lostTargets, unknownParameters, validDiagnostics, withExtensions } from './project-format.mjs';
+import { countertopError, countertopPlacement } from './countertop.mjs';
+import { mountCountertopPanel } from './countertop-ui.mjs';
 import { prepareCandidate } from './project-transaction.mjs';
 import { evaluateGraph } from './dependency-graph.mjs';
 import { describeChange, describeNewCabinet, recalculateOverride } from './change-preview.mjs';
@@ -42,7 +44,7 @@ import {
   validLayout, layoutParts, layoutIssues, newLayout, splitOpening, setOpeningSize,
   openingAt, snapPanelCenter, insertPanel, resolveLayout, cabinetInterior, mountSketchMode,
   panelAt, panelRegion, movePanel, removePanel, parseSketchCommand, planSketchCommand,
-} from "./sketch-mode.js?v=6";
+} from "./sketch-mode.js?v=7";
 import { createUndoHistory } from "./project-history.js?v=1";
 import { viewPresets, viewFrustum, viewCameraPosition } from "./view-presets.js?v=1";
 import { mountLiftCalculator } from "./lift-calculator.js?v=9";
@@ -141,8 +143,8 @@ const defaultCollisionSettings = () => ({
   showSweptEnvelope: true,
 });
 const defaultAssemblyPlan = () => ({ operations: [] });
-let projectResources = {
-  id: `project-${Date.now()}`,
+const createProjectResources = () => ({
+  id: `project-${globalThis.crypto?.randomUUID?.() || Date.now()}`,
   revision: 0,
   history: [],
   cutSettings: { trim: 10, minRemnant: 300, machineLength: 0, machineWidth: 0 },
@@ -159,7 +161,8 @@ let projectResources = {
   supplierProfiles: [],
   importedPrices: {},
   hardwareTemplates: [],
-};
+});
+let projectResources = createProjectResources();
 
 const styles = document.createElement("style");
 styles.textContent = `
@@ -787,6 +790,10 @@ windowStyle.textContent = `
   .resize-corner{position:absolute;z-index:2;transform:translate(-50%,-50%);width:12px;height:12px;padding:0;border:1px solid #e8fbff;border-radius:50%;background:#167f9d;cursor:nwse-resize;touch-action:none}
   .resize-corner:hover,.resize-corner:focus-visible{background:#e8fbff;outline:2px solid #167f9d;z-index:3}
   .resize-corner[hidden]{display:none}
+  #corner-drag-controls{position:absolute;top:10px;left:10px;z-index:4;max-width:min(360px,calc(100% - 20px));padding:6px;background:#172126;border:1px solid #53646a;border-radius:6px}
+  #corner-drag-controls[hidden]{display:none}
+  #corner-drag-status,#sketch-drag-status{display:block;margin-top:4px;font-size:11px}
+  #sketch-drag-controls{position:sticky;top:0;z-index:1;background:#202d33;padding:5px}
   #product-parameters{margin-left:auto}
   .window-menu.form-menu{position:static;flex:none}
   .form-menu>summary{white-space:nowrap;font-weight:600}
@@ -813,6 +820,12 @@ windowStyle.textContent = `
   #hinge-operation-details{display:grid;grid-template-columns:max-content 1fr;gap:2px 8px;margin:6px 0;padding:8px;border:1px solid #ff7a5c}
   #hinge-operation-details dd{margin:0}
   #parameter-fields .btns{grid-column:1/-1;margin:7px 0 0}
+  #countertop-vertices{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:8px;background:#121d21;color:inherit;border:1px solid #52605f;border-radius:4px;font:inherit}
+  #countertop-panel .countertop-close{display:flex;align-items:center;gap:7px}
+  #countertop-panel .countertop-close input{width:auto;margin:0}
+  #countertop-supports{max-height:160px;overflow:auto}
+  #countertop-manual[hidden],#countertop-supports[hidden]{display:none}
+  #countertop-panel p:empty{margin:0}
   #status-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;overflow:hidden;padding:0 12px;background:#172126;border-top:1px solid #35434a;font-size:11px}
   #status-bar #status-errors,#status-bar #status-geometry{min-width:0;overflow:hidden}
   #status-bar #errors,#status-bar #assembly-message{margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -893,6 +906,7 @@ menuBar.id = "window-menu";
 menuBar.setAttribute("aria-label", "Головне меню");
 menuBar.innerHTML = `
   <details class="window-menu"><summary>Файл</summary><div class="menu-items">
+    <button type="button" id="new-project">Новий проєкт</button>
     <button type="button" data-action="load">Відкрити проєкт JSON</button>
     <button type="button" data-action="save">Зберегти проєкт JSON</button>
     <button type="button" id="file-menu-export-v4" data-workspace-section="export-v4" aria-controls="workspace-section-export-v4">Вивантажити копію v4…</button>
@@ -911,6 +925,7 @@ menuBar.innerHTML = `
   </div></details>
   <details class="window-menu"><summary>Виріб</summary><div class="menu-items" id="product-menu-items">
     <button type="button" data-action="update">Оновити модель</button>
+    <button type="button" id="countertop-menu" data-workspace-section="countertop" aria-controls="workspace-section-countertop">Контур стільниці</button>
     <button type="button" data-action="reset">Відновити типовий зразок</button>
   </div></details>
   <details class="window-menu"><summary>Інструменти</summary><div class="menu-items">
@@ -1281,6 +1296,14 @@ byId("name").addEventListener("input", syncDocumentTitle);
 syncDocumentTitle();
 
 menuBar.addEventListener("click", (event) => {
+  if (event.target.closest("#new-project")) {
+    closeMenus();
+    if (startNewProject()) {
+      setMenuOpen(byId("product-parameters"), true);
+      byId("name").focus();
+    }
+    return;
+  }
   const action = event.target.closest("[data-action]");
   const panelTarget = event.target.closest("[data-panel]");
   if (action) byId(action.dataset.action)?.click();
@@ -1470,6 +1493,16 @@ const interfaceBomPanel = createInterfaceBomPanel(document, {
   download: downloadFile,
 });
 const exportV4Panel = createExportV4Panel();
+const countertopPanel = mountCountertopPanel(document, {
+  get: () => projectResources.countertop,
+  getCabinets: () => countertopCabinets(products),
+  save: (part) => {
+    if (!commitEdit((draft) => { draft.countertop = part; }, refuseByThrowing)) return;
+    renderModel();
+    frameAssembly();
+  },
+  showView: (view) => setView(view),
+});
 const workspaceNavigation = mountWorkspaceNavigation({
   document, main, sidebar,
   sections: [
@@ -1480,6 +1513,7 @@ const workspaceNavigation = mountWorkspaceNavigation({
     { id: "voice", labelledBy: "library-menu-voice", nodes: [byId("voice-input")] },
     { id: "set", label: "Меблевий комплект", nodes: [byId("furniture-set")] },
     { id: "properties", labelledBy: "library-menu-properties", nodes: [byId("assembly-editor")] },
+    { id: "countertop", labelledBy: "countertop-menu", nodes: [countertopPanel.panel] },
     { id: "resources", label: "Матеріали та розкрій", nodes: [byId("resource-settings")] },
     { id: "collision", label: "Перевірка руху", nodes: [byId("collision-settings")] },
     { id: "assembly", labelledBy: "library-menu-assembly", nodes: [byId("assembly-plan")] },
@@ -1491,6 +1525,7 @@ const workspaceNavigation = mountWorkspaceNavigation({
     { id: "unified-bom", labelledBy: "library-menu-unified-bom", nodes: [interfaceBomPanel] },
   ],
   onSelect: (id) => {
+    if (id === "countertop") countertopPanel.refresh();
     if (id === "universal") universalExportPanel.refreshUniversal();
     if (id === "export-v4") exportV4Panel.refreshExport();
     if (id === "manufacturing") manufacturingPanel.refreshManufacturing();
@@ -3637,6 +3672,39 @@ function publishSnapshot(snapshot) {
   latestDependencies = snapshot.dependencies;
 }
 
+function countertopCabinets(items) {
+  return items.filter(product => product.type === "cabinet" && !product.parameters.constructionOptions?.wallShelf)
+    .map(product => {
+      const { panelIdentity, layout } = product.parameters;
+      const roofId = (panelIdentity && panelIdForName(panelIdentity, "Крыша", layout)) || `part-${encodeURIComponent("Крыша")}`;
+      const roof = generatedParts(product).find(part => part.id === roofId || /^part-3860-[12]sb-[12]\.5$/.test(part.id));
+      const top = roof ? boundsOf(partBox(roof, product))[1].max : null;
+      return { id: product.id, name: product.name, top };
+    });
+}
+
+function updateCountertopElevation(part, items) {
+  if (part?.installation?.mode === "supports" && !countertopError(part)) {
+    part.elevation = countertopPlacement(part, countertopCabinets(items)).elevation;
+  }
+}
+
+function drawCountertop(part) {
+  const shape = new THREE.Shape();
+  part.vertices.forEach(([x, z], index) => {
+    if (index === 0) shape.moveTo(x / 1000, -z / 1000);
+    else shape.lineTo(x / 1000, -z / 1000);
+  });
+  shape.closePath();
+  const geometry = new THREE.ExtrudeGeometry(shape, { depth: part.thickness / 1000, bevelEnabled: false });
+  geometry.rotateX(-Math.PI / 2);
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: 0x7bbab2, roughness: 0.75 }));
+  mesh.name = "Стільниця";
+  mesh.position.y = part.elevation / 1000;
+  mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geometry), new THREE.LineBasicMaterial({ color: 0x234d4b })));
+  modelGroup.add(mesh);
+}
+
 // Draws the 3D view and the panels from calculated results. Checks that were skipped keep their last values.
 function drawModel(parts = new Map()) {
   disposeModel();
@@ -3678,6 +3746,7 @@ function drawModel(parts = new Map()) {
       }
     }
   }
+  if (projectResources.countertop) drawCountertop(projectResources.countertop);
   for (const zone of projectResources.environmentZones) {
     const color = highlightedEnvironmentZoneIds.has(zone.id) ? 0xff625d :
       zone.type === "ventilation" ? 0xffbd59 :
@@ -3720,7 +3789,9 @@ function drawModel(parts = new Map()) {
   if (typeof interfaceBomPanel !== "undefined") interfaceBomPanel.refreshInterfaceBom();
   syncConstructionOptionsUi();
   renderFacadeSketch();
-  displayGeometryIssues(issues);
+  const supportWarning = projectResources.countertop?.installation?.mode === "supports"
+    ? countertopPlacement(projectResources.countertop, countertopCabinets(products)).warning : "";
+  displayGeometryIssues(supportWarning ? [`Стільниця: ${supportWarning}`, ...issues] : issues);
   renderFurnitureSetPanel(issues);
 }
 
@@ -3736,6 +3807,7 @@ function renderModel({ checks = true } = {}) {
     parts = snapshot.parts;
   }
   drawModel(parts);
+  if (typeof countertopPanel !== "undefined") countertopPanel.refresh();
   renderUndoControls();
   sketchMode?.refresh();
   if (typeof precisionPanel !== "undefined") precisionPanel.refreshPrecision();
@@ -5148,6 +5220,7 @@ function makeEstimate(beforeRemove = () => {}) {
 function projectSnapshot() {
   return {
     products: structuredClone(products),
+    ...(projectResources.countertop ? { countertop: structuredClone(projectResources.countertop) } : {}),
     resources: structuredClone({
       cutSettings: projectResources.cutSettings,
       collisionSettings: projectResources.collisionSettings,
@@ -5310,7 +5383,8 @@ function validResourceBundle(resources) {
 }
 
 function validVersionSnapshot(snapshot) {
-  return snapshot && Array.isArray(snapshot.products) && snapshot.products.length > 0 &&
+  return snapshot && Array.isArray(snapshot.products) &&
+    (snapshot.countertop === undefined || !countertopError(snapshot.countertop)) &&
     snapshot.products.length <= 100 && validResourceBundle(snapshot.resources) &&
     snapshot.settings && ["2800x2070", "2750x1830", "2440x1220"].includes(snapshot.settings.sheet) &&
     Number.isFinite(snapshot.settings.kerf) && snapshot.settings.kerf >= 0 && snapshot.settings.kerf <= 12 &&
@@ -7209,7 +7283,20 @@ function frameAssembly(bounds = new THREE.Box3().setFromObject(modelGroup)) {
   controls.update();
 }
 
+function clearProductForm() {
+  refreshMaterialSelects("oak");
+  for (const id of ["name", "width", "height", "depth"]) byId(id).value = "";
+  for (const id of ["shelves", "divider", "doors", "drawers"]) byId(id).value = "0";
+  byId("back").value = "no";
+  byId("thickness").value = "18";
+  syncDocumentTitle();
+}
+
 function syncInputs(product) {
+  if (!product) {
+    clearProductForm();
+    return;
+  }
   const p = product.parameters;
   const values = {
     name: product.name,
@@ -7668,6 +7755,7 @@ function projectInputs() {
     "supplierProfile", "estimates", "liftCalculations", "liftSpecificationItems"];
   return {
     products,
+    countertop: projectResources.countertop ?? null,
     resources: Object.fromEntries(keys.map((key) => [key, projectResources[key]])),
     diagnostics: projectResources.diagnostics || [],
     settings: projectResources.sheetSettings || null,
@@ -7678,6 +7766,7 @@ function writeProjectInputs(next) {
   replaceProducts(next.products);
   Object.assign(projectResources, next.resources);
   projectResources.diagnostics = next.diagnostics;
+  projectResources.countertop = next.countertop;
   if (next.settings) writeSheetSettings(next.settings);
 }
 
@@ -7693,8 +7782,12 @@ function writeSheetSettings(settings) {
 }
 
 function buildCandidate(mutate) {
+  const normalize = createNormalizer();
   return prepareCandidate(projectInputs(), mutate, {
-    normalize: createNormalizer(),
+    normalize: (draft) => {
+      normalize(draft);
+      updateCountertopElevation(draft.countertop, draft.products);
+    },
     integrity: createIntegrityCheck({
       validCabinet: (parameters) => validCabinet(parameters),
       validPlacement: (product) => validCabinetPlacement(product),
@@ -8703,6 +8796,7 @@ function addCabinets(list, sourceInfo = undefined, extend = undefined) {
     planned.push(product);
   }
   const applied = commitEdit((draft) => {
+    if (!draft.products.length) draft.settings = readSheetSettings() ?? draft.settings;
     extend?.(draft);
     draft.products.push(...planned);
   });
@@ -10612,10 +10706,11 @@ byId("voice-draft-fields").addEventListener("change", updateVoiceDraftStatus);
 byId("voice-confirm").addEventListener("click", confirmVoiceDraft);
 configureVoiceRecognition();
 
-byId("assembly-add").addEventListener("click", () => addCabinet({
-  ...readForm(),
-  name: `Виріб ${products.filter((item) => item.type === "cabinet").length + 1}`,
-}));
+byId("assembly-add").addEventListener("click", () => {
+  const parameters = readForm();
+  if (products.length) parameters.name = `Виріб ${products.filter((item) => item.type === "cabinet").length + 1}`;
+  addCabinet(parameters);
+});
 byId("source-tab-library").addEventListener("click", () => setInputSourceTab("library"));
 byId("source-tab-external").addEventListener("click", () => setInputSourceTab("external"));
 byId("source-panel-library").addEventListener("click", (event) => {
@@ -11072,6 +11167,7 @@ byId("furniture-set-controls").addEventListener("click", (event) => {
 });
 
 function applyParameterForm({ preview }) {
+  if (preview && !products.length) return !!addCabinet();
   const product = selectedProduct();
   if (!product || product.type !== "cabinet") return false;
   if (product.parameters.constructionOptions?.wallShelf) {
@@ -11187,6 +11283,7 @@ function projectDocument(snapshot = projectSnapshot()) {
     activeConnectionId: selected.connectionId,
     settings: { ...snapshot.settings, ...extra(projectResources.settingsExtensions) },
     products,
+    ...(snapshot.countertop ? { countertop: snapshot.countertop } : {}),
     diagnostics: [...activeExternal(projectResources.diagnostics, operations), ...lostTargets(operations, liveParts())],
     ...extra(projectResources.extensions),
   };
@@ -11219,6 +11316,29 @@ byId("save").onclick = () => {
     byId("resource-status").className = "error";
   }
 };
+function startNewProject() {
+  if (!window.confirm("Створити порожній проєкт? Незбережені зміни поточного проєкту буде втрачено.")) return false;
+  closeWizard();
+  products.splice(0, products.length);
+  projectResources = createProjectResources();
+  if (typeof countertopPanel !== "undefined") countertopPanel.refresh(true);
+  writeSheetSettings({ sheet: "2800x2070", kerf: 4, edgeThickness: 2 });
+  focusedDrilling = null;
+  cutPlanResult = [];
+  cutPlanSignature = "";
+  byId("resource-cut").replaceChildren();
+  byId("resource-status").textContent = "";
+  clearProductForm();
+  voiceDraft = null;
+  byId("voice-draft-fields").hidden = true;
+  clearVoiceSetDraft();
+  undoHistory.reset();
+  renderResourceControls();
+  liftControls.refreshStorage();
+  selectItem(null);
+  return true;
+}
+
 byId("load").onclick = () => byId("file").click();
 byId("file").onchange = async (event) => {
   const file = event.target.files?.[0];
@@ -11230,7 +11350,7 @@ byId("file").onchange = async (event) => {
     const importedPartIds = new Map();
     const importedConnectionIds = new Map();
     if (data.format !== "furnix.project") throw new Error("Невідомий формат проєкту.");
-    if ([2, 3, 4, 5].includes(data.version) && Array.isArray(data.products) && data.products.length) {
+    if ([2, 3, 4, 5].includes(data.version) && Array.isArray(data.products)) {
       if (data.settings !== undefined && (
         !["2800x2070", "2750x1830", "2440x1220"].includes(data.settings.sheet) ||
         !Number.isFinite(data.settings.kerf) || data.settings.kerf < 0 || data.settings.kerf > 12 ||
@@ -11447,6 +11567,20 @@ byId("file").onchange = async (event) => {
       planExtensions: collectExtensions(data.resources?.assemblyPlan, KNOWN_KEYS.plan, data.version),
       settingsExtensions: collectExtensions(data.settings, KNOWN_KEYS.settings, data.version),
     };
+    const countertop = data.version === 5
+      ? structuredClone(data.countertop ?? preserved.extensions.find(([key]) => key === "countertop")?.[1])
+      : undefined;
+    if (countertop !== undefined) {
+      const error = countertopError(countertop);
+      if (error) throw new Error(`Стільниця: ${error}`);
+      if (countertop.installation?.mode === "supports") {
+        for (const support of countertop.installation.supports) {
+          support.productId = importedIds.get(support.productId) ?? null;
+        }
+        updateCountertopElevation(countertop, imported);
+      }
+      preserved.extensions = preserved.extensions.filter(([key]) => key !== "countertop");
+    }
     // A preview of the previous project must not survive into the opened one.
     if (typeof wizardSession !== "undefined") closeWizard();
     products.splice(0, products.length, ...imported);
@@ -11488,32 +11622,17 @@ byId("file").onchange = async (event) => {
         targetPartId: importedPartIds.get(operation.productId)?.get(operation.targetPartId) || operation.targetPartId,
       }));
     } else {
-      projectResources = {
-        id: `project-${Date.now()}`,
-        revision: 0,
-        history: [],
-        cutSettings: { trim: 10, minRemnant: 300, machineLength: 0, machineWidth: 0 },
-        collisionSettings: defaultCollisionSettings(),
-        environmentZones: [],
-        assemblyPlan: defaultAssemblyPlan(),
-        supplierProfile: defaultSupplierProfile(),
-        estimates: [],
-        liftCalculations: [],
-        liftSpecificationItems: [],
-        remnants: [],
-        materials: defaultMaterialCatalog(),
-        supplierProfiles: [],
-        importedPrices: {},
-        hardwareTemplates: [],
-      };
+      projectResources = createProjectResources();
     }
     Object.assign(projectResources, preserved, {
+      countertop: structuredClone(countertop),
       diagnostics: (data.version === 5 ? data.diagnostics : [])
         .filter((item) => item.code === "EXTERNAL_DEPENDENCY")
         .map((item) => ({ ...item, productId: importedIds.get(item.productId) || item.productId })),
     });
+    if (typeof countertopPanel !== "undefined") countertopPanel.refresh(true);
     selected = {
-      productId: importedIds.get(data.activeProductId) || products[0].id,
+      productId: importedIds.get(data.activeProductId) ?? products[0]?.id ?? null,
       partId: null,
       connectionId: importedConnectionIds.get(data.activeConnectionId) || null,
       hardwareComponentId: null,
@@ -11849,6 +11968,25 @@ const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 let sketchMode = null;
 let cornerDrag = null;
+const cornerDragControls = document.createElement("div");
+cornerDragControls.id = "corner-drag-controls";
+cornerDragControls.innerHTML = `
+  <button type="button" id="corner-drag-cancel" aria-describedby="corner-drag-status" disabled>Скасувати перетягування</button>
+  <span id="corner-drag-status" role="status">Почніть перетягувати кут корпуса.</span>`;
+viewport.append(cornerDragControls);
+const cornerCancelButton = byId("corner-drag-cancel");
+cornerCancelButton.addEventListener("click", () => finishCornerDrag(null, true));
+cornerCancelButton.addEventListener("keydown", (event) => {
+  if (!cornerDrag || (event.key !== "Enter" && event.key !== " ")) return;
+  event.preventDefault();
+  finishCornerDrag(null, true);
+});
+
+function syncCornerDragControls(message) {
+  cornerCancelButton.disabled = !cornerDrag;
+  byId("corner-drag-status").textContent = message;
+}
+
 const cornerHandles = cabinetCornerSigns.map(signs => {
   const handle = document.createElement("button");
   handle.type = "button";
@@ -11875,6 +12013,7 @@ function positionCornerHandles() {
   const product = selectedProduct();
   // A preview shows a draft, so the handles of the cabinet still in the project are hidden.
   const visible = activeView === "3d" && product?.type === "cabinet" && !sketchMode?.isDrawing() && !wizardSession;
+  cornerDragControls.hidden = !visible && !cornerDrag;
   const width = viewport.clientWidth, height = viewport.clientHeight;
   const shown = cornerDrag?.preview && cornerDrag.product === product ? { ...product, ...cornerDrag.preview } : product;
   for (const { handle, signs } of cornerHandles) {
@@ -11910,6 +12049,8 @@ function beginCornerDrag(event, handle, signs) {
   };
   handle.setPointerCapture(event.pointerId);
   controls.enabled = false;
+  syncCornerDragControls("Відпустіть вказівник над кнопкою або натисніть Enter.");
+  cornerCancelButton.focus({ preventScroll: true });
 }
 
 function applyCornerResize(drag, event) {
@@ -11956,9 +12097,13 @@ function queueCornerResize(event) {
 function finishCornerDrag(event, cancelled = false) {
   const drag = cornerDrag;
   if (!drag || (event && drag.pointerId !== event.pointerId)) return;
+  if (event?.type === "pointerup" && cornerCancelButton.contains(document.elementFromPoint(event.clientX, event.clientY))) {
+    cancelled = true;
+  }
   if (drag.frame !== null) cancelAnimationFrame(drag.frame);
   if (!cancelled) applyCornerResize(drag, event);
   cornerDrag = null;
+  syncCornerDragControls(cancelled ? "Зміну розмірів скасовано." : "Почніть перетягувати кут корпуса.");
   controls.enabled = drag.controlsEnabled;
   if (drag.handle.hasPointerCapture(drag.pointerId)) drag.handle.releasePointerCapture(drag.pointerId);
   let refusal = null;
@@ -12380,6 +12525,7 @@ byId("resource-restore").addEventListener("click", () => {
       drawerSelections: saved.drawerSelections || [],
     });
     draft.diagnostics = [];
+    draft.countertop = snapshot.countertop ?? null;
     draft.settings = structuredClone(snapshot.settings);
   }, (errors) => {
     byId("resource-status").className = "error";
@@ -12393,7 +12539,7 @@ byId("resource-restore").addEventListener("click", () => {
     ...product.hardwareComponents.map((component) => component.id),
   ]).map((id) => Number(id.match(/^[a-z]+-(\d+)$/)?.[1]) || 0);
   serial = Math.max(serial, ...numericIds);
-  selected = { productId: products[0].id, partId: null, connectionId: null, hardwareComponentId: null };
+  selected = { productId: products[0]?.id ?? null, partId: null, connectionId: null, hardwareComponentId: null };
   cutPlanResult = [];
   cutPlanSignature = "";
   byId("resource-cut").replaceChildren();

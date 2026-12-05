@@ -3,7 +3,7 @@ import { legacyPanelId, layoutPanelObjects, panelSlots } from './panel-identity.
 
 const keys = text => new Set(text.split(' '));
 export const KNOWN_KEYS = Object.freeze({
-  project: keys('format version projectId revision history resources activeProductId activeConnectionId settings products parameters diagnostics'),
+  project: keys('format version projectId revision history resources activeProductId activeConnectionId settings products countertop parameters diagnostics'),
   resources: keys('cutSettings collisionSettings environmentZones assemblyPlan materials remnants supplierProfile liftCalculations liftSpecificationItems estimates supplierProfiles importedPrices hardwareTemplates drawerSelections'),
   plan: keys('operations'),
   settings: keys('sheet kerf edgeThickness'),
@@ -109,6 +109,10 @@ function downgradeProduct(product, losses) {
 export function exportV4(document, liveParts, { excludeLost = false } = {}) {
   const data = structuredClone(document);
   const losses = [];
+  if (data.countertop) {
+    losses.push('Контур стільниці не переноситься у формат v4.');
+    delete data.countertop;
+  }
   const operations = data.resources.assemblyPlan?.operations || [];
   const blockers = lostTargets(operations, liveParts).map(item => ({
     ...item, name: operations.find(operation => operation.id === item.operationId).name,

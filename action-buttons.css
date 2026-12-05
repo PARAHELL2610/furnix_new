@@ -1,0 +1,55 @@
+/* Keep the action's background color and geometry. Only the lighting changes. */
+:is(
+  button,
+  input:is([type="button"], [type="submit"], [type="reset"]),
+  .window-menu > summary,
+  .calculator-menu > summary
+) {
+  --key-lighting: linear-gradient(to bottom,
+    rgb(255 255 255 / 27%) 0%,
+    rgb(255 255 255 / 12%) 24%,
+    transparent 53%,
+    rgb(0 0 0 / 24%) 100%);
+  --key-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 30%),
+    inset 0 -2px 0 rgb(0 0 0 / 24%),
+    0 2px 2px rgb(0 0 0 / 30%);
+
+  /* Local themes set colors with the background shorthand, including on hover. */
+  background-image: var(--key-lighting) !important;
+  box-shadow: var(--key-shadow) !important;
+}
+
+:is(
+  button,
+  input:is([type="button"], [type="submit"], [type="reset"]),
+  .window-menu > summary,
+  .calculator-menu > summary
+):active:not(:disabled) {
+  --key-lighting: linear-gradient(to bottom,
+    rgb(0 0 0 / 25%) 0%,
+    rgb(255 255 255 / 7%) 36%,
+    transparent 64%,
+    rgb(0 0 0 / 13%) 100%);
+  --key-shadow:
+    inset 0 2px 3px rgb(0 0 0 / 33%),
+    inset 0 -1px 0 rgb(255 255 255 / 9%),
+    0 1px 1px rgb(0 0 0 / 17%);
+}
+
+:is(
+  button,
+  input:is([type="button"], [type="submit"], [type="reset"]),
+  .window-menu > summary,
+  .calculator-menu > summary
+):focus-visible {
+  outline: 2px solid #b9f4ff !important;
+  outline-offset: -2px !important;
+}
+
+:is(button, input:is([type="button"], [type="submit"], [type="reset"])):disabled {
+  --key-lighting: linear-gradient(rgb(255 255 255 / 5%), rgb(0 0 0 / 9%));
+  --key-shadow: inset 0 1px 0 rgb(255 255 255 / 8%);
+  opacity: .48 !important;
+  cursor: not-allowed;
+}
