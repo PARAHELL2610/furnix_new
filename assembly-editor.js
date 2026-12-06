@@ -15,6 +15,7 @@ import { createPrecisionPanel } from './precision-ui.mjs';
 import { buildPrecisionBom } from './precision-bom.mjs';
 import { calculateHardwareBom, syncHardwareBom, validHardwareSelection, validateHardwareRules, projectHardwareBom } from './hardware-bom-engine.mjs';
 import { createInterfaceBomPanel } from './interface-bom.mjs';
+import { mountReferenceCatalog, remapReferenceLinks } from './reference-catalog.mjs';
 import { createHardwareBomPanel } from './hardware-bom-ui.mjs';
 import { createUniversalExportPanel } from './universal-export-ui.mjs';
 import { createManufacturingPanel } from './manufacturing/ui.mjs';
@@ -1207,6 +1208,14 @@ const hingePanel = createHingePanel(document, {
   },
 });
 byId("construction-options").prepend(hingePanel.section);
+const referenceCatalogPanel =
+  mountReferenceCatalog(document, {
+    getSelected: selectedProduct,
+    getParts: getProductParts,
+    partLabel,
+    update: (product, referenceLinks) => applyPanelParameters(product, { ...product.parameters, referenceLinks }),
+  });
+byId("construction-options").prepend(referenceCatalogPanel);
 const aventosHardwarePanel = mountAventosPlanner(byId("construction-options"));
 document.body.append(hingePanel.drilling);
 refreshHingeUi = () => {
@@ -1490,6 +1499,7 @@ const interfaceBomPanel = createInterfaceBomPanel(document, {
   getParts: getProductParts,
   getDrawerBom: () => projectHardwareBom(products),
   getResources: () => projectResources,
+  getReferenceCards: referenceCatalogPanel.getCards,
   download: downloadFile,
 });
 const exportV4Panel = createExportV4Panel();
@@ -3787,6 +3797,7 @@ function drawModel(parts = new Map()) {
   if (typeof applyXrayState === "function" && typeof xrayState !== "undefined") applyXrayState(modelGroup, xrayState);
   updateProjectSpecification();
   if (typeof interfaceBomPanel !== "undefined") interfaceBomPanel.refreshInterfaceBom();
+  if (typeof referenceCatalogPanel !== "undefined") referenceCatalogPanel.refresh();
   syncConstructionOptionsUi();
   renderFacadeSketch();
   const supportWarning = projectResources.countertop?.installation?.mode === "supports"
@@ -4863,6 +4874,7 @@ byId("price-list-results").addEventListener("click", (event) => {
 });
 loadPriceListIndex();
 loadAdditionalHardwareCatalogs();
+referenceCatalogPanel.load().then(() => interfaceBomPanel.refreshInterfaceBom());
 
 function readResourceForm() {
   const form = byId("resource-form");
@@ -11030,6 +11042,7 @@ byId("assembly-duplicate").addEventListener("click", () => {
     return { ...part, id };
   });
   const copiedComponentIds = new Map();
+  remapReferenceLinks(product, clone, copiedDetailIds);
   clone.hardwareComponents = (product.hardwareComponents || []).map((component) => {
     const id = `hardware-${++serial}`;
     copiedComponentIds.set(component.id, id);
@@ -11453,6 +11466,7 @@ byId("file").onchange = async (event) => {
             if (targetPart) partIdMap.set(sourcePart.id, targetPart.id);
           }
           const hardwareIds = new Map();
+          if (item.parameters.referenceLinks) remapReferenceLinks(item, importedProduct, partIdMap);
           if ([3, 4, 5].includes(data.version)) {
             if (!Array.isArray(item.hardwareComponents) || item.hardwareComponents.length > 2000 ||
                 !item.hardwareComponents.every(validHardwareComponent)) {

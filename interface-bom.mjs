@@ -1,6 +1,7 @@
 import { partLabel } from './part-labels.mjs';
 import { describeGroove, drawerBottomGrooves } from './drawer-grooves.mjs';
 import {hardwareKinds} from './hardware-catalog.mjs';
+import {referenceBomRows} from './reference-catalog.mjs';
 
 const sections = [
   ['panelParts', 'Панельні деталі'],
@@ -13,12 +14,13 @@ const sections = [
 const text = value => value == null ? '' : String(value);
 const esc = value => text(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-export function buildInterfaceBom({ products = [], getParts, drawerBom = null, resources = {} }) {
+export function buildInterfaceBom({ products = [], getParts, drawerBom = null, resources = {}, referenceCards }) {
   const bom = { format: 'furnix.unified-bom', version: 1, status: 'UNVERIFIED', sections: Object.fromEntries(sections.map(([key]) => [key, []])), issues: [] };
   const productNames = new Map(products.map(p => [p.id, p.name]));
   for (const product of products) {
     if (product.type !== 'cabinet') continue;
     const parts = getParts(product) || [];
+    for (const row of referenceBomRows(product, parts, referenceCards)) bom.sections[row.section].push(row);
     const materialTotals = new Map();
     for (const part of parts) {
       bom.sections.panelParts.push({section:'panelParts',name:partLabel(part.name),manufacturer:'',article:'',quantity:1,unit:'pcs',productId:product.id,nodeId:part.id,dimensions:[part.length,part.width,part.thickness].join(' × '),source:part.ruleSource || 'FURNIX geometry',status:'UNVERIFIED'});
@@ -85,7 +87,7 @@ export function createInterfaceBomPanel(document, api) {
   const root=document.createElement('details');root.id='interface-bom-panel';
   root.innerHTML='<summary>Єдина специфікація BOM · UNVERIFIED</summary><p id="interface-bom-status" role="status"></p><label>Постачальник<select id="interface-bom-supplier"><option value="">Усі постачальники</option></select></label><div class="interface-bom-actions"><button type="button" id="interface-bom-json">BOM JSON</button><button type="button" id="interface-bom-csv">BOM CSV (Excel)</button></div><div id="interface-bom-sections"></div>';
   const refresh=()=>{
-    const bom=buildInterfaceBom({products:api.getProducts(),getParts:api.getParts,drawerBom:api.getDrawerBom(),resources:api.getResources()});
+    const bom=buildInterfaceBom({products:api.getProducts(),getParts:api.getParts,drawerBom:api.getDrawerBom(),resources:api.getResources(),referenceCards:api.getReferenceCards?.()});
     root.bom=bom;
     const status=root.querySelector('#interface-bom-status');
     status.textContent='Статус: '+bom.status+'. UNVERIFIED — потрібна перевірка правил. '+[...new Set(bom.issues)].join(' ');
