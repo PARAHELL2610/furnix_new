@@ -2,7 +2,7 @@ import { mountWorkspaceNavigation } from './workspace-navigation.mjs';
 import { precisionParts, validPrecisionConstruction } from './cad-precision-profile.mjs';
 import { rectangularPanelFrame } from './panel-frame.mjs';
 import { KNOWN_KEYS, activeExternal, collectExtensions, exportV4, externalDependencies, lostTargets, unknownParameters, validDiagnostics, withExtensions } from './project-format.mjs';
-import { countertopError, countertopPlacement } from './countertop.mjs';
+import { countertopCutoutVertices, countertopError, countertopPlacement } from './countertop.mjs';
 import { mountCountertopPanel } from './countertop-ui.mjs';
 import { prepareCandidate } from './project-transaction.mjs';
 import { evaluateGraph } from './dependency-graph.mjs';
@@ -821,7 +821,14 @@ windowStyle.textContent = `
   #hinge-operation-details{display:grid;grid-template-columns:max-content 1fr;gap:2px 8px;margin:6px 0;padding:8px;border:1px solid #ff7a5c}
   #hinge-operation-details dd{margin:0}
   #parameter-fields .btns{grid-column:1/-1;margin:7px 0 0}
-  #countertop-vertices{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:8px;background:#121d21;color:inherit;border:1px solid #52605f;border-radius:4px;font:inherit}
+  #countertop-panel textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:8px;background:#121d21;color:inherit;border:1px solid #52605f;border-radius:4px;font:inherit}
+  #countertop-plan{position:absolute;inset:0;z-index:3;display:grid;grid-template-rows:minmax(0,1fr) auto;background:#132033;padding:12px}
+  #countertop-plan[hidden]{display:none}
+  #countertop-plan svg{width:100%;height:100%;touch-action:none}
+  #countertop-plan [data-vertex]{fill:#ffd28b;cursor:grab}
+  #countertop-plan [data-vertex].selected{fill:#fff;stroke:#84ded4;stroke-width:6}
+  #countertop-panel [data-edge-segments]{display:grid;gap:4px;margin:6px 0}
+  #countertop-panel [data-profile-preview] svg{width:100%;max-height:140px}
   #countertop-panel .countertop-close{display:flex;align-items:center;gap:7px}
   #countertop-panel .countertop-close input{width:auto;margin:0}
   #countertop-supports{max-height:160px;overflow:auto}
@@ -982,6 +989,7 @@ toolbar.innerHTML = `
   <button type="button" id="undo" class="history-arrow" disabled aria-label="Скасувати" title="Скасувати (Ctrl+Z)">↶</button>
   <button type="button" id="redo" class="history-arrow" disabled aria-label="Повторити" title="Повторити (Ctrl+Y)">↷</button>
   <button type="button" data-action="update" class="primary">Оновити модель</button>
+  <button type="button" id="countertop-toolbar" data-workspace-section="countertop" aria-controls="workspace-section-countertop">Стільниця</button>
   <button type="button" data-action="csv">Деталі CSV</button>
   <span id="document-title"></span>
 `;
@@ -1506,12 +1514,24 @@ const exportV4Panel = createExportV4Panel();
 const countertopPanel = mountCountertopPanel(document, {
   get: () => projectResources.countertop,
   getCabinets: () => countertopCabinets(products),
+  getMaterials: () => [
+    ...projectResources.materials,
+    ...[...referenceCatalogPanel.getCards().values()].filter(card => card.category === 'materials'),
+  ],
   save: (part) => {
     if (!commitEdit((draft) => { draft.countertop = part; }, refuseByThrowing)) return;
     renderModel();
     frameAssembly();
   },
-  showView: (view) => setView(view),
+  showView: (view) => {
+    countertopPanel.setView(view);
+    if (view === '3d') setView('3d');
+    renderModel({checks:false});
+  },
+  leave: () => workspaceNavigation.select('project'),
+  previewChanged: () => {
+    if (countertopPanel.previewActive) renderModel({checks:false});
+  },
 });
 const workspaceNavigation = mountWorkspaceNavigation({
   document, main, sidebar,
@@ -1535,7 +1555,13 @@ const workspaceNavigation = mountWorkspaceNavigation({
     { id: "unified-bom", labelledBy: "library-menu-unified-bom", nodes: [interfaceBomPanel] },
   ],
   onSelect: (id) => {
-    if (id === "countertop") countertopPanel.refresh();
+    const wasPreviewing = countertopPanel.previewActive;
+    countertopPanel.previewActive = id === "countertop";
+    if (id === "countertop") {
+      countertopPanel.refresh();
+      countertopPanel.setView('top');
+    } else countertopPanel.setView(null);
+    if (wasPreviewing !== countertopPanel.previewActive) renderModel({checks:false});
     if (id === "universal") universalExportPanel.refreshUniversal();
     if (id === "export-v4") exportV4Panel.refreshExport();
     if (id === "manufacturing") manufacturingPanel.refreshManufacturing();
@@ -1551,13 +1577,15 @@ const workspaceNavigation = mountWorkspaceNavigation({
     }
   },
 });
-menuBar.addEventListener("click", event => {
+function selectWorkspaceSection(event) {
   const entry = event.target.closest("[data-workspace-section]");
   if (!entry) return;
   closeCalculatorPanels();
   workspaceNavigation.select(entry.dataset.workspaceSection);
   entry.closest(".window-menu")?.querySelector("summary")?.focus();
-});
+}
+menuBar.addEventListener("click", selectWorkspaceSection);
+toolbar.addEventListener("click", selectWorkspaceSection);
 byId("source-panel-external").hidden = false;
 for (const id of ["resource-settings", "collision-settings", "assembly-plan"]) byId(id).open = true;
 panel.hidden = true;
@@ -1569,7 +1597,7 @@ camera.position.set(3.6, 2.9, 4.5);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.domElement.id = "assembly-canvas";
-viewport.replaceChildren(renderer.domElement);
+viewport.replaceChildren(renderer.domElement, countertopPanel.plan);
 // Fixed views (front/top/left) use an orthographic camera; "3d" returns to the perspective one.
 const orthoCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 1000);
 let activeCamera = camera;
@@ -3706,9 +3734,19 @@ function drawCountertop(part) {
     else shape.lineTo(x / 1000, -z / 1000);
   });
   shape.closePath();
+  for (const cutout of part.cutouts || []) {
+    const hole = new THREE.Path();
+    for (const [index, [x, z]] of countertopCutoutVertices(cutout).entries()) {
+      if (index === 0) hole.moveTo(x / 1000, -z / 1000);
+      else hole.lineTo(x / 1000, -z / 1000);
+    }
+    hole.closePath();
+    shape.holes.push(hole);
+  }
   const geometry = new THREE.ExtrudeGeometry(shape, { depth: part.thickness / 1000, bevelEnabled: false });
   geometry.rotateX(-Math.PI / 2);
-  const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: 0x7bbab2, roughness: 0.75 }));
+  const color = /^#[0-9a-f]{6}$/i.test(part.material?.color) ? part.material.color : 0x7bbab2;
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color, roughness: 0.75 }));
   mesh.name = "Стільниця";
   mesh.position.y = part.elevation / 1000;
   mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geometry), new THREE.LineBasicMaterial({ color: 0x234d4b })));
@@ -3756,7 +3794,9 @@ function drawModel(parts = new Map()) {
       }
     }
   }
-  if (projectResources.countertop) drawCountertop(projectResources.countertop);
+  const slab = typeof countertopPanel !== 'undefined' && countertopPanel.previewActive
+    ? countertopPanel.preview().part : projectResources.countertop;
+  if (slab) drawCountertop(slab);
   for (const zone of projectResources.environmentZones) {
     const color = highlightedEnvironmentZoneIds.has(zone.id) ? 0xff625d :
       zone.type === "ventilation" ? 0xffbd59 :
@@ -4874,7 +4914,10 @@ byId("price-list-results").addEventListener("click", (event) => {
 });
 loadPriceListIndex();
 loadAdditionalHardwareCatalogs();
-referenceCatalogPanel.load().then(() => interfaceBomPanel.refreshInterfaceBom());
+referenceCatalogPanel.load().then(() => {
+  interfaceBomPanel.refreshInterfaceBom();
+  countertopPanel.refresh();
+});
 
 function readResourceForm() {
   const form = byId("resource-form");

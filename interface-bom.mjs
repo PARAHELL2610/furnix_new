@@ -2,6 +2,8 @@ import { partLabel } from './part-labels.mjs';
 import { describeGroove, drawerBottomGrooves } from './drawer-grooves.mjs';
 import {hardwareKinds} from './hardware-catalog.mjs';
 import {referenceBomRows} from './reference-catalog.mjs';
+import {countertopEdgeLengths, countertopNetDimensions} from './countertop.mjs';
+import {readCountertopProfiles} from './countertop-profiles.mjs';
 
 const sections = [
   ['panelParts', 'Панельні деталі'],
@@ -17,6 +19,21 @@ const esc = value => text(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 export function buildInterfaceBom({ products = [], getParts, drawerBom = null, resources = {}, referenceCards }) {
   const bom = { format: 'furnix.unified-bom', version: 1, status: 'UNVERIFIED', sections: Object.fromEntries(sections.map(([key]) => [key, []])), issues: [] };
   const productNames = new Map(products.map(p => [p.id, p.name]));
+  if (resources.countertop) {
+    const slab = resources.countertop;
+    const {width, depth, area} = countertopNetDimensions(slab.vertices, slab.cutouts);
+    const dimensions = [width, depth, slab.thickness].join(' × ') + ' мм';
+    const item = {productId:'', nodeId:'countertop', manufacturer:'', article:slab.material?.article || '', status:'DRAFT'};
+    bom.sections.panelParts.push({...item, section:'panelParts', name:'Стільниця · ' + dimensions,
+      quantity:1, unit:'pcs', dimensions, source:'Контур стільниці'});
+    if (slab.material) bom.sections.materialsAndEdges.push({...item, section:'materialsAndEdges',
+      name:slab.material.name, quantity:area / 1e6, unit:'m²', source:'Стільниця · чиста площа'});
+    const profiles = new Map(readCountertopProfiles().map(profile => [profile.id, profile.name]));
+    for (const [id, length] of Object.entries(countertopEdgeLengths(slab.vertices, slab.edgeAssignments).byProfile)) {
+      bom.sections.profiles.push({...item, section:'profiles', article:'', name:profiles.get(id) || id,
+        quantity:length, unit:'mm', source:'Стільниця · зовнішні торці', status:'UNVERIFIED'});
+    }
+  }
   for (const product of products) {
     if (product.type !== 'cabinet') continue;
     const parts = getParts(product) || [];

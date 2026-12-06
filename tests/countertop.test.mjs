@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import { countertopDimensions, countertopError, countertopPlacement, parseCountertopVertices } from '../countertop.mjs';
+import { countertopDimensions, countertopError, countertopPlacement, parseCountertopVertices,
+  countertopNetDimensions, countertopMass } from '../countertop.mjs';
+import { buildInterfaceBom } from '../interface-bom.mjs';
 import { createEditor } from './support/editor-harness.mjs';
 
 const countertop = {
@@ -26,6 +28,30 @@ test('invalid thickness, crossings, touches, repeated points and zero area are r
   assert.match(check([[0, 0], [100, 0], [100, 100], [50, 0], [0, 100]]), /торкаються/);
   assert.match(check([[0, 0], [100, 0], [100, 0], [0, 100]]), /нульову довжину/);
   assert.match(check([[0, 0], [100, 0], [200, 0]]), /Площа/);
+});
+
+test('cutouts may not touch, overlap or cross a concave countertop boundary', () => {
+  const hole = {id:'sink', type:'rectangle', x:100, z:100, width:200, depth:200};
+  const withHoles = cutouts => ({...countertop, cutouts});
+  assert.equal(countertopError(withHoles([hole])), '');
+  assert.match(countertopError(withHoles([{...hole, x:0}])), /дотику/);
+  const crossesNotch = {id:'notch', type:'polygon', vertices:[[500,1200],[1200,500],[500,500]]};
+  assert.match(countertopError(withHoles([crossesNotch])), /всередині/);
+  const touching = {id:'hob', type:'polygon', vertices:[[300,150],[400,150],[400,250],[300,250]]};
+  assert.match(countertopError(withHoles([hole,touching])), /торкаються/);
+});
+
+test('countertop contributes net area and edge lengths to the draft BOM', () => {
+  const material = {name:'Material', article:'TEST', densityKgM3:700};
+  const part = {...countertop, material, edgeAssignments:{'edge-1':'straight'},
+    cutouts:[{id:'sink',type:'rectangle',x:100,z:100,width:200,depth:200}]};
+  assert.equal(countertopNetDimensions(part.vertices, part.cutouts).area, 2179600);
+  assert.ok(Math.abs(countertopMass(part,material).massKg - 57.97736) < 1e-8);
+  const bom = buildInterfaceBom({resources:{countertop:part}});
+  assert.equal(bom.sections.panelParts[0].quantity, 1);
+  assert.equal(bom.sections.materialsAndEdges[0].quantity, 2.1796);
+  assert.equal(bom.sections.profiles[0].quantity, 2400);
+  assert.equal(bom.sections.operations.length, 0);
 });
 
 test('countertop transactions, native revisions and downgrade preserve the production boundary', async () => {

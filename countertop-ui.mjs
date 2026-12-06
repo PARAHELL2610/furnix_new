@@ -1,26 +1,67 @@
-import { countertopDimensions, countertopError, countertopPlacement, parseCountertopVertices } from './countertop.mjs';
+import { countertopDimensions, countertopError, countertopPlacement, parseCountertopVertices,
+  countertopNetDimensions, countertopMass, countertopEdgeSegments, countertopEdgeLengths,
+  countertopCutoutVertices } from './countertop.mjs';
+import { readCountertopProfiles, countertopProfileCompatibility,
+  countertopProfileSvg } from './countertop-profiles.mjs';
 
-export function mountCountertopPanel(document, { get, getCabinets, save, showView }) {
+export function mountCountertopPanel(document, { get, getCabinets, getMaterials = () => [], save, showView, leave, previewChanged }) {
   const panel = document.createElement('section');
   panel.id = 'countertop-panel';
-  panel.innerHTML = `
-    <h3>Контур стільниці</h3>
-    <p class="note">Клацніть на плані або введіть вершини по черзі. Один рядок — координати X і Z через пробіл, у міліметрах.</p>
-    <svg viewBox="-200 -200 3400 2600" role="img" aria-label="План контуру стільниці"
-      style="display:block;width:100%;min-height:180px;background:#101b2a;border:1px solid #53697c;cursor:crosshair">
+  const plan = document.createElement('section');
+  plan.id = 'countertop-plan';
+  plan.hidden = true;
+  plan.innerHTML = `
+    <svg viewBox="-200 -200 3400 2600" role="group" aria-label="План контуру стільниці">
       <defs><pattern id="countertop-grid" width="100" height="100" patternUnits="userSpaceOnUse">
         <path d="M 100 0 H 0 V 100" fill="none" stroke="#30455b" vector-effect="non-scaling-stroke"/>
       </pattern></defs>
       <rect x="-20000" y="-20000" width="40000" height="40000" fill="url(#countertop-grid)"/>
       <path d="M -20000 0 H 20000 M 0 -20000 V 20000" stroke="#7595ae" vector-effect="non-scaling-stroke"/>
-      <polygon data-saved fill="#3ba5a4" fill-opacity="0.35" stroke="#84ded4" stroke-width="2" vector-effect="non-scaling-stroke"/>
+      <path data-saved fill="#3ba5a4" fill-rule="evenodd" fill-opacity="0.35" stroke="#84ded4" stroke-width="2" vector-effect="non-scaling-stroke"/>
       <polyline data-draft fill="none" stroke="#ffd28b" stroke-width="2" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>
-      <circle data-start r="25" fill="#ffd28b" visibility="hidden"/>
+      <path data-draft-holes fill="none" stroke="#ffd28b" stroke-width="2" vector-effect="non-scaling-stroke"/>
+      <g data-vertices></g>
     </svg>
-    <p class="note">X — праворуч, Z — униз. Крок сітки 100 мм.</p>
+    <p class="note">X — праворуч, Z — униз. Сітка 100 мм. Клацніть, щоб додати вершину, або перетягніть наявну.</p>
+  `;
+  panel.innerHTML = `
+    <h3>Контур стільниці</h3>
+    <div class="btns" id="countertop-views" role="group" aria-label="Вигляд стільниці">
+      <button type="button" data-view="top" aria-pressed="true">Вигляд зверху</button>
+      <button type="button" data-view="3d" aria-pressed="false">Показати в 3D</button>
+    </div>
+    <button type="button" data-leave>До проєкту</button>
+    <details class="countertop-node" open><summary>Стільниця</summary>
+    <details class="countertop-node" open><summary>Контур і вершини</summary>
+    <div data-vertex-buttons role="group" aria-label="Вершини контуру"></div>
+    <p class="note">Один рядок — координати X і Z через пробіл.</p>
     <label>Вершини X Z, мм<textarea id="countertop-vertices" rows="6" spellcheck="false"></textarea></label>
     <label class="countertop-close"><input id="countertop-closed" type="checkbox"> Замкнути контур</label>
+    <label>Внутрішні вирізи<textarea id="countertop-cutouts" rows="4" spellcheck="false" placeholder="rectangle,100,100,500,400"></textarea></label>
+    <p class="note">Один виріз у рядку: rectangle,X,Z,ширина,глибина або polygon;X Z;X Z;X Z.</p>
+    <p data-cutout-status role="status" aria-live="polite"></p>
+    </details>
+    <details class="countertop-node" open><summary>Товщина</summary>
     <label>Товщина, мм<input id="countertop-thickness" type="number" step="any" value="38"></label>
+    </details>
+    <details class="countertop-node" open><summary>Матеріал</summary>
+    <label>Матеріал<select id="countertop-material"><option value="">Матеріал не вибрано</option></select></label>
+    <p data-material-info></p>
+    <label>Густина за паспортом, кг/м³ <input id="countertop-density" type="number" min="0" step="any"></label>
+    <p data-mass-info></p>
+    </details>
+    <details class="countertop-node" open><summary>Обробка торців</summary>
+    <label>Профіль для сегмента або всього периметра<select id="countertop-profile"></select></label>
+    <div data-profile-preview></div>
+    <div data-profile-status role="status" aria-live="polite"></div>
+    <div data-edge-segments></div>
+    <div class="btns">
+      <button type="button" data-profile-all>Застосувати до всього периметра</button>
+      <button type="button" data-profile-clear aria-describedby="countertop-clear-profile-status">Зняти обробку з усіх торців</button>
+    </div>
+    <p id="countertop-clear-profile-status" class="note"></p>
+    </details>
+    <details class="countertop-node" open><summary>Висота та опори</summary>
     <label>Режим встановлення
       <select id="countertop-mode">
         <option value="manual">Ручна висота</option>
@@ -29,22 +70,27 @@ export function mountCountertopPanel(document, { get, getCabinets, save, showVie
     </label>
     <label id="countertop-manual">Висота нижньої площини, мм<input id="countertop-elevation" type="number" step="any" value="0"></label>
     <fieldset id="countertop-supports" hidden><legend>Шафи-опори</legend><div data-cabinets></div></fieldset>
+    </details>
+    </details>
     <p data-measurements></p>
     <p data-position></p>
     <p data-support-status role="status" aria-live="polite"></p>
     <p data-message role="status" aria-live="polite"></p>
     <div class="btns">
       <button type="button" class="primary" data-save>Застосувати контур</button>
-      <button type="button" data-view="top">Вигляд зверху</button>
-      <button type="button" data-view="3d">Показати в 3D</button>
+      <button type="button" class="danger" data-remove aria-describedby="countertop-remove-status">Видалити контур</button>
     </div>
+    <p id="countertop-remove-status" class="note"></p>
     <p class="note">Стільниця зберігається у файлі проєкту. Виробничі файли містять лише підтримувані деталі.</p>
   `;
-  const svg = panel.querySelector('svg');
+  const svg = plan.querySelector('svg');
   const saved = svg.querySelector('[data-saved]');
   const draft = svg.querySelector('[data-draft]');
-  const start = svg.querySelector('[data-start]');
+  const draftHoles = svg.querySelector('[data-draft-holes]');
+  const markers = svg.querySelector('[data-vertices]');
+  const vertexButtons = panel.querySelector('[data-vertex-buttons]');
   const verticesInput = panel.querySelector('textarea');
+  const cutoutsInput = panel.querySelector('#countertop-cutouts');
   const closed = panel.querySelector('#countertop-closed');
   const thickness = panel.querySelector('#countertop-thickness');
   const elevation = panel.querySelector('#countertop-elevation');
@@ -56,9 +102,27 @@ export function mountCountertopPanel(document, { get, getCabinets, save, showVie
   const supportStatus = panel.querySelector('[data-support-status]');
   const message = panel.querySelector('[data-message]');
   const measurements = panel.querySelector('[data-measurements]');
+  const cutoutStatus = panel.querySelector('[data-cutout-status]');
+  const materialSelect = panel.querySelector('#countertop-material');
+  const materialInfo = panel.querySelector('[data-material-info]');
+  const massInfo = panel.querySelector('[data-mass-info]');
+  const densityInput = panel.querySelector('#countertop-density');
+  const profileSelect = panel.querySelector('#countertop-profile');
+  const profilePreview = panel.querySelector('[data-profile-preview]');
+  const profileStatus = panel.querySelector('[data-profile-status]');
+  const edgeSegments = panel.querySelector('[data-edge-segments]');
+  const saveButton = panel.querySelector('[data-save]');
+  const removeButton = panel.querySelector('[data-remove]');
   const format = new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 3 });
   let current;
   let cabinetSignature;
+  let selectedVertex = null;
+  let vertexSignature;
+  let drag = null;
+  let skipPlanClick = false;
+  let edgeAssignments = {};
+  let segmentCount;
+  let materialSignature;
 
   function updateMode() {
     manual.hidden = mode.value === 'supports';
@@ -67,6 +131,57 @@ export function mountCountertopPanel(document, { get, getCabinets, save, showVie
 
   function checkedSupports() {
     return [...cabinetList.querySelectorAll('input:checked')].map(input => input.value);
+  }
+
+  function parseCutouts() {
+    const lines = cutoutsInput.value.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+    return lines.map((line, index) => {
+      const id = `cutout-${index + 1}`;
+      if (/^polygon;/i.test(line)) {
+        return {id, type:'polygon', vertices:parseCountertopVertices(line.split(';').slice(1).join('\n'))};
+      }
+      const parts = line.split(line.includes(';') ? ';' : ',').map(value => value.trim());
+      if (parts[0]?.toLowerCase() !== 'rectangle' || parts.length !== 5) {
+        throw new Error(`Виріз ${index + 1}: очікується rectangle,X,Z,ширина,глибина.`);
+      }
+      const [, x, z, width, depth] = parts;
+      const values = [x, z, width, depth].map(value => Number(value.replace(',', '.')));
+      if ([x,z,width,depth].some(value => !value) || !values.every(Number.isFinite) || values[2] <= 0 || values[3] <= 0) {
+        throw new Error(`Виріз ${index + 1}: задайте коректні розміри.`);
+      }
+      return {id, type:'rectangle', x:values[0], z:values[1], width:values[2], depth:values[3]};
+    });
+  }
+
+  function getMaterialOptions() {
+    const materials = getMaterials();
+    const result = [];
+    for (const material of materials || []) {
+      const id = material.id || material.code || material.article;
+      if (!id) continue;
+      if (!result.some(item => item.id === id)) result.push({
+        id, article: material.article || material.sku || '',
+        name:material.name || material.title || id,
+        color: material.color,
+        factoryBlankArticle: material.factoryBlankArticle,
+        allowedProfileIds: material.allowedProfileIds,
+        densityKgM3:material.densityKgM3 ?? material.density,
+        densitySource:material.densitySource || material.source,
+        thicknesses:material.thicknesses || (Number.isFinite(material.thickness) ? [material.thickness] : []),
+        massPerM2ByThickness:material.massPerM2ByThickness || material.massPerM2ByThicknessKg,
+        massPerM2Source:material.massPerM2Source,
+        source:material.source,
+      });
+    }
+    const stored = get()?.material;
+    if (stored && !result.some(item => item.id === (stored.id || stored.article))) {
+      result.push({...stored, id:stored.id || stored.article});
+    }
+    return result;
+  }
+
+  function selectedMaterial() {
+    return getMaterialOptions().find(material => material.id === materialSelect.value) || null;
   }
 
   function renderCabinets(cabinets, checked) {
@@ -87,23 +202,190 @@ export function mountCountertopPanel(document, { get, getCabinets, save, showVie
   function drawPlan() {
     let vertices = [];
     try { vertices = parseCountertopVertices(verticesInput.value); } catch { /* Shown on apply. */ }
-    const accepted = get()?.vertices ?? [];
-    saved.setAttribute('points', accepted.map(point => point.join(',')).join(' '));
+    const acceptedPart = get();
+    const accepted = acceptedPart?.vertices ?? [];
+    const pathFor = points => points.length ? `M ${points.map(point => point.join(',')).join(' L ')} Z` : '';
+    const holePaths = holes => (holes || []).map(hole => pathFor(countertopCutoutVertices(hole))).join(' ');
+    saved.setAttribute('d', [pathFor(accepted), holePaths(acceptedPart?.cutouts)].join(' '));
+    try { draftHoles.setAttribute('d', holePaths(parseCutouts())); }
+    catch { draftHoles.setAttribute('d', ''); }
     const showDraft = !closed.checked || JSON.stringify(vertices) !== JSON.stringify(accepted);
     const path = closed.checked && vertices.length ? [...vertices, vertices[0]] : vertices;
     draft.setAttribute('points', showDraft ? path.map(point => point.join(',')).join(' ') : '');
-    start.setAttribute('visibility', showDraft && vertices.length ? 'visible' : 'hidden');
-    if (vertices.length) {
-      start.setAttribute('cx', vertices[0][0]);
-      start.setAttribute('cy', vertices[0][1]);
+    if (selectedVertex !== null && selectedVertex >= vertices.length) selectedVertex = null;
+    const vertexList = vertices.slice(0, 100);
+    const signature = JSON.stringify(vertexList);
+    if (signature !== vertexSignature) {
+      vertexSignature = signature;
+      vertexButtons.replaceChildren(...vertexList.map(([x, z], index) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = String(index + 1);
+        button.title = `Вершина ${index + 1}: ${x}, ${z} мм`;
+        button.addEventListener('click', () => selectVertex(index));
+        return button;
+      }));
     }
+    [...vertexButtons.children].forEach((button, index) => button.setAttribute('aria-pressed', String(index === selectedVertex)));
+    markers.replaceChildren(...vertexList.filter(point => point.every(Number.isFinite)).map(([x, z], index) => {
+      const circle = document.createElementNS(svg.namespaceURI, 'circle');
+      circle.setAttribute('cx', x);
+      circle.setAttribute('cy', z);
+      circle.setAttribute('r', 25);
+      circle.setAttribute('data-vertex', index);
+      circle.classList.toggle('selected', index === selectedVertex);
+      return circle;
+    }));
     const shown = [...vertices.slice(0, 100), ...accepted]
       .filter(point => point.every(value => Number.isFinite(value) && Math.abs(value) <= 20000));
     const left = Math.min(0, ...shown.map(point => point[0])) - 200;
     const top = Math.min(0, ...shown.map(point => point[1])) - 200;
     const right = Math.max(3000, ...shown.map(point => point[0])) + 200;
     const bottom = Math.max(2200, ...shown.map(point => point[1])) + 200;
-    svg.setAttribute('viewBox', `${left} ${top} ${right - left} ${bottom - top}`);
+    if (!drag) svg.setAttribute('viewBox', `${left} ${top} ${right - left} ${bottom - top}`);
+  }
+
+  function selectVertex(index) {
+    selectedVertex = index;
+    const rows = [...verticesInput.value.matchAll(/[^\r\n]+/g)].filter(row => row[0].trim());
+    const row = rows[index];
+    if (row) {
+      verticesInput.closest('details').open = true;
+      verticesInput.setSelectionRange(row.index, row.index + row[0].length);
+    }
+    drawPlan();
+  }
+
+  function draftPart() {
+    if (!closed.checked) throw new Error('Замкніть контур перед застосуванням.');
+    const checked = checkedSupports();
+    const cutouts = parseCutouts();
+    const material = materialForDraft();
+    const part = {
+      vertices: parseCountertopVertices(verticesInput.value),
+      cutouts,
+      material: material ? {...material} : null,
+      edgeAssignments: {...edgeAssignments},
+      thickness: thickness.valueAsNumber,
+      elevation: mode.value === 'supports' ? get()?.elevation ?? 0 : elevation.valueAsNumber,
+      installation: mode.value === 'supports'
+        ? {
+          mode: 'supports',
+          supports: getCabinets().filter(cabinet => checked.includes(cabinet.id))
+            .map(cabinet => ({ productId: cabinet.id, name: cabinet.name })),
+        }
+        : { mode: 'manual' },
+    };
+    const error = countertopError(part);
+    if (error) throw new Error(error);
+    for (const id of new Set(Object.values(part.edgeAssignments))) {
+      const profile = readCountertopProfiles().find(item => item.id === id);
+      const check = countertopProfileCompatibility(profile, material, part.thickness);
+      if (!check.compatible) throw new Error(check.reason);
+    }
+    return part;
+  }
+
+  function preview() {
+    try {
+      const part = draftPart();
+      const { elevation: height, warning } = countertopPlacement(part, getCabinets());
+      return { part: { ...part, elevation: height }, warning };
+    } catch (error) {
+      return { part: get(), warning: error.message };
+    }
+  }
+
+  function changed() {
+    try {
+      const count = parseCountertopVertices(verticesInput.value).length;
+      if (segmentCount !== undefined && count !== segmentCount && Object.keys(edgeAssignments).length) {
+        edgeAssignments = {};
+        message.textContent = 'Кількість вершин змінилася. Виберіть обробку торців заново.';
+      }
+      segmentCount = count;
+    } catch { /* Keep assignments while a coordinate is being edited. */ }
+    drawPlan();
+    renderOptions();
+    previewChanged();
+  }
+
+  function materialForDraft() {
+    const material = selectedMaterial();
+    const density = densityInput.valueAsNumber;
+    if (!densityInput.value && !densityInput.validity.badInput) return material;
+    if (!material) throw new Error('Виберіть матеріал для розрахунку за густиною.');
+    if (!Number.isFinite(density) || density <= 0) throw new Error('Введіть додатну густину матеріалу.');
+    return {...material, densityKgM3:density, densitySource:'Густина, введена у проєкті'};
+  }
+
+  function renderOptions() {
+    const profiles = readCountertopProfiles();
+    const profile = profiles.find(item => item.id === profileSelect.value);
+    const material = selectedMaterial();
+    const compatibility = countertopProfileCompatibility(profile, material, thickness.valueAsNumber);
+    let vertices = [], cutouts = [];
+    try { vertices = parseCountertopVertices(verticesInput.value); cutouts = parseCutouts(); }
+    catch (error) { cutoutStatus.textContent = error.message; }
+    const shapeError = countertopError({vertices, cutouts, thickness:thickness.valueAsNumber, elevation:0});
+    const segments = countertopEdgeSegments(vertices);
+    const edgeButtonTitle = shapeError || compatibility.reason || '';
+    profilePreview.innerHTML = countertopProfileSvg(profile);
+    profileStatus.textContent = edgeButtonTitle;
+    materialInfo.textContent = material?.article ? `Артикул: ${material.article}` : material ? 'Артикул матеріалу не вказано.' : '';
+    const setEdges = (ids, profileId) => {
+      for (const id of ids) {
+        if (profileId === 'none') delete edgeAssignments[id];
+        else edgeAssignments[id] = profileId;
+      }
+      changed();
+    };
+    const disabled = !closed.checked || Boolean(shapeError) || !compatibility.compatible;
+    if (!closed.checked) profileStatus.textContent = 'Замкніть контур для обробки торців.';
+    edgeSegments.replaceChildren(...segments.map(segment => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.disabled = disabled;
+      const assigned = profiles.find(item => item.id === edgeAssignments[segment.id]);
+      button.textContent = `Торець ${segment.index + 1} · ${format.format(segment.lengthMm)} мм · ${assigned?.name || 'Без обробки'}`;
+      button.addEventListener('click', () => setEdges([segment.id], profile.id));
+      return button;
+    }));
+    panel.querySelector('[data-profile-all]').disabled = disabled;
+    const clear = panel.querySelector('[data-profile-clear]');
+    clear.disabled = !Object.keys(edgeAssignments).length;
+    panel.querySelector('#countertop-clear-profile-status').textContent =
+      clear.disabled ? 'Обробку торців ще не призначено.' : '';
+    if (!shapeError && closed.checked) {
+      const net = countertopNetDimensions(vertices, cutouts);
+      let mass;
+      try { mass = countertopMass({vertices,cutouts,thickness:thickness.valueAsNumber}, materialForDraft()); }
+      catch (error) { mass = {message:error.message}; }
+      cutoutStatus.textContent = `Вирізів: ${cutouts.length} · чиста площа: ${format.format(net.area / 1e6)} м².`;
+      massInfo.textContent = mass.status === 'ok'
+        ? `Орієнтовна маса: ${format.format(mass.massKg)} кг · ${mass.source}. Без поправки на обробку торців.`
+        : mass.message;
+      if (!disabled) profileStatus.textContent = [compatibility.reason,
+        `Оброблено: ${format.format(countertopEdgeLengths(vertices, edgeAssignments).processedMm)} мм.`].filter(Boolean).join(' ');
+    } else {
+      cutoutStatus.textContent = closed.checked ? shapeError : '';
+      massInfo.textContent = '';
+    }
+    let reason = '';
+    try {
+      const part = draftPart();
+      reason = countertopPlacement(part, getCabinets()).warning;
+    } catch (error) { reason = error.message; }
+    saveButton.disabled = Boolean(reason);
+    if (reason) {
+      message.textContent = reason;
+      message.className = 'error';
+    } else if (message.className === 'error') {
+      message.textContent = '';
+      message.className = 'note';
+    }
+    removeButton.disabled = !get();
+    panel.querySelector('#countertop-remove-status').textContent = removeButton.disabled ? 'У проєкті ще немає стільниці.' : '';
   }
 
   function refresh(force = false) {
@@ -111,6 +393,16 @@ export function mountCountertopPanel(document, { get, getCabinets, save, showVie
     const linked = part?.installation?.mode === 'supports';
     const serialized = JSON.stringify(linked ? { ...part, elevation: null } : part ?? null);
     const shouldReset = force || serialized !== current;
+    const materialId = shouldReset ? part?.material?.id || part?.material?.article || '' : materialSelect.value;
+    const materialOptions = getMaterialOptions();
+    const nextMaterialSignature = JSON.stringify(materialOptions);
+    if (nextMaterialSignature !== materialSignature) {
+      materialSignature = nextMaterialSignature;
+      materialSelect.replaceChildren(new document.defaultView.Option('Матеріал не вибрано', ''),
+        ...materialOptions.map(item => new document.defaultView.Option(
+          [item.article,item.name].filter(Boolean).join(' · '), item.id)));
+    }
+    materialSelect.value = materialId;
     const cabinets = getCabinets();
     const signature = JSON.stringify(cabinets.map(({id, name}) => [id, name]));
     if (shouldReset || signature !== cabinetSignature) {
@@ -119,10 +411,20 @@ export function mountCountertopPanel(document, { get, getCabinets, save, showVie
       cabinetSignature = signature;
     }
     if (shouldReset) {
+      if (force) selectedVertex = null;
       current = serialized;
       verticesInput.value = part?.vertices.map(point => point.join(' ')).join('\n') ?? '';
+      cutoutsInput.value = (part?.cutouts || []).map(hole => hole.type === 'polygon'
+        ? ['polygon', ...hole.vertices.map(point => point.join(' '))].join(';')
+        : ['rectangle',hole.x,hole.z,hole.width,hole.depth].join(',')).join('\n');
+      segmentCount = part?.vertices.length ?? 0;
+      edgeAssignments = Object.fromEntries(countertopEdgeSegments(part?.vertices).flatMap(({id,index}) => {
+        const profile = part.edgeAssignments?.[id] ?? part.edgeAssignments?.[index];
+        return profile && profile !== 'none' ? [[id,profile]] : [];
+      }));
       closed.checked = Boolean(part);
       thickness.value = part?.thickness ?? 38;
+      densityInput.value = part?.material?.densitySource === 'Густина, введена у проєкті' ? part.material.densityKgM3 : '';
       elevation.value = part?.elevation ?? 0;
       mode.value = linked ? 'supports' : 'manual';
       updateMode();
@@ -142,57 +444,101 @@ export function mountCountertopPanel(document, { get, getCabinets, save, showVie
     const status = warning ? `${warning} Збережено попередню висоту.` : linked ? 'Верхні площини опор збігаються.' : '';
     if (supportStatus.textContent !== status) supportStatus.textContent = status;
     supportStatus.className = warning ? 'error' : 'note';
+    renderOptions();
   }
 
+  function planPoint(event) {
+    const matrix = svg.getScreenCTM();
+    if (!matrix) return null;
+    const point = svg.createSVGPoint();
+    point.x = event.clientX;
+    point.y = event.clientY;
+    const world = point.matrixTransform(matrix.inverse());
+    return [Math.round(world.x), Math.round(world.y)];
+  }
+
+  svg.addEventListener('pointerdown', event => {
+    skipPlanClick = false;
+    if (event.button !== 0 || drag || !event.target.matches('[data-vertex]')) return;
+    const index = Number(event.target.getAttribute('data-vertex'));
+    drag = { id: event.pointerId, index, original: verticesInput.value };
+    selectVertex(index);
+    svg.setPointerCapture(event.pointerId);
+  });
+  svg.addEventListener('pointermove', event => {
+    if (!drag || drag.id !== event.pointerId) return;
+    const point = planPoint(event);
+    if (!point) return;
+    const vertices = parseCountertopVertices(drag.original);
+    vertices[drag.index] = point;
+    verticesInput.value = vertices.map(vertex => vertex.join(' ')).join('\n');
+    changed();
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    svg.addEventListener(type, event => {
+      if (!drag || drag.id !== event.pointerId) return;
+      if (type !== 'pointerup') verticesInput.value = drag.original;
+      drag = null;
+      skipPlanClick = true;
+      changed();
+    });
+  }
   svg.addEventListener('click', event => {
+    if (skipPlanClick) return;
     try {
       const vertices = parseCountertopVertices(verticesInput.value);
-      const matrix = svg.getScreenCTM();
-      if (!matrix) return;
-      const point = svg.createSVGPoint();
-      point.x = event.clientX;
-      point.y = event.clientY;
-      const world = point.matrixTransform(matrix.inverse());
-      const first = vertices[0];
-      if (vertices.length >= 3 && Math.hypot(world.x - first[0], world.y - first[1]) <= 35) {
-        closed.checked = true;
-      } else {
-        vertices.push([Math.round(world.x), Math.round(world.y)]);
-        verticesInput.value = vertices.map(vertex => vertex.join(' ')).join('\n');
-        closed.checked = false;
-      }
+      const point = planPoint(event);
+      if (!point) return;
+      vertices.push(point);
+      verticesInput.value = vertices.map(vertex => vertex.join(' ')).join('\n');
+      selectedVertex = vertices.length - 1;
+      closed.checked = false;
       message.textContent = '';
-      drawPlan();
+      changed();
     } catch (error) {
       message.textContent = error.message;
       message.className = 'error';
     }
   });
-  verticesInput.addEventListener('input', drawPlan);
-  closed.addEventListener('change', drawPlan);
+  verticesInput.addEventListener('input', changed);
+  thickness.addEventListener('input', changed);
+  elevation.addEventListener('input', changed);
+  cabinetList.addEventListener('change', changed);
+  closed.addEventListener('change', changed);
   mode.addEventListener('change', () => {
     if (mode.value === 'manual' && get()?.installation?.mode === 'supports') elevation.value = get().elevation;
     updateMode();
+    changed();
   });
-  panel.querySelector('[data-save]').addEventListener('click', () => {
+  for (const profile of readCountertopProfiles()) {
+    profileSelect.add(new document.defaultView.Option(profile.name, profile.id));
+  }
+  materialSelect.addEventListener('change', () => {
+    densityInput.value = '';
+    changed();
+  });
+  profileSelect.addEventListener('change', changed);
+  densityInput.addEventListener('input', changed);
+  cutoutsInput.addEventListener('input', changed);
+  panel.querySelector('[data-profile-all]').addEventListener('click', () => {
+    edgeAssignments = profileSelect.value === 'none' ? {} : Object.fromEntries(
+      countertopEdgeSegments(parseCountertopVertices(verticesInput.value)).map(({id}) => [id,profileSelect.value]));
+    changed();
+  });
+  panel.querySelector('[data-profile-clear]').addEventListener('click', () => {
+    edgeAssignments = {};
+    changed();
+  });
+  removeButton.addEventListener('click', () => {
     try {
-      if (!closed.checked) throw new Error('Замкніть контур перед застосуванням.');
-      const checked = checkedSupports();
-      const part = {
-        vertices: parseCountertopVertices(verticesInput.value),
-        thickness: thickness.valueAsNumber,
-        elevation: mode.value === 'supports' ? get()?.elevation ?? 0 : elevation.valueAsNumber,
-        installation: mode.value === 'supports'
-          ? {
-            mode: 'supports',
-            supports: getCabinets().filter(cabinet => checked.includes(cabinet.id))
-              .map(cabinet => ({ productId: cabinet.id, name: cabinet.name })),
-          }
-          : { mode: 'manual' },
-      };
-      const error = countertopError(part);
-      if (error) throw new Error(error);
-      save(part);
+      save(null);
+      refresh(true);
+      message.textContent = 'Контур стільниці видалено.';
+    } catch (error) { message.textContent = error.message; }
+  });
+  saveButton.addEventListener('click', () => {
+    try {
+      save(draftPart());
       refresh();
       message.className = 'note';
       message.textContent = 'Контур стільниці застосовано.';
@@ -205,5 +551,14 @@ export function mountCountertopPanel(document, { get, getCabinets, save, showVie
   for (const button of panel.querySelectorAll('[data-view]')) {
     button.addEventListener('click', () => showView(button.dataset.view));
   }
-  return { panel, refresh };
+  panel.querySelector('[data-leave]').addEventListener('click', leave);
+  return {
+    panel, plan, refresh, preview,
+    setView(view) {
+      plan.hidden = view !== 'top';
+      for (const button of panel.querySelectorAll('[data-view]')) {
+        button.setAttribute('aria-pressed', String(button.dataset.view === view));
+      }
+    },
+  };
 }
