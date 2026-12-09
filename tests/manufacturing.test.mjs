@@ -45,6 +45,45 @@ test('diagnostic fixture represents the synthetic specification example and inte
   assert.deepEqual(validateKronasV1(fixture.payload), ['Некоректне значення або посилання: materials[0].']);
 });
 
+test('KRONAS December reply: minimal no-edge example and confirmed 119026 thickness', () => {
+  const data = {
+    schema_version: 1, project: {id: 1, name: 'Project'},
+    materials: [{article: '119026', name: 'Kronospan 0564 PE', type: 'ЛДСП', width: 2070,
+      height: 2800, thickness: 18, texture_direction: 'none'}],
+    edges: [], products: [{id: 1, name: 'Виріб'}], furnitures: [],
+    details: [{id: 1, productId: 1, name: 'section_1', count: 3, l: 2496, h: 971, w: 18,
+      material: 0, edges: {top: null, right: null, bottom: null, left: null},
+      holes: [], rects: [], bevels: [], contour: [], mills: [], cutouts: []}],
+  };
+  assert.deepEqual(validateKronasV1(data), []);
+  data.materials[0].thickness = data.details[0].w = 10;
+  assert.match(validateKronasV1(data).join(), /119026: 18 мм/);
+});
+
+test('KRONAS control file rounds millimetres and omits unused glue and preCutting', () => {
+  const input = source(), part = input.products[0].parts[0];
+  part.length = 720.1236;
+  part.dimensions = {cutting: {length: 725}};
+  part.operationFrame = 'panel-front-lower-left-mm';
+  part.holes = [{side: 'front', x: 41.2346, y: 112.3454, diam: 5.5556, depth: 12.1234,
+    status: 'VALIDATED', source: {document: 'Test fixture', version: '1', locator: 'hole'}}];
+  input.materials[0].sheetWidth = 2070.1234;
+  const config = structuredClone(options);
+  Object.assign(config.materials[materialKey('board', 18)], {type: 'Постформінг', double_rounding: 1});
+  const noEdge = exportModel(input, config);
+  assert.deepEqual(noEdge.errors, []);
+  const {data} = noEdge;
+  const detail = data.details[0];
+  assert.equal(detail.l, 720.124);
+  assert.deepEqual(detail.holes[0], {side: 'front', x: 41.235, y: 112.345, diam: 5.556, depth: 12.123, z: null, vector: null, comment: ''});
+  assert.equal(data.materials[0].width, 2070.123);
+  assert.equal(data.materials[0].double_rounding, 1);
+  assert.ok(!Object.hasOwn(data, 'glue') && !Object.hasOwn(detail, 'preCutting'));
+  part.edges = [true, false, false, false];
+  delete config.glue.id;
+  assert.deepEqual(exportModel(input, config).data.glue, {type: 'PUR', color: 'transparent'});
+});
+
 test('explicit quantities, directional material, selected products, independent edge indexes and hardware', () => {
   const input = source(), part = input.products[0].parts[0];
   part.edges = [true, true, true, true];

@@ -204,6 +204,9 @@ export function createManufacturingPanel(document, getSource, download, parseCsv
       const box = group(field, `Матеріал: ${material.name} · ${mm(material.thickness)} мм`);
       supplierFields(box, field);
       input(box, field, 'type', 'Тип', {choices: options(['ЛДСП', 'МДФ', 'Скло', 'Дзеркало', 'Постформінг', 'default'])});
+      input(box, field, 'double_rounding', 'Постформінг: заокруглення', {
+        choices: [['', '1U або не застосовується'], ['1', '2U · двостороннє']], number: true,
+      });
       input(box, field, 'sheetWidth', 'Ширина листа, мм', {number: true, initial: material.sheetWidth ?? ''});
       input(box, field, 'sheetLength', 'Довжина листа, мм', {number: true, initial: material.sheetLength ?? ''});
       if (material.grain !== 'none') input(box, field, 'texture_direction', 'Текстура відносно довжини деталі', {choices: options(['along', 'across'])});

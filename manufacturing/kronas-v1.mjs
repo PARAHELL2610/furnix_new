@@ -10,6 +10,7 @@ const measures = ['rm', 'set', 'pr', 'pcs', 'шт'];
 const serviceTypes = [null, 'slidingSystem', 'assembly', 'none'];
 const lookup = (table, key) => Object.hasOwn(table ?? {}, key) ? table[key] : undefined;
 const confirmed = mapping => mapping?.status === 'confirmed' && text(mapping.source);
+const mm = value => Number.isFinite(value) ? Number(value.toFixed(3)) || 0 : value;
 const mappedIndex = (array, indexes, key, create) => {
   if (!indexes.has(key)) {
     indexes.set(key, array.length);
@@ -41,10 +42,11 @@ function frontHoles(part, issue) {
     return [];
   }
   const [length, height] = turns % 2 ? [part.width, part.length] : [part.length, part.width];
-  return part.holes.map(({x, y, diam, depth, comment}) => ({
-    ...transformPanelPoint({x, y}, length, height, {turns, mirror}),
-    z: null, diam, side: 'front', depth, vector: null, comment: comment ?? '',
-  }));
+  return part.holes.map(({x, y, diam, depth, comment}) => {
+    const point = transformPanelPoint({x, y}, length, height, {turns, mirror});
+    return {x: mm(point.x), y: mm(point.y), z: null, diam: mm(diam), side: 'front',
+      depth: mm(depth), vector: null, comment: comment ?? ''};
+  });
 }
 
 function build(model, options = {}) {
@@ -64,7 +66,6 @@ function build(model, options = {}) {
       units: 'mm', currency: 'UAH', created_at: project.createdAt ?? null, updated_at: project.updatedAt ?? null,
     },
     materials: [], edges: [],
-    glue: glue ? {id: glue.id ?? null, type: glue.type, color: glue.color} : null,
     products: [], furnitures: [], details: [],
   };
   if (options.department != null && options.department !== '') data.project.department = options.department;
@@ -94,14 +95,20 @@ function build(model, options = {}) {
           issue('потрібен напрям текстури', 'У «Зіставленні» виберіть напрям текстури матеріалу.', field);
         }
         const m = {...catalog, ...mapping};
-        if (populated(m.parts) || m.client_id != null || m.double_rounding != null) {
-          issue('клієнтський матеріал або постформінг потребує підтвердження', 'Узгодьте такий матеріал із KRONAS.', field);
+        if (String(mapping?.article).trim() === '119026' && (mm(part.thickness) !== 18 || mm(m.thickness ?? part.thickness) !== 18)) {
+          issue('артикул KRONAS 119026 має товщину 18 мм', 'Виберіть артикул для фактичної товщини деталі.', field);
+        }
+        if (m.double_rounding != null && (m.type !== 'Постформінг' || m.double_rounding !== 1)) {
+          issue('2U доступне для матеріалу типу «Постформінг»', 'Виправте тип матеріалу або параметр заокруглення.', field);
+        }
+        if (populated(m.parts) || m.client_id != null) {
+          issue('клієнтський матеріал потребує підтвердження', 'Узгодьте такий матеріал із KRONAS.', field);
         }
         return {
           id: key, article: mapping?.article ?? null, name: m.name ?? part.materialCode, type: m.type ?? null,
-          width: m.sheetWidth ?? null, height: m.sheetLength ?? null, thickness: m.thickness ?? part.thickness,
+          width: mm(m.sheetWidth ?? null), height: mm(m.sheetLength ?? null), thickness: mm(m.thickness ?? part.thickness),
           texture_direction: m.texture_direction ?? (m.grain === 'none' ? 'none' : null),
-          double_rounding: null, parts: [], client_id: null,
+          double_rounding: m.double_rounding ?? null, parts: [], client_id: null,
         };
       });
       if (part.edges != null && (!Array.isArray(part.edges) || part.edges.length !== 4 ||
@@ -122,7 +129,7 @@ function build(model, options = {}) {
         }
         const edgeIndex = mappedIndex(data.edges, edgeIndexes, edgeKey, () => ({
           id: edge?.id ?? edgeKey, article: edge?.article ?? null, name: edge?.name ?? '',
-          type: edge?.type ?? null, laser: edge?.laser ?? null, width: edge?.width ?? null, thickness: edge?.thickness ?? null,
+          type: edge?.type ?? null, laser: edge?.laser ?? null, width: mm(edge?.width ?? null), thickness: mm(edge?.thickness ?? null),
         }));
         return [side, edgeIndex];
       }));
@@ -130,22 +137,29 @@ function build(model, options = {}) {
         issue('деталь має неперевірені виробничі дані', 'Звірте розміри деталі з технічним джерелом.');
       }
       if (['profile', 'shape', 'contour2d', 'sketch'].some(key => populated(part[key]))) issue('геометрія деталі потребує окремої перевірки');
-      if (part.dimensions?.cutting || part.dimensions?.blank) issue('пильні розміри та припуски потребують підтвердження');
       if (part.preCutting != null && (typeof part.preCutting !== 'object' ||
           Array.isArray(part.preCutting) || Object.values(part.preCutting).some(value => value != null))) {
-        issue('preCutting потребує підтвердження KRONAS');
+        issue('preCutting не входить до контрольного імпорту', 'Передайте потрібне збільшення окремим завданням.');
       }
       for (const field of [...operationKeys.slice(1), ...pendingKeys]) {
-        if (populated(part[field])) issue(`${field} потребує підтвердження KRONAS`);
+        if (populated(part[field])) {
+          issue(['slidingSystem', 'sliding_system'].includes(field)
+            ? `${field}: імпорт розсувних систем тимчасово недоступний у KRONAS`
+            : `${field}: перетворення з FURNIX ще не підтримується`);
+        }
       }
       data.details.push({
         id: detailId, productId: product.id, name: part.name, detailName: part.detailName ?? null,
-        count: part.count ?? 1, l: part.length, h: part.width, w: part.thickness, material,
+        count: part.count ?? 1, l: mm(part.length), h: mm(part.width), w: mm(part.thickness), material,
         isRotateTexture: part.isRotateTexture ?? false, detailDescription: part.detailDescription ?? '',
-        facade: part.facade ?? null, edges, preCutting: Object.fromEntries(panelSides.map(side => [side, null])),
+        facade: part.facade ?? null, edges,
         holes: frontHoles(part, issue), rects: [], corners: [], bevels: [], contour: [], mills: [], cutouts: [],
       });
     }
+  }
+  if (data.edges.length && glue) {
+    data.glue = {type: glue.type, color: glue.color};
+    if (glue.id != null && glue.id !== '') data.glue.id = glue.id;
   }
   for (const item of model.hardware) {
     const mapping = lookup(options.hardware, item.key);
@@ -184,10 +198,13 @@ export function validateKronasV1(data) {
     require(rows.every(row => identifier(row.id)) && new Set(rows.map(row => row.id)).size === rows.length, path);
   }
   jsonValue(data, 'JSON');
-  require(data?.schema_version === 1 && data.creator?.name === 'FURNIX CAD' && text(data.creator.version), 'schema_version / creator');
+  require(data?.schema_version === 1, 'schema_version');
+  if (data?.creator !== undefined) require(text(data.creator?.name) && text(data.creator?.version), 'creator');
   const project = data?.project;
-  require(identifier(project?.id) && text(project.name) && ['uk', 'ru', 'en'].includes(project.locale)
-    && project.units === 'mm' && project.currency === 'UAH', 'project');
+  require(identifier(project?.id) && text(project.name)
+    && (project.locale === undefined || ['uk', 'ru', 'en'].includes(project.locale))
+    && (project.units === undefined || project.units === 'mm')
+    && (project.currency === undefined || project.currency === 'UAH'), 'project');
   for (const key of ['created_at', 'updated_at']) {
     const value = project?.[key];
     require(value == null || (text(value) && /^\d{4}-\d\d-\d\dT/.test(value) && Number.isFinite(Date.parse(value))), `project.${key}`);
@@ -196,7 +213,8 @@ export function validateKronasV1(data) {
   const groups = ['materials', 'edges', 'products', 'furnitures', 'details'];
   for (const key of groups) require(Array.isArray(data?.[key]) && data[key].every(row => row && typeof row === 'object'), key);
   if (groups.some(key => !Array.isArray(data?.[key]) || data[key].some(row => !row || typeof row !== 'object'))) return errors;
-  for (const key of ['materials', 'edges', 'products', 'details']) unique(data[key], `${key}.id`);
+  for (const key of ['materials', 'edges']) unique(data[key].filter(row => row.id !== undefined), `${key}.id`);
+  for (const key of ['products', 'details']) unique(data[key], `${key}.id`);
   require(data.products.every(p => text(p.name)), 'products.name');
   require(data.details.length > 0, 'details');
   require(!Object.hasOwn(data, 'sliding_system'), 'sliding_system (відкладено)');
@@ -208,6 +226,8 @@ export function validateKronasV1(data) {
   for (const [i, m] of data.materials.entries()) {
     require(identifier(m.article) && text(m.name) && materialTypes.includes(m.type) && directions.includes(m.texture_direction)
       && [m.width, m.height, m.thickness].every(positive), `materials[${i}]`);
+    if (String(m.article).trim() === '119026') require(m.thickness === 18, `materials[${i}].thickness (119026: 18 мм)`);
+    require(m.double_rounding == null || (m.type === 'Постформінг' && m.double_rounding === 1), `materials[${i}].double_rounding`);
   }
   for (const [i, edge] of data.edges.entries()) {
     require(identifier(edge.article) && text(edge.name) && edgeTypes.includes(edge.type) && typeof edge.laser === 'boolean'
@@ -222,16 +242,18 @@ export function validateKronasV1(data) {
   for (const [i, d] of data.details.entries()) {
     const path = `details[${i}]`;
     require(productIds.has(d.productId) && text(d.name) && [d.l, d.h, d.w].every(positive)
-      && Number.isInteger(d.count) && d.count > 0 && typeof d.isRotateTexture === 'boolean'
-      && (d.facade === null || typeof d.facade === 'boolean') && (d.detailName === null || typeof d.detailName === 'string')
-      && typeof d.detailDescription === 'string', path);
+      && Number.isInteger(d.count) && d.count > 0 && (d.isRotateTexture === undefined || typeof d.isRotateTexture === 'boolean')
+      && (d.facade == null || typeof d.facade === 'boolean') && (d.detailName == null || typeof d.detailName === 'string')
+      && (d.detailDescription === undefined || typeof d.detailDescription === 'string'), path);
     require(validIndex(d.material, data.materials) && data.materials[d.material].thickness === d.w, `${path}.material`);
     for (const side of panelSides) {
       require(d.edges?.[side] === null || validIndex(d.edges?.[side], data.edges), `${path}.edges.${side}`);
-      require(d.preCutting?.[side] === null, `${path}.preCutting.${side}`);
+      if (d.preCutting !== undefined) require(d.preCutting?.[side] === null, `${path}.preCutting.${side}`);
     }
     require(d.multiplicity == null, `${path}.multiplicity`);
-    for (const field of operationKeys.slice(1)) require(Array.isArray(d[field]) && !d[field].length, `${path}.${field}`);
+    for (const field of operationKeys.slice(1)) {
+      if (field !== 'corners' || d[field] !== undefined) require(Array.isArray(d[field]) && !d[field].length, `${path}.${field}`);
+    }
     require(Array.isArray(d.holes), `${path}.holes`);
     for (const [j, hole] of (Array.isArray(d.holes) ? d.holes : []).entries()) {
       const radius = hole?.diam / 2;
