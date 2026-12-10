@@ -1,0 +1,1644 @@
+{
+  "format": "furnix.hardware-catalog",
+  "version": 1,
+  "items": [
+    {
+      "id": "components-3670dd133e8087998c35a00b",
+      "manufacturer": "Blum",
+      "article": "20F2501.05",
+      "variant": null,
+      "category": "lift",
+      "name": "Складной подъемник AVENTOS HF, силовой механизм, коефф. мощ.=5350 – 10150 (при использовании 2-х механизмов), на саморезы, для применения с SERVO-DRIVE",
+      "source": {
+        "document": "FURNIX-3860.10-Еталон.pdf",
+        "version": "sha256:97163ea686624fefa77b532fe4d769a22547525b3cd4ca5add15a2aa05a11439",
+        "locator": "3860.10-reference.json#/purchase/2"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-644b6d39de86df11c1821c05",
+      "manufacturer": "Blum",
+      "article": "20F3801.01",
+      "variant": null,
+      "category": "lift",
+      "name": "Складной подъемник AVENTOS HF, , ВК=700-900 мм, симметрич.",
+      "source": {
+        "document": "FURNIX-3860.10-Еталон.pdf",
+        "version": "sha256:97163ea686624fefa77b532fe4d769a22547525b3cd4ca5add15a2aa05a11439",
+        "locator": "3860.10-reference.json#/purchase/3"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-3cb9e840b5f3898abafaa4b4",
+      "manufacturer": "Blum",
+      "article": "70.4503",
+      "variant": null,
+      "category": "accessory",
+      "name": "Заглушка на плечо петли, без логотипа",
+      "source": {
+        "document": "FURNIX-3860.10-Еталон.pdf",
+        "version": "sha256:97163ea686624fefa77b532fe4d769a22547525b3cd4ca5add15a2aa05a11439",
+        "locator": "3860.10-reference.json#/purchase/8"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-8f90d48fc2a4320d733595c4",
+      "manufacturer": "Blum",
+      "article": "70T1504",
+      "variant": null,
+      "category": "accessory",
+      "name": "Заглушка под чашку петли, без логотипа",
+      "source": {
+        "document": "FURNIX-3860.10-Еталон.pdf",
+        "version": "sha256:97163ea686624fefa77b532fe4d769a22547525b3cd4ca5add15a2aa05a11439",
+        "locator": "3860.10-reference.json#/purchase/9"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-deafa47d6388f697eea02fa8",
+      "manufacturer": "Blum",
+      "article": "70T5550.TL",
+      "variant": null,
+      "category": "hinge",
+      "name": "CLIP top стандартная петля 120°, накладная, без пружины, чашка петли: на шурупы",
+      "source": {
+        "document": "FURNIX-3860.10-Еталон.pdf",
+        "version": "sha256:97163ea686624fefa77b532fe4d769a22547525b3cd4ca5add15a2aa05a11439",
+        "locator": "3860.10-reference.json#/purchase/10"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-ae79ae68bf6af397c279a453",
+      "manufacturer": "Blum",
+      "article": "70T7504",
+      "variant": null,
+      "category": "accessory",
+      "name": "Заглушка под чашку петли, без логотипа",
+      "source": {
+        "document": "FURNIX-3860.10-Еталон.pdf",
+        "version": "sha256:97163ea686624fefa77b532fe4d769a22547525b3cd4ca5add15a2aa05a11439",
+        "locator": "3860.10-reference.json#/purchase/11"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-d3e0aa6d0a45df4e696c311e",
+      "manufacturer": "Blum",
+      "article": "71B7550",
+      "variant": null,
+      "category": "hinge",
+      "name": "CLIP top BLUMOTION петля с большим углом открывания с нулевым вхождением 155°, накладная, чашка петли: на шурупы",
+      "source": {
+        "document": "FURNIX-3860.10-Еталон.pdf",
+        "version": "sha256:97163ea686624fefa77b532fe4d769a22547525b3cd4ca5add15a2aa05a11439",
+        "locator": "3860.10-reference.json#/purchase/12"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-518bee7feccab74da9a1d494",
+      "manufacturer": "Blum",
+      "article": "750.5001S K LI V12 ZN",
+      "variant": null,
+      "category": "runner",
+      "name": "Направляющая LEGRABOX с BLUMOTION S, полное выдвижение, 40 кг, НД=500 мм, левая",
+      "source": {
+        "document": "FURNIX-3860.10-Еталон.pdf",
+        "version": "sha256:97163ea686624fefa77b532fe4d769a22547525b3cd4ca5add15a2aa05a11439",
+        "locator": "3860.10-reference.json#/purchase/13"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-db6f6355554227f6ab3b8f37",
+      "manufacturer": "Blum",
+      "article": "750.5001S K RE V12 ZN",
+      "variant": null,
+      "category": "runner",
+      "name": "Направляющая LEGRABOX с BLUMOTION S, полное выдвижение, 40 кг, НД=500 мм, правая",
+      "source": {
+        "document": "FURNIX-3860.10-Еталон.pdf",
+        "version": "sha256:97163ea686624fefa77b532fe4d769a22547525b3cd4ca5add15a2aa05a11439",
+        "locator": "3860.10-reference.json#/purchase/14"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-daec87f7138d0fcf60bbeeca",
+      "manufacturer": "Blum",
+      "article": "78Z5500T",
+      "variant": null,
+      "category": "hinge",
+      "name": "CLIP top средняя петля для AVENTOS HF 134°, без пружины, чашка петли: на шурупы",
+      "source": {
+        "document": "FURNIX-3860.10-Еталон.pdf",
+        "version": "sha256:97163ea686624fefa77b532fe4d769a22547525b3cd4ca5add15a2aa05a11439",
+        "locator": "3860.10-reference.json#/purchase/18"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-d76567b83cb093dd69ff31f1",
+      "manufacturer": "Blum",
+      "article": "ZF7C70E2 FROB V100 ZN",
+      "variant": null,
+      "category": "accessory",
+      "name": "LEGRABOX крепление фасада EXPANDO, высота C, симметричное",
+      "source": {
+        "document": "FURNIX-3860.10-Еталон.pdf",
+        "version": "sha256:97163ea686624fefa77b532fe4d769a22547525b3cd4ca5add15a2aa05a11439",
+        "locator": "3860.10-reference.json#/purchase/23"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-cadd4711ca55dc180197cab1",
+      "manufacturer": "Blum",
+      "article": "ZF7M70E2 FROB V500 ZN",
+      "variant": null,
+      "category": "accessory",
+      "name": "LEGRABOX крепление фасада EXPANDO, высота M, симметричное",
+      "source": {
+        "document": "FURNIX-3860.10-Еталон.pdf",
+        "version": "sha256:97163ea686624fefa77b532fe4d769a22547525b3cd4ca5add15a2aa05a11439",
+        "locator": "3860.10-reference.json#/purchase/24"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-ae72c882f6857d873537f4df",
+      "manufacturer": "Blum",
+      "article": "ZST.1089W",
+      "variant": null,
+      "category": "accessory",
+      "name": "Вал синхронизатора TIP-ON, ШК=1400 мм, MOVENTO",
+      "source": {
+        "document": "FURNIX-3860.10-Еталон.pdf",
+        "version": "sha256:97163ea686624fefa77b532fe4d769a22547525b3cd4ca5add15a2aa05a11439",
+        "locator": "3860.10-reference.json#/purchase/26"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-17818d6b07ea011a21b9e035",
+      "manufacturer": "Italiana Ferramenta",
+      "article": "21826",
+      "variant": null,
+      "category": "accessory",
+      "name": "Italiana Ferramenta (Italy) заглушка отв d=5 черная 23001040EA",
+      "source": {
+        "document": "FURNIX-3860.10-Еталон.pdf",
+        "version": "sha256:97163ea686624fefa77b532fe4d769a22547525b3cd4ca5add15a2aa05a11439",
+        "locator": "3860.10-reference.json#/purchase/67"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-e000466175e78339c429f8ea",
+      "manufacturer": "Blum",
+      "article": "9",
+      "variant": null,
+      "category": "accessory",
+      "name": "70.1 503.BP Заглушка на плечо петли, штампов. (blum)",
+      "source": {
+        "document": "FURNIX-3860.10-Еталон.pdf",
+        "version": "sha256:97163ea686624fefa77b532fe4d769a22547525b3cd4ca5add15a2aa05a11439",
+        "locator": "3860.10-reference.json#/assemblyHardware/158"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-db3b6e37d2b1f80ef56dcb0c",
+      "manufacturer": "Blum",
+      "article": "70.1",
+      "variant": null,
+      "category": "accessory",
+      "name": "503.BP Заглушка на плечо петли, штампов. (blum)",
+      "source": {
+        "document": "FURNIX-3860.10-Еталон.pdf",
+        "version": "sha256:97163ea686624fefa77b532fe4d769a22547525b3cd4ca5add15a2aa05a11439",
+        "locator": "3860.10-reference.json#/assemblyHardware/202"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-c9ebbc1e5499c447296d5a2a",
+      "manufacturer": "Blum",
+      "article": "177H3100E ONS",
+      "variant": null,
+      "category": "mounting-plate",
+      "name": "CLIP ответная планка, прям., 0 мм, сталь, EXPANDO (с вмонтированными спецшурупами с распорн. пробками), Регулировка по высоте: эксцентрик",
+      "source": {
+        "document": "FURNIX-3860.11-Еталон.pdf",
+        "version": "sha256:7a3e0144827c0ece21464d7aec7ba8cad3b462eccd26c5e2be14d4695e6ae4b8",
+        "locator": "3860.11-reference.json#/purchase/0"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-71cae01f1f0e512b1260a22e",
+      "manufacturer": "Blum",
+      "article": "70.1503.BP ONS",
+      "variant": null,
+      "category": "accessory",
+      "name": "Заглушка на плечо петли, штампов. BLUM",
+      "source": {
+        "document": "FURNIX-3860.11-Еталон.pdf",
+        "version": "sha256:7a3e0144827c0ece21464d7aec7ba8cad3b462eccd26c5e2be14d4695e6ae4b8",
+        "locator": "3860.11-reference.json#/purchase/1"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-b9332a63d6a1e06ebfed5db1",
+      "manufacturer": "Blum",
+      "article": "70T3504 ONS",
+      "variant": null,
+      "category": "accessory",
+      "name": "Заглушка под чашку петли, без логотипа",
+      "source": {
+        "document": "FURNIX-3860.11-Еталон.pdf",
+        "version": "sha256:7a3e0144827c0ece21464d7aec7ba8cad3b462eccd26c5e2be14d4695e6ae4b8",
+        "locator": "3860.11-reference.json#/purchase/2"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-d06ba42e5b1e1f123d5b114b",
+      "manufacturer": "Blum",
+      "article": "71B3550 ONS",
+      "variant": null,
+      "category": "hinge",
+      "name": "CLIP top BLUMOTION стандартная петля 110°, накладная, чашка петли: на шурупы",
+      "source": {
+        "document": "FURNIX-3860.11-Еталон.pdf",
+        "version": "sha256:7a3e0144827c0ece21464d7aec7ba8cad3b462eccd26c5e2be14d4695e6ae4b8",
+        "locator": "3860.11-reference.json#/purchase/3"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-bcedb6bfee7e47bebf3084f6",
+      "manufacturer": "Blum",
+      "article": "750.4501S K R+L MP ZN",
+      "variant": null,
+      "category": "runner",
+      "name": "Направляющая LEGRABOX с BLUMOTION S, полное выдвижение, 40 кг, НД=450 мм, левая и правая",
+      "source": {
+        "document": "FURNIX-3860.12-Еталон.pdf",
+        "version": "sha256:833f9ccf911afeb021736f7a996bb6a5db9db8f0cdd9800e7e0068e969615a3a",
+        "locator": "3860.12-reference.json#/purchase/4"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-1c20797d740659e70ebc59c0",
+      "manufacturer": "Blum",
+      "article": "770C4502S Z R+L V1 SW-M",
+      "variant": null,
+      "category": "accessory",
+      "name": "LEGRABOX pure царга высота C (177 мм), НД=450 мм, левая и правая",
+      "source": {
+        "document": "FURNIX-3860.12-Еталон.pdf",
+        "version": "sha256:833f9ccf911afeb021736f7a996bb6a5db9db8f0cdd9800e7e0068e969615a3a",
+        "locator": "3860.12-reference.json#/purchase/5"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-28c3fd2f3b4ba0f9736fcb74",
+      "manufacturer": "Blum",
+      "article": "ZB7C000S HO-RW MP SW-M",
+      "variant": null,
+      "category": "accessory",
+      "name": "LEGRABOX держатель задней стенки из ДСП, высота C (193 мм), левый и правый",
+      "source": {
+        "document": "FURNIX-3860.12-Еталон.pdf",
+        "version": "sha256:833f9ccf911afeb021736f7a996bb6a5db9db8f0cdd9800e7e0068e969615a3a",
+        "locator": "3860.12-reference.json#/purchase/6"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-325540825ba7335b81a34f76",
+      "manufacturer": "Blum",
+      "article": "3",
+      "variant": null,
+      "category": "accessory",
+      "name": "70. 1 503.BP ONS Заглушка на плечо петли, штампов. BLUM",
+      "source": {
+        "document": "FURNIX-3860.12-Еталон.pdf",
+        "version": "sha256:833f9ccf911afeb021736f7a996bb6a5db9db8f0cdd9800e7e0068e969615a3a",
+        "locator": "3860.12-reference.json#/assemblyHardware/144"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-00a0d5165ff30e9a0642e6da",
+      "manufacturer": "Blum",
+      "article": "173L6130 MPL V500 NI",
+      "variant": null,
+      "category": "mounting-plate",
+      "name": "CLIP ответная планка, крест., 3 мм, сталь, на саморезы",
+      "source": {
+        "document": "FURNIX-3860.13-Еталон.pdf",
+        "version": "sha256:d635b928285cbe2736b0b95e20e8b3df398cbbd185e601b35f4b73682b592483",
+        "locator": "3860.13-reference.json#/purchase/1"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-c7da72cdb4a44d2ccf845ba3",
+      "manufacturer": "Blum",
+      "article": "70T3550.TL ONS",
+      "variant": null,
+      "category": "hinge",
+      "name": "CLIP top стандартная петля 110°, накладная, без пружины, чашка петли: на шурупы",
+      "source": {
+        "document": "FURNIX-3860.13-Еталон.pdf",
+        "version": "sha256:d635b928285cbe2736b0b95e20e8b3df398cbbd185e601b35f4b73682b592483",
+        "locator": "3860.13-reference.json#/purchase/5"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-2bc532f0cfcf8866ccae36ce",
+      "manufacturer": "Blum",
+      "article": "79B9550 MB V50 ONS",
+      "variant": null,
+      "category": "hinge",
+      "name": "ONYX CLIP top BLUMOTION петля ПОД ФАЛЬШПАНЕЛЬ 95°,чашка петли на саморезы",
+      "source": {
+        "document": "FURNIX-3860.13-Еталон.pdf",
+        "version": "sha256:d635b928285cbe2736b0b95e20e8b3df398cbbd185e601b35f4b73682b592483",
+        "locator": "3860.13-reference.json#/purchase/7"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-7fe766da18e7b87abff325a7",
+      "manufacturer": "Blum",
+      "article": "955.1008 HPL-KL 250 BL",
+      "variant": null,
+      "category": "accessory",
+      "name": "TIP-ON плаcтина, на клею",
+      "source": {
+        "document": "FURNIX-3860.13-Еталон.pdf",
+        "version": "sha256:d635b928285cbe2736b0b95e20e8b3df398cbbd185e601b35f4b73682b592483",
+        "locator": "3860.13-reference.json#/purchase/8"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-fef853f1140dbdb9a62b0a55",
+      "manufacturer": "Blum",
+      "article": "956A1002 TIP-ON 250TERS",
+      "variant": null,
+      "category": "accessory",
+      "name": "TIP-ON ДЛИННЫЙ с магнитом для дверей, ТЕРРА-чёрный",
+      "source": {
+        "document": "FURNIX-3860.13-Еталон.pdf",
+        "version": "sha256:d635b928285cbe2736b0b95e20e8b3df398cbbd185e601b35f4b73682b592483",
+        "locator": "3860.13-reference.json#/purchase/9"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-94b2884e12dcc174fcbaea7a",
+      "manufacturer": "Blum",
+      "article": "770M3502S Z R+L V1 OG-M",
+      "variant": null,
+      "category": "accessory",
+      "name": "LEGRABOX pure царга, высота M (90,5 мм), НД=350 мм, левая и правая, серый ОРИОН",
+      "source": {
+        "document": "FURNIX-3860.15-Еталон.pdf",
+        "version": "sha256:09cdf9a73b09720c434e7f92c4d75b595a72ee3ba915b7e7b063ae03f1b414de",
+        "locator": "3860.15-reference.json#/purchase/3"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-34b483731cd2d443edfdf7b0",
+      "manufacturer": "Blum",
+      "article": "Z96.10E1 FRO-ST 250R737",
+      "variant": null,
+      "category": "accessory",
+      "name": "Стабилизатор фасада, EXPANDO, для LEGRABOX/TANDEMBOX, для высоких и широких фасадов",
+      "source": {
+        "document": "FURNIX-3860.15-Еталон.pdf",
+        "version": "sha256:09cdf9a73b09720c434e7f92c4d75b595a72ee3ba915b7e7b063ae03f1b414de",
+        "locator": "3860.15-reference.json#/purchase/4"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-8c0d0031816d0ab7ee3d800b",
+      "manufacturer": "Camar",
+      "article": "033401",
+      "variant": null,
+      "category": "accessory",
+      "name": "Навес под запрессовку с фикс. от опрокид.807.02, до 120 кг правый CAMAR",
+      "source": {
+        "document": "FURNIX-3860.15-Еталон.pdf",
+        "version": "sha256:09cdf9a73b09720c434e7f92c4d75b595a72ee3ba915b7e7b063ae03f1b414de",
+        "locator": "3860.15-reference.json#/purchase/30"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-5d6c4834002fab2146d40c33",
+      "manufacturer": "Blum",
+      "article": "770M3002S",
+      "variant": null,
+      "category": "accessory",
+      "name": "LEGRABOX царга, высота M (90.5 мм), НД=300 мм, левая/правая, LEGRABOX pure",
+      "source": {
+        "document": "FURNIX-3860.16-Еталон.pdf",
+        "version": "sha256:e6f40b545d7cda1184fcb5dd73937906e24f436f7302673021e401356f83bba0",
+        "locator": "3860.16-reference.json#/purchase/2"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-40ed0804047c57fdf38a0a4f",
+      "manufacturer": "Camar",
+      "article": "1",
+      "variant": null,
+      "category": "accessory",
+      "name": "033401 Навес под запрессовку с фикс. от опрокид.807.02, до 1 20 кг правый CAMAR",
+      "source": {
+        "document": "FURNIX-3860.16-Еталон.pdf",
+        "version": "sha256:e6f40b545d7cda1184fcb5dd73937906e24f436f7302673021e401356f83bba0",
+        "locator": "3860.16-reference.json#/assemblyHardware/10"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-141940dd1905094dc1a0c4e9",
+      "manufacturer": "Blum",
+      "article": "770C4502S Z R+L V1 OG-M",
+      "variant": null,
+      "category": "accessory",
+      "name": "LEGRABOX pure царга высота C (177 мм), НД=450 мм, левая и правая,",
+      "source": {
+        "document": "FURNIX-3860.17-Еталон.pdf",
+        "version": "sha256:40ea6723b4d5f389d13e0842859f9e70a0d4c188eff0db82ed67773249ce5242",
+        "locator": "3860.17-reference.json#/purchase/1"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-8a2fa59e4ef1414880e2a1ad",
+      "manufacturer": "Blum",
+      "article": "770M4502S Z R+L V1 OG-M",
+      "variant": null,
+      "category": "accessory",
+      "name": "LEGRABOX pure царга, высота M (90,5 мм), НД=450 мм, левая и правая,",
+      "source": {
+        "document": "FURNIX-3860.17-Еталон.pdf",
+        "version": "sha256:40ea6723b4d5f389d13e0842859f9e70a0d4c188eff0db82ed67773249ce5242",
+        "locator": "3860.17-reference.json#/purchase/2"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-7383b5f7773d06410c34bfc2",
+      "manufacturer": "Camar",
+      "article": "59653",
+      "variant": null,
+      "category": "accessory",
+      "name": "Навес под запрессовку с фикс. от опрокид.807.02, до 120 кг правый CAMAR",
+      "source": {
+        "document": "FURNIX-3860.17-Еталон.pdf",
+        "version": "sha256:40ea6723b4d5f389d13e0842859f9e70a0d4c188eff0db82ed67773249ce5242",
+        "locator": "3860.17-reference.json#/purchase/28"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-39a6d2dadb7a28425f1e23fe",
+      "manufacturer": "Camar",
+      "article": "59654",
+      "variant": null,
+      "category": "accessory",
+      "name": "Навес под запрессовку с фикс. от опрокид.807.02, до 120 кг левый CAMAR",
+      "source": {
+        "document": "FURNIX-3860.17-Еталон.pdf",
+        "version": "sha256:40ea6723b4d5f389d13e0842859f9e70a0d4c188eff0db82ed67773249ce5242",
+        "locator": "3860.17-reference.json#/purchase/29"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-734fc6dc48cfb69bf4bca6aa",
+      "manufacturer": "Camar",
+      "article": "59657",
+      "variant": null,
+      "category": "accessory",
+      "name": "Заглушка для навеса 807, черная, левая CAMAR",
+      "source": {
+        "document": "FURNIX-3860.17-Еталон.pdf",
+        "version": "sha256:40ea6723b4d5f389d13e0842859f9e70a0d4c188eff0db82ed67773249ce5242",
+        "locator": "3860.17-reference.json#/purchase/30"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-bcdcc314c90c05713bb83cc1",
+      "manufacturer": "Camar",
+      "article": "59658",
+      "variant": null,
+      "category": "accessory",
+      "name": "Заглушка для навеса 807, черная, правая CAMAR",
+      "source": {
+        "document": "FURNIX-3860.17-Еталон.pdf",
+        "version": "sha256:40ea6723b4d5f389d13e0842859f9e70a0d4c188eff0db82ed67773249ce5242",
+        "locator": "3860.17-reference.json#/purchase/31"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-935b3a73007ded4b6cfd24df",
+      "manufacturer": "Blum",
+      "article": "ZS7M650LU SE-ST14 V1R737",
+      "variant": null,
+      "category": "accessory",
+      "name": "LEGRABOX боковой стабилизатор, НД=650 мм, ШК=1400 мм, под раскрой",
+      "source": {
+        "document": "FURNIX-3860.18-Еталон.pdf",
+        "version": "sha256:9d88c5b1303d097246a2c38d367bdbea987e04df6c29b62054c30d722566040f",
+        "locator": "3860.18-reference.json#/purchase/9"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-c4ffdf0643dfcd7e67c485e0",
+      "manufacturer": "Blum",
+      "article": "ZI7.0M07",
+      "variant": null,
+      "category": "accessory",
+      "name": "Поводок для внутренних ящиков, для LEGRABOX/MERIVOBOX",
+      "source": {
+        "document": "FURNIX-3860.1F-Еталон.pdf",
+        "version": "sha256:66116849dc655b5cf5eb160252ce8dd2f1811b4efa8e770651b419f3c5dcfb80",
+        "locator": "3860.1F-reference.json#/purchase/16"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-f4e9b655e6a05bd06cb28293",
+      "manufacturer": "Blum",
+      "article": "ZI7.0MS0",
+      "variant": null,
+      "category": "accessory",
+      "name": "LEGRABOX держатель фасада, установлено с помощью дистанционной проставки на саморезах, для внутренних ящиков, левый/правый, LEGRABOX pure",
+      "source": {
+        "document": "FURNIX-3860.1F-Еталон.pdf",
+        "version": "sha256:66116849dc655b5cf5eb160252ce8dd2f1811b4efa8e770651b419f3c5dcfb80",
+        "locator": "3860.1F-reference.json#/purchase/17"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-31d1845386e97ebd67740857",
+      "manufacturer": "Blum",
+      "article": "ZI7.3CS0",
+      "variant": null,
+      "category": "accessory",
+      "name": "LEGRABOX держатель фасада, высота C, для выс. внутр. ящика с релингом, левый/правый, LEGRABOX free",
+      "source": {
+        "document": "FURNIX-3860.1F-Еталон.pdf",
+        "version": "sha256:66116849dc655b5cf5eb160252ce8dd2f1811b4efa8e770651b419f3c5dcfb80",
+        "locator": "3860.1F-reference.json#/purchase/18"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-4f2521b7f962bb9bf33a938e",
+      "manufacturer": "Blum",
+      "article": "ZR7.1080U",
+      "variant": null,
+      "category": "accessory",
+      "name": "LEGRABOX поперечный релинг, до ШК=1200 мм, длина=1080 мм, под раскрой",
+      "source": {
+        "document": "FURNIX-3860.1F-Еталон.pdf",
+        "version": "sha256:66116849dc655b5cf5eb160252ce8dd2f1811b4efa8e770651b419f3c5dcfb80",
+        "locator": "3860.1F-reference.json#/purchase/19"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-fbb2c46c841a9ba13b2d87d7",
+      "manufacturer": "Blum",
+      "article": "ZV7.1043C01",
+      "variant": null,
+      "category": "accessory",
+      "name": "LEGRABOX передняя панель, внутренний ящик и внутренняя галерея с поперечным релингом, ШК=1200 мм, под раскрой",
+      "source": {
+        "document": "FURNIX-3860.1F-Еталон.pdf",
+        "version": "sha256:66116849dc655b5cf5eb160252ce8dd2f1811b4efa8e770651b419f3c5dcfb80",
+        "locator": "3860.1F-reference.json#/purchase/20"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-547a33f84d3470cca5178932",
+      "manufacturer": "Blum",
+      "article": "8",
+      "variant": null,
+      "category": "accessory",
+      "name": "70.1 503.BP ONS Заглушка на плечо петли, штампов. BLUM",
+      "source": {
+        "document": "FURNIX-3860.1F-Еталон.pdf",
+        "version": "sha256:66116849dc655b5cf5eb160252ce8dd2f1811b4efa8e770651b419f3c5dcfb80",
+        "locator": "3860.1F-reference.json#/assemblyHardware/17"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-a3b7abe20e0e21e327f687a4",
+      "manufacturer": "Blum",
+      "article": "7",
+      "variant": null,
+      "category": "accessory",
+      "name": "70.1 503.BP ONS Заглушка на плечо петли, штампов. BLUM",
+      "source": {
+        "document": "FURNIX-3860.1F-Еталон.pdf",
+        "version": "sha256:66116849dc655b5cf5eb160252ce8dd2f1811b4efa8e770651b419f3c5dcfb80",
+        "locator": "3860.1F-reference.json#/assemblyHardware/114"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-6c0646146ef871dd6ca6f612",
+      "manufacturer": "Blum",
+      "article": "760H4500SU",
+      "variant": null,
+      "category": "runner",
+      "name": "MOVENTO с BLUMOTION S, полное выдвижение, направляющая﻿, 40 кг, НД=450 мм, под замки, монтаж ко дну, левая/правая",
+      "source": {
+        "document": "FURNIX-3860.1X-Еталон.pdf",
+        "version": "sha256:a722afac674ee8054c0a04fb6cccdd15443b0cf2b523c207790d3c7d0f07fca6",
+        "locator": "3860.1X-reference.json#/purchase/1"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-b9ec19e1ee982a117f4c4924",
+      "manufacturer": "Blum",
+      "article": "T51.7000.01",
+      "variant": null,
+      "category": "accessory",
+      "name": "TANDEM/MOVENTO задний держатель, симметрич.",
+      "source": {
+        "document": "FURNIX-3860.1X-Еталон.pdf",
+        "version": "sha256:a722afac674ee8054c0a04fb6cccdd15443b0cf2b523c207790d3c7d0f07fca6",
+        "locator": "3860.1X-reference.json#/purchase/2"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "fasteners-2d399b36153497db705f8d6a",
+      "manufacturer": "Häfele",
+      "article": "267.82.026",
+      "variant": null,
+      "category": "dowel",
+      "name": "Дюбель-шкант 5 х 25 мм буковый FSC 100, FC-COC-804925",
+      "source": {
+        "document": "FURNIX-3860.1X-Еталон.pdf",
+        "version": "sha256:a722afac674ee8054c0a04fb6cccdd15443b0cf2b523c207790d3c7d0f07fca6",
+        "locator": "3860.1X-reference.json#/purchase/6"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-ce78c87921cb01d20abe1ae8",
+      "manufacturer": "Blum",
+      "article": "ZI7.0MS0 FRO R+L V1OG-M",
+      "variant": null,
+      "category": "accessory",
+      "name": "LEGRABOX держатель фасада, высота M, для ВНУТР. ящика, левый и правый, серый ОРИОН",
+      "source": {
+        "document": "FURNIX-3860.2-Еталон.pdf",
+        "version": "sha256:98d7a0dacd888d161967057edea5c651f542366f27821170005d669cd6729c2d",
+        "locator": "3860.2-reference.json#/purchase/13"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-7adf6f4d29222b2d9fa9e428",
+      "manufacturer": "Blum",
+      "article": "ZV7.1043C01VORD-ST 12OG-M",
+      "variant": null,
+      "category": "accessory",
+      "name": "LEGRABOX передняя панель, внутр. ящик с поперечным релингом под раскрой ШК=1200мм, серый ОРИОН",
+      "source": {
+        "document": "FURNIX-3860.2-Еталон.pdf",
+        "version": "sha256:98d7a0dacd888d161967057edea5c651f542366f27821170005d669cd6729c2d",
+        "locator": "3860.2-reference.json#/purchase/15"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-124a7227bf292e8ee97f7060",
+      "manufacturer": "Blum",
+      "article": "956.1002 TIP-ON 250TERS",
+      "variant": null,
+      "category": "accessory",
+      "name": "TIP-ON для дверей с магнитом, ТЕРРА-чёрный",
+      "source": {
+        "document": "FURNIX-3860.4-Еталон.pdf",
+        "version": "sha256:fa39a75b15848585c08d7f4003f876f9fb888731acec3632f57dcdc7c94f421e",
+        "locator": "3860.4-reference.json#/purchase/9"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-77a33be0d52393ffbc35c7c1",
+      "manufacturer": "Italiana Ferramenta",
+      "article": "19185",
+      "variant": null,
+      "category": "accessory",
+      "name": "Самоклеющиеся демпферы Italiana Ferramenta цилиндрические 10x1мм, 50шт",
+      "source": {
+        "document": "FURNIX-3860.4-Еталон.pdf",
+        "version": "sha256:fa39a75b15848585c08d7f4003f876f9fb888731acec3632f57dcdc7c94f421e",
+        "locator": "3860.4-reference.json#/purchase/53"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-9c4731bd2024c6da597253ac",
+      "manufacturer": "Blum",
+      "article": "20S42E1",
+      "variant": null,
+      "category": "lift",
+      "name": "Подъемные механизмы AVENTOS HS/ HL/ HK и HK top, крепление фасада для деревянных фасадов, EXPANDO",
+      "source": {
+        "document": "FURNIX-3860.8-Еталон.pdf",
+        "version": "sha256:8bdfd37b351a745323bb6daeea3680f2b4cfbd0d17b30f0c14335d1be5cc3be4",
+        "locator": "3860.8-reference.json#/purchase/1"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-954e1bfdf97916d336fc4836",
+      "manufacturer": "Blum",
+      "article": "22K2501T",
+      "variant": null,
+      "category": "lift",
+      "name": "Подъемный механизм AVENTOS HK top, силовой механизм, коефф. мощ.=930-2800 (2 шт.), на саморезы, для TIP-ON",
+      "source": {
+        "document": "FURNIX-3860.8-Еталон.pdf",
+        "version": "sha256:8bdfd37b351a745323bb6daeea3680f2b4cfbd0d17b30f0c14335d1be5cc3be4",
+        "locator": "3860.8-reference.json#/purchase/2"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-557ca191b4ca4b48e490d672",
+      "manufacturer": "Blum",
+      "article": "ABD.1009.BT",
+      "variant": null,
+      "category": "lift",
+      "name": "Заглушка для MERIVOBOX / Заглушка для AVENTOS, гладкий, симметрич., (blum)",
+      "source": {
+        "document": "FURNIX-3860.8-Еталон.pdf",
+        "version": "sha256:8bdfd37b351a745323bb6daeea3680f2b4cfbd0d17b30f0c14335d1be5cc3be4",
+        "locator": "3860.8-reference.json#/purchase/9"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-9c1a5c3c7e8b8bbc504cafaf",
+      "manufacturer": "Blum",
+      "article": "C01 00020 28",
+      "variant": null,
+      "category": "hinge",
+      "name": "KIMANA Петля для откидных элементов, черный никель",
+      "source": {
+        "document": "FURNIX-3860.8-Еталон.pdf",
+        "version": "sha256:8bdfd37b351a745323bb6daeea3680f2b4cfbd0d17b30f0c14335d1be5cc3be4",
+        "locator": "3860.8-reference.json#/purchase/10"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-ce4b959f021e7e6ceae934a2",
+      "manufacturer": "Italiana Ferramenta",
+      "article": "155182",
+      "variant": null,
+      "category": "accessory",
+      "name": "К-т барного навеса KIMANA SKIN выступ 0,5 антрацит Italiana Ferramenta",
+      "source": {
+        "document": "FURNIX-3860.8-Еталон.pdf",
+        "version": "sha256:8bdfd37b351a745323bb6daeea3680f2b4cfbd0d17b30f0c14335d1be5cc3be4",
+        "locator": "3860.8-reference.json#/purchase/28"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-ea3eb9caf629baf86ede3729",
+      "manufacturer": "Blum",
+      "article": "4",
+      "variant": null,
+      "category": "lift",
+      "name": "ABD. 1 009. BT Заглушка для M ERIVOBOX / Заглушка для AVENTOS, гладкий , симметрич . , (blum)",
+      "source": {
+        "document": "FURNIX-3860.8-Еталон.pdf",
+        "version": "sha256:8bdfd37b351a745323bb6daeea3680f2b4cfbd0d17b30f0c14335d1be5cc3be4",
+        "locator": "3860.8-reference.json#/assemblyHardware/37"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-5492062daab0e41ecbabcac8",
+      "manufacturer": "Blum",
+      "article": "ZS7M650LU",
+      "variant": null,
+      "category": "accessory",
+      "name": "LEGRABOX боковой стабилизатор, НД=650 мм, ШК=1400 мм, полн. выдвиж., под раскрой",
+      "source": {
+        "document": "FURNIX-3866.1-Еталон.pdf",
+        "version": "sha256:e6abbec6ce0222ecd31a01cff248dcb86bbbc8f79baf8f7cb8d4a7fc50057acb",
+        "locator": "3866.1-reference.json#/purchase/24"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-123df7dcfafc9deab736dfb2",
+      "manufacturer": "Blum",
+      "article": "1",
+      "variant": null,
+      "category": "hinge",
+      "name": "0.5 121 773 Профиль1 1 264 Нет 1 6 70.1 503.BP Загл шка на плечо петли, штампов. blum",
+      "source": {
+        "document": "FURNIX-3866.1-Еталон.pdf",
+        "version": "sha256:e6abbec6ce0222ecd31a01cff248dcb86bbbc8f79baf8f7cb8d4a7fc50057acb",
+        "locator": "3866.1-reference.json#/assemblyHardware/102"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-4a30680042200fdfc4c8f16f",
+      "manufacturer": "Blum",
+      "article": "2",
+      "variant": null,
+      "category": "accessory",
+      "name": "70.1 503.BP Заглушка на плечо петли, штампов. (blum)",
+      "source": {
+        "document": "FURNIX-3866.1-Еталон.pdf",
+        "version": "sha256:e6abbec6ce0222ecd31a01cff248dcb86bbbc8f79baf8f7cb8d4a7fc50057acb",
+        "locator": "3866.1-reference.json#/assemblyHardware/141"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-140b53e53bfb5066aaa43ca7",
+      "manufacturer": "Camar",
+      "article": "2",
+      "variant": null,
+      "category": "accessory",
+      "name": "033402 Навес под запрессовку с фикс. от опрокид.807.02, до 1 20 кг левый CAMAR",
+      "source": {
+        "document": "FURNIX-3866.4-Еталон.pdf",
+        "version": "sha256:ee1ddc5e4c127cf305b3ff4f3a3289625b1a5156e033d977eb8e7ae28f94860b",
+        "locator": "3866.4-reference.json#/assemblyHardware/19"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "fasteners-247800c813d7f383049a6aab",
+      "manufacturer": "Häfele",
+      "article": "482.04.100",
+      "variant": null,
+      "category": "dowel",
+      "name": "Дюбель-шкант 6 х 30 мм буковий FSC 100 LL-COC-000059",
+      "source": {
+        "document": "FURNIX-3902.1-Еталон.pdf",
+        "version": "sha256:b344cdecc35059a8b720afa237f934562c89e93578cc78844f710a381601c1f4",
+        "locator": "3902.1-reference.json#/purchase/7"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-d2d2c66a24c848e8b5ae9ab5",
+      "manufacturer": "Blum",
+      "article": "70.1663.BP",
+      "variant": "02872593",
+      "category": "accessory",
+      "name": "70.1663.BP - Заглушка на плече завіси, з витисненим написом, права | нікельована | Ідент. 02872593",
+      "source": {
+        "document": "FURNIX-3902.5-Еталон.pdf",
+        "version": "sha256:684f1168221dc78ce10d149a72970ff573ee47cb501bffc95e53c6f6e72258b9",
+        "locator": "3902.5-reference.json#/purchase/0"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-1f7479035ea1f2f0d7bb8b28",
+      "manufacturer": "Blum",
+      "article": "71B3750",
+      "variant": "08913253",
+      "category": "hinge",
+      "name": "71B3750 - CLIP top BLUMOTION стандартна завіса 110°, вкладна, чашка завіси: під саморізи | нікельована | Ідент. 08913253",
+      "source": {
+        "document": "FURNIX-3902.5-Еталон.pdf",
+        "version": "sha256:684f1168221dc78ce10d149a72970ff573ee47cb501bffc95e53c6f6e72258b9",
+        "locator": "3902.5-reference.json#/purchase/2"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-fee720e4c390c6d648471dd0",
+      "manufacturer": "Häfele",
+      "article": "356.53.330",
+      "variant": null,
+      "category": "hinge",
+      "name": "Петля для откидной крышки Soft-close 600-800 Нсм черный плавное закрытие",
+      "source": {
+        "document": "FURNIX-3902.6-Еталон.pdf",
+        "version": "sha256:2922c7dac6ab09d15925f3adc93b12ce28db5f797490f9fc256db6308bacdba8",
+        "locator": "3902.6-reference.json#/purchase/9"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-fed91eeb8510cad5aea46987",
+      "manufacturer": "Blum",
+      "article": "70T3553",
+      "variant": "09048274",
+      "category": "hinge",
+      "name": "70T3553 - 86° обмежувач кута відчинення для завіси 110° | чорний | Ідент. 09048274",
+      "source": {
+        "document": "FURNIX-3913.10-v2-Еталон.pdf",
+        "version": "sha256:093680dd6e4c5149f8991d299e94ed25498600e0134f9f8eb96e1562632fbf10",
+        "locator": "3913.10-v2-reference.json#/vendorOrders/4"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-4846340c8fbb9220e8a34ca1",
+      "manufacturer": "Italiana Ferramenta",
+      "article": "131719",
+      "variant": null,
+      "category": "accessory",
+      "name": "Заглушка врезная CC4 цинк Ø12/ для подвеса LIBRA/ никель, Italiana Ferramenta (63466010YA)",
+      "source": {
+        "document": "FURNIX-3913.10-v2-Еталон.pdf",
+        "version": "sha256:093680dd6e4c5149f8991d299e94ed25498600e0134f9f8eb96e1562632fbf10",
+        "locator": "3913.10-v2-reference.json#/vendorOrders/21"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "fasteners-f2a6daf3b0d995e9659327cd",
+      "manufacturer": "Muller",
+      "article": "190212",
+      "variant": null,
+      "category": "dowel",
+      "name": "Шкант деревяний Бук 8х30 мм Muller",
+      "source": {
+        "document": "FURNIX-3913.10-v2-Еталон.pdf",
+        "version": "sha256:093680dd6e4c5149f8991d299e94ed25498600e0134f9f8eb96e1562632fbf10",
+        "locator": "3913.10-v2-reference.json#/vendorOrders/28"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-b84324632bbf0c544b315e6b",
+      "manufacturer": "Blum",
+      "article": "760H5500S",
+      "variant": "07086828",
+      "category": "runner",
+      "name": "760H5500S - MOVENTO Встр. BLUMOTION / подходит для TIP-ON BLUMOTION / подходит для SERVO-DRIVE, полное выдвижение, направляющая﻿, 40 кг, НД=550 мм, под замки, левая/правая | оцинкованный | Идент. 07086828",
+      "source": {
+        "document": "FURNIX-3913.3-v2-Еталон.pdf",
+        "version": "sha256:653aed702b3b7b6cd1d5ec71e19883ae0c421e645be049e4f3944344ed5ab02e",
+        "locator": "3913.3-v2-reference.json#/vendorOrders/11"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-79877ada728ff6850437c92c",
+      "manufacturer": "Blum",
+      "article": "770C3002S",
+      "variant": "01545221",
+      "category": "accessory",
+      "name": "770C3002S - LEGRABOX царга, высота C (177 мм), НД=300 мм, левая/правая, LEGRABOX pure | Карбоновый черный, матовый | Идент. 01545221",
+      "source": {
+        "document": "FURNIX-3913.8-Еталон.pdf",
+        "version": "sha256:d163aa486e213e4b28612c124569d8059791eb2be58f50fad7678cc09cfae566",
+        "locator": "3913.8-reference.json#/vendorOrders/0"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-c3d4ed486e9bf34ae6865865",
+      "manufacturer": "Blum",
+      "article": "770C3502S",
+      "variant": "06753910",
+      "category": "accessory",
+      "name": "770C3502S - LEGRABOX царга, высота C (177 мм), НД=350 мм, левая/правая, LEGRABOX pure | Карбоновый черный, матовый | Идент. 06753910",
+      "source": {
+        "document": "FURNIX-3914.6-Еталон.pdf",
+        "version": "sha256:bca4668b9234da7b7b2379b9069754345aa1442c8c10cb0c606c54af3eb97417",
+        "locator": "3914.6-reference.json#/vendorOrders/10"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-f98c39ce2059af0bf225d9bc",
+      "manufacturer": "Blum",
+      "article": "ZF7C70E2",
+      "variant": "06997079",
+      "category": "accessory",
+      "name": "ZF7C70E2 - LEGRABOX кріплення фасаду, висота C, EXPANDO, симетрично, для LEGRABOX free/LEGRABOX pure | оцинкована | Ідент. 06997079",
+      "source": {
+        "document": "FURNIX-3914.6-Еталон.pdf",
+        "version": "sha256:bca4668b9234da7b7b2379b9069754345aa1442c8c10cb0c606c54af3eb97417",
+        "locator": "3914.6-reference.json#/vendorOrders/12"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-e167c26c4815be85f98c02e7",
+      "manufacturer": "Blum",
+      "article": "770F5002S",
+      "variant": "01263723",
+      "category": "accessory",
+      "name": "770F5002S - LEGRABOX царга, висота F (241 мм), НД=500 мм, ліва/права, LEGRABOX pure | чорний карбон матовий | Ідент. 01263723",
+      "source": {
+        "document": "FURNIX-3916.1-Еталон.pdf",
+        "version": "sha256:b3c8a8b397dd315980a600ee7a14a390a5777e9e7644673f786a9aeef3cdf833",
+        "locator": "3916.1-reference.json#/vendorOrders/1"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-3c6f0758a99a04af1ccbcb25",
+      "manufacturer": "Blum",
+      "article": "ZB7F000S",
+      "variant": "08563945",
+      "category": "accessory",
+      "name": "ZB7F000S - LEGRABOX тримач задньої стінки із ДСП, висота F (257 мм), лівий/правий | чорний карбон матовий | Ідент. 08563945",
+      "source": {
+        "document": "FURNIX-3916.1-Еталон.pdf",
+        "version": "sha256:b3c8a8b397dd315980a600ee7a14a390a5777e9e7644673f786a9aeef3cdf833",
+        "locator": "3916.1-reference.json#/vendorOrders/17"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "fasteners-1b0b50ac76a246611001a595",
+      "manufacturer": "Hettich",
+      "article": "83205",
+      "variant": null,
+      "category": "dowel",
+      "name": "Дюбель подвійний під Rastex DU 868 46 / 30мм (1056170) Hettich",
+      "source": {
+        "document": "FURNIX-3916.11-Еталон.pdf",
+        "version": "sha256:7c5316209c998cec10ca6434fe94b85e0a967ae74adef5739c2fa06d314182ea",
+        "locator": "3916.11-reference.json#/vendorOrders/48"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-c7fc8fc044f005387f190ee9",
+      "manufacturer": "Häfele",
+      "article": "262.87.190",
+      "variant": null,
+      "category": "accessory",
+      "name": "Заглушка для корпусу стяжки MAXIFIX E пластикова коричнева D39мм",
+      "source": {
+        "document": "FURNIX-3916.16-Еталон.pdf",
+        "version": "sha256:7430998e6f249019077dc7e12df8cc71c65756156ab9bc179f0a07ddf3f91b43",
+        "locator": "3916.16-reference.json#/vendorOrders/6"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "fasteners-c3e6fdd105966e1453a6867c",
+      "manufacturer": "Muller",
+      "article": "190135",
+      "variant": null,
+      "category": "dowel",
+      "name": "Шкант деревяний Бук 8х60 мм Muller",
+      "source": {
+        "document": "FURNIX-3916.16-Еталон.pdf",
+        "version": "sha256:7430998e6f249019077dc7e12df8cc71c65756156ab9bc179f0a07ddf3f91b43",
+        "locator": "3916.16-reference.json#/vendorOrders/23"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "fasteners-1211b59920b1a9c2e4145863",
+      "manufacturer": "Hettich",
+      "article": "83199",
+      "variant": null,
+      "category": "cam-connector",
+      "name": "Ексцентрикова стяжка Rastex 15/22, цинк (1048254) Hettich",
+      "source": {
+        "document": "FURNIX-3916.16-Еталон.pdf",
+        "version": "sha256:7430998e6f249019077dc7e12df8cc71c65756156ab9bc179f0a07ddf3f91b43",
+        "locator": "3916.16-reference.json#/vendorOrders/32"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-adc74fd36ca05c0dc290757c",
+      "manufacturer": "Blum",
+      "article": "02872593",
+      "variant": null,
+      "category": "accessory",
+      "name": "70.1663.BP Заглушка на плече завіси, з витисненим написом, ліва 02872593",
+      "source": {
+        "document": "FURNIX-3916.17-Еталон.pdf",
+        "version": "sha256:c950d159ff1771a53c8577abc97b52dd093a59fbeffc7074cf51998c105a0560",
+        "locator": "3916.17-reference.json#/vendorOrders/4"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-1658774b22a57fb76d589672",
+      "manufacturer": "Blum",
+      "article": "08913183",
+      "variant": null,
+      "category": "hinge",
+      "name": "71B3750 CLIP top BLUMOTION стандартна завіса 110°, вкладна, чашка завіси: під саморізи 08913183",
+      "source": {
+        "document": "FURNIX-3916.17-Еталон.pdf",
+        "version": "sha256:c950d159ff1771a53c8577abc97b52dd093a59fbeffc7074cf51998c105a0560",
+        "locator": "3916.17-reference.json#/vendorOrders/8"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-2dda50595a73e87e5203ebbc",
+      "manufacturer": "Italiana Ferramenta",
+      "article": "131713",
+      "variant": null,
+      "category": "accessory",
+      "name": "Заглушка врезная CC1 пластик Ø12/ для подвеса LIBRA/ белая, Italiana Ferramenta (63461010AB)",
+      "source": {
+        "document": "FURNIX-3916.17-Еталон.pdf",
+        "version": "sha256:c950d159ff1771a53c8577abc97b52dd093a59fbeffc7074cf51998c105a0560",
+        "locator": "3916.17-reference.json#/vendorOrders/33"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-dd7c4020e29b11dafde6c407",
+      "manufacturer": "Italiana Ferramenta",
+      "article": "135493",
+      "variant": null,
+      "category": "accessory",
+      "name": "Заглушка для отверстия Ø8 плоская светл.серая, Italiana Ferramenta",
+      "source": {
+        "document": "FURNIX-3916.17-Еталон.pdf",
+        "version": "sha256:c950d159ff1771a53c8577abc97b52dd093a59fbeffc7074cf51998c105a0560",
+        "locator": "3916.17-reference.json#/vendorOrders/36"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-75829b4c5d3d30acdbb53596",
+      "manufacturer": "Italiana Ferramenta",
+      "article": "180725",
+      "variant": null,
+      "category": "accessory",
+      "name": "PK2 PRO заглушка, белая, Italiana Ferramenta",
+      "source": {
+        "document": "FURNIX-3916.17-Еталон.pdf",
+        "version": "sha256:c950d159ff1771a53c8577abc97b52dd093a59fbeffc7074cf51998c105a0560",
+        "locator": "3916.17-reference.json#/vendorOrders/40"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-f99a53af5b6f73fcf7c46f2d",
+      "manufacturer": "Muller",
+      "article": "99343",
+      "variant": null,
+      "category": "accessory",
+      "name": "MULLER замок врезной CL 22mm",
+      "source": {
+        "document": "FURNIX-3916.17-Еталон.pdf",
+        "version": "sha256:c950d159ff1771a53c8577abc97b52dd093a59fbeffc7074cf51998c105a0560",
+        "locator": "3916.17-reference.json#/vendorOrders/56"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-4699f634f4512b02828bd3ec",
+      "manufacturer": "Blum",
+      "article": "05083446",
+      "variant": null,
+      "category": "accessory",
+      "name": "760H5000_MOVENTO с BLUMOTION, полное выдвижение деревянный ящик, 40 кг, НД=500, под замки, левая/правая, оцинкованный",
+      "source": {
+        "document": "FURNIX-3916.19-Еталон.pdf",
+        "version": "sha256:a4dbbaeae521dd00a8b3dddd95a5064da6c6b3f1e06a499f23089eb0e1448ce2",
+        "locator": "3916.19-reference.json#/vendorOrders/1"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-dd4b61d876f235390c88c8bd",
+      "manufacturer": "Blum",
+      "article": "06449983",
+      "variant": null,
+      "category": "accessory",
+      "name": "T51.7601_MOVENTO замок, с регулировкой по ширине, левый, Оранж.",
+      "source": {
+        "document": "FURNIX-3916.19-Еталон.pdf",
+        "version": "sha256:a4dbbaeae521dd00a8b3dddd95a5064da6c6b3f1e06a499f23089eb0e1448ce2",
+        "locator": "3916.19-reference.json#/vendorOrders/2"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-14bb93c997c4ea1918a0133b",
+      "manufacturer": "Blum",
+      "article": "06616738",
+      "variant": null,
+      "category": "accessory",
+      "name": "T51.7601_MOVENTO замок, с регулировкой по ширине, правый, Оранж.",
+      "source": {
+        "document": "FURNIX-3916.19-Еталон.pdf",
+        "version": "sha256:a4dbbaeae521dd00a8b3dddd95a5064da6c6b3f1e06a499f23089eb0e1448ce2",
+        "locator": "3916.19-reference.json#/vendorOrders/3"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-35b836937e327201e8adf9ff",
+      "manufacturer": "Italiana Ferramenta",
+      "article": "152800",
+      "variant": null,
+      "category": "accessory",
+      "name": "PK2 PRO заглушка, серая, Italiana Ferramenta",
+      "source": {
+        "document": "FURNIX-3916.19-Еталон.pdf",
+        "version": "sha256:a4dbbaeae521dd00a8b3dddd95a5064da6c6b3f1e06a499f23089eb0e1448ce2",
+        "locator": "3916.19-reference.json#/vendorOrders/23"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-7a99359b8ed7969b88edba68",
+      "manufacturer": "Blum",
+      "article": "760H3500S",
+      "variant": "02929806",
+      "category": "runner",
+      "name": "760H3500S - MOVENTO Встр. BLUMOTION / подходит для TIP-ON BLUMOTION / подходит для SERVO-DRIVE, полное выдвижение, направляющая﻿, 40 кг, НД=350 мм, под замки, левая/правая | оцинкованный | Идент. 02929806",
+      "source": {
+        "document": "FURNIX-3916.21-Еталон.pdf",
+        "version": "sha256:372dd47488f95d749b55f4aeb16594e71d4d61208b1686b9383532faf4998ce4",
+        "locator": "3916.21-reference.json#/vendorOrders/1"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-1e5b1c76c35c29cad424d754",
+      "manufacturer": "Blum",
+      "article": "T60L7570",
+      "variant": "06335560",
+      "category": "accessory",
+      "name": "T60L7570 - Комплект (Механизм TIP-ON BLUMOTION + триггер + Адаптер) TIP-ON BLUMOTION, для LEGRABOX, для MOVENTO, L5 (35–70 кг), НД=450-750 мм, Общий вес ящика=35-70 кг, прав.+лев. | Черный | Идент. 06335560",
+      "source": {
+        "document": "FURNIX-3916.22-Еталон.pdf",
+        "version": "sha256:5e45678e2c18268514a9865906a4b85ceb4cc4cfe7a0c9878d6d4c02c816792b",
+        "locator": "3916.22-reference.json#/vendorOrders/4"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-781282fc65ad66dcda531057",
+      "manufacturer": "Blum",
+      "article": "766H4500S",
+      "variant": "09578815",
+      "category": "runner",
+      "name": "766H4500S - MOVENTO Встр. BLUMOTION / подходит для TIP-ON BLUMOTION / подходит для SERVO-DRIVE, полное выдвижение, направляющая﻿, 70 кг, НД=450 мм, под замки, левая/правая | оцинкованный | Идент. 09578815",
+      "source": {
+        "document": "FURNIX-3916.22-Еталон.pdf",
+        "version": "sha256:5e45678e2c18268514a9865906a4b85ceb4cc4cfe7a0c9878d6d4c02c816792b",
+        "locator": "3916.22-reference.json#/vendorOrders/5"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-8ff329adc4072747d72140db",
+      "manufacturer": "Nuomi",
+      "article": "6090210",
+      "variant": null,
+      "category": "accessory",
+      "name": "Висувний шкіряний кошик RALPHIE 964*466*169мм NUOMI Винночервоний",
+      "source": {
+        "document": "FURNIX-3916.25-v2-Еталон.pdf",
+        "version": "sha256:fd6efa5e397305a3c611974828dd2161f22f78ceb29239bb58347ddda981eebd",
+        "locator": "3916.25-v2-reference.json#/vendorOrders/4"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-e7c8bd5f17902eaf66b7f59f",
+      "manufacturer": "Blum",
+      "article": "ZS7M750MU",
+      "variant": "06987956",
+      "category": "accessory",
+      "name": "ZS7M750MU - MOVENTO боковой стабилизатор, НД=750 мм, ШК=1400 мм, полн. выдвиж., под раскрой | R7037 темно-серый | Идент. 06987956",
+      "source": {
+        "document": "FURNIX-3916.29-Еталон.pdf",
+        "version": "sha256:ee37001573d2b9c1a078e3b12a0e85e271f4f72de62bded477dff5971c2f02e6",
+        "locator": "3916.29-reference.json#/vendorOrders/4"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-91453aa2b4ab518ca43de9a0",
+      "manufacturer": "Blum",
+      "article": "766H7500S",
+      "variant": "09433616",
+      "category": "runner",
+      "name": "766H7500S - MOVENTO Встр. BLUMOTION / подходит для TIP-ON BLUMOTION / подходит для SERVO-DRIVE, полное выдвижение, направляющая﻿, 60 кг, НД=750 мм, под замки, левая/правая | оцинкованный | Идент. 09433616",
+      "source": {
+        "document": "FURNIX-3916.29-Еталон.pdf",
+        "version": "sha256:ee37001573d2b9c1a078e3b12a0e85e271f4f72de62bded477dff5971c2f02e6",
+        "locator": "3916.29-reference.json#/vendorOrders/5"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-3b9830e7425f88a2119335d8",
+      "manufacturer": "Blum",
+      "article": "ZF7K7002",
+      "variant": "03949406",
+      "category": "accessory",
+      "name": "ZF7K7002 - LEGRABOX крепление фасада, высота K, на саморезы, симметрич., для LEGRABOX free/LEGRABOX pure | оцинкованный | Идент. 03949406",
+      "source": {
+        "document": "FURNIX-3916.31-Еталон.pdf",
+        "version": "sha256:0f3abff42cc9f36402a5e986a3d1d44211821379bfa606145eccd1191625f343",
+        "locator": "3916.31-reference.json#/vendorOrders/3"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-8e009f32448672ab7d972dfc",
+      "manufacturer": "Blum",
+      "article": "770K5002S",
+      "variant": "05153486",
+      "category": "accessory",
+      "name": "770K5002S - Царга LEGRABOX, высота K (128.5 мм), НД=500 мм, левая/правая, LEGRABOX pure | Карбоновый черный, матовый | Идент. 05153486",
+      "source": {
+        "document": "FURNIX-3916.31-Еталон.pdf",
+        "version": "sha256:0f3abff42cc9f36402a5e986a3d1d44211821379bfa606145eccd1191625f343",
+        "locator": "3916.31-reference.json#/vendorOrders/4"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-5c1107b7475c23145c9b01e6",
+      "manufacturer": "Blum",
+      "article": "ZB7K000S",
+      "variant": "05323519",
+      "category": "accessory",
+      "name": "ZB7K000S - LEGRABOX держатель задней стенки из ДСП, высота K (144 мм), левый/правый | Карбоновый черный, матовый | Идент. 05323519",
+      "source": {
+        "document": "FURNIX-3916.31-Еталон.pdf",
+        "version": "sha256:0f3abff42cc9f36402a5e986a3d1d44211821379bfa606145eccd1191625f343",
+        "locator": "3916.31-reference.json#/vendorOrders/5"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-2915b6085d84ecb7be13897f",
+      "manufacturer": "Blum",
+      "article": "80.6507.BP",
+      "variant": "03460453",
+      "category": "accessory",
+      "name": "80.6507.BP - Заглушка на плечо петли, штампов. , симметрич. | Никелиров. | Идент. 03460453",
+      "source": {
+        "document": "FURNIX-3916.33-Еталон.pdf",
+        "version": "sha256:35ca1e424a13797012aa795485658eb0d34b20326aa61a5d84948f607816fe1d",
+        "locator": "3916.33-reference.json#/vendorOrders/8"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-f23f5a1d16da849a2feec9e6",
+      "manufacturer": "Blum",
+      "article": "70T6550.TL",
+      "variant": "03733983",
+      "category": "hinge",
+      "name": "70T6550.TL - CLIP top петля с большим углом открывания 170°, накладная, без пружины, чашка петли: на шурупы | Никелиров. | Идент. 03733983",
+      "source": {
+        "document": "FURNIX-3916.33-Еталон.pdf",
+        "version": "sha256:35ca1e424a13797012aa795485658eb0d34b20326aa61a5d84948f607816fe1d",
+        "locator": "3916.33-reference.json#/vendorOrders/11"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-7808cb617cc63220e775c8e2",
+      "manufacturer": "Ferro Fiori",
+      "article": "115430",
+      "variant": null,
+      "category": "handle",
+      "name": "Ручка Ferro Fiori M 0090.01 беж Soft-touch",
+      "source": {
+        "document": "FURNIX-3916.35-Еталон.pdf",
+        "version": "sha256:e70cbf25796aa1b6567c742ef56676109997c45f691029d8ba5b4e29ce4b2cd3",
+        "locator": "3916.35-reference.json#/vendorOrders/11"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-1a23dab8904de0c1c4474468",
+      "manufacturer": "Blum",
+      "article": "04821796",
+      "variant": null,
+      "category": "hinge",
+      "name": "71B3750 MB V250 ONS_Завіса CLIP top BLUMOTION внутрішня 110°",
+      "source": {
+        "document": "FURNIX-3916.36-Еталон.pdf",
+        "version": "sha256:13a3bddf03b95fa1d2cb21fd9be80ac14bda260f69dfb98a7867a2d8f5635f05",
+        "locator": "3916.36-reference.json#/vendorOrders/7"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-727887c9937406d3fb3779a4",
+      "manufacturer": "Blum",
+      "article": "07779983",
+      "variant": null,
+      "category": "accessory",
+      "name": "956A1002 TIP-ON 250 CS TIP-ON довгий карбон",
+      "source": {
+        "document": "FURNIX-3916.36-Еталон.pdf",
+        "version": "sha256:13a3bddf03b95fa1d2cb21fd9be80ac14bda260f69dfb98a7867a2d8f5635f05",
+        "locator": "3916.36-reference.json#/vendorOrders/11"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-1b9752cb4aacfb56ac9b61ba",
+      "manufacturer": "Blum",
+      "article": "08801513",
+      "variant": null,
+      "category": "accessory",
+      "name": "70.1663 ABD V1000 ONS -Заглушка на плече завіси",
+      "source": {
+        "document": "FURNIX-3916.36-Еталон.pdf",
+        "version": "sha256:13a3bddf03b95fa1d2cb21fd9be80ac14bda260f69dfb98a7867a2d8f5635f05",
+        "locator": "3916.36-reference.json#/vendorOrders/12"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-d7d186ffd4d41fb8e7592fe3",
+      "manufacturer": "GTV",
+      "article": "UA-HEXA-32-20M",
+      "variant": null,
+      "category": "handle",
+      "name": "Ручка GTV HEXA 32 мм чорний матовий",
+      "source": {
+        "document": "FURNIX-3916.36-Еталон.pdf",
+        "version": "sha256:13a3bddf03b95fa1d2cb21fd9be80ac14bda260f69dfb98a7867a2d8f5635f05",
+        "locator": "3916.36-reference.json#/vendorOrders/14"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-33a2f049b110d78f0250cd8d",
+      "manufacturer": "Italiana Ferramenta",
+      "article": "139732",
+      "variant": null,
+      "category": "accessory",
+      "name": "K-LINE тримач д/плити з фіксацією, чорний нікель, Italiana Ferramenta",
+      "source": {
+        "document": "FURNIX-3916.36-Еталон.pdf",
+        "version": "sha256:13a3bddf03b95fa1d2cb21fd9be80ac14bda260f69dfb98a7867a2d8f5635f05",
+        "locator": "3916.36-reference.json#/vendorOrders/28"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-67446fea25991ebbff2735d5",
+      "manufacturer": "Blum",
+      "article": "01220669",
+      "variant": null,
+      "category": "accessory",
+      "name": "70T3504 - Заглушка на чашку завіси",
+      "source": {
+        "document": "FURNIX-3916.43-Еталон.pdf",
+        "version": "sha256:5f9e0d595b23e309350767a5dd9ca83a1175d6b2e4be3b5fc0c7d4ef06d11701",
+        "locator": "3916.43-reference.json#/vendorOrders/1"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-c796c59f4752152b1a48e4e5",
+      "manufacturer": "Blum",
+      "article": "01725283",
+      "variant": null,
+      "category": "hinge",
+      "name": "70T3750.TLMB V50 ONS-Завіса CLIP top без пружини внутрішня 110°",
+      "source": {
+        "document": "FURNIX-3916.43-Еталон.pdf",
+        "version": "sha256:5f9e0d595b23e309350767a5dd9ca83a1175d6b2e4be3b5fc0c7d4ef06d11701",
+        "locator": "3916.43-reference.json#/vendorOrders/2"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-f9096b605041b42f14426483",
+      "manufacturer": "Blum",
+      "article": "03465683",
+      "variant": null,
+      "category": "accessory",
+      "name": "956.1002 TIP-ON 250 CS_TIP-ON для дверцят короткий карбон",
+      "source": {
+        "document": "FURNIX-3916.43-Еталон.pdf",
+        "version": "sha256:5f9e0d595b23e309350767a5dd9ca83a1175d6b2e4be3b5fc0c7d4ef06d11701",
+        "locator": "3916.43-reference.json#/vendorOrders/4"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-80f5f220b39671a681cceb2d",
+      "manufacturer": "Blum",
+      "article": "04786051",
+      "variant": null,
+      "category": "mounting-plate",
+      "name": "177H3100E DUEPL V500 ONS-Монтажна планка CLIP пряма 0 мм EXPANDO",
+      "source": {
+        "document": "FURNIX-3916.43-Еталон.pdf",
+        "version": "sha256:5f9e0d595b23e309350767a5dd9ca83a1175d6b2e4be3b5fc0c7d4ef06d11701",
+        "locator": "3916.43-reference.json#/vendorOrders/5"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-a9d30647234799fe50387997",
+      "manufacturer": "Blum",
+      "article": "08711715",
+      "variant": null,
+      "category": "accessory",
+      "name": "956.1201 TIP-AP V50 CS -TIP-ON короткий карбон",
+      "source": {
+        "document": "FURNIX-3916.43-Еталон.pdf",
+        "version": "sha256:5f9e0d595b23e309350767a5dd9ca83a1175d6b2e4be3b5fc0c7d4ef06d11701",
+        "locator": "3916.43-reference.json#/vendorOrders/8"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-42780c2e528daea24da2ce39",
+      "manufacturer": "Italiana Ferramenta",
+      "article": "152799",
+      "variant": null,
+      "category": "accessory",
+      "name": "PK2 PRO заглушка, антрацит, Italiana Ferramenta",
+      "source": {
+        "document": "FURNIX-3916.45,56-Еталон.pdf",
+        "version": "sha256:d866a933212d9068d2a3387c3bf0e4a180cc04f3c959dc564e69c40167020c30",
+        "locator": "3916.45,56-reference.json#/vendorOrders/0"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-fca6a5e43ff487714788ee9c",
+      "manufacturer": "Blum",
+      "article": "03728955",
+      "variant": null,
+      "category": "accessory",
+      "name": "956.1002 TIP-ON для дверцят короткий із магнітом",
+      "source": {
+        "document": "FURNIX-3916.62-Еталон.pdf",
+        "version": "sha256:d563684fc96c91ece916164e12ed94643afb15b557667a1532475888308e6973",
+        "locator": "3916.62-reference.json#/vendorOrders/1"
+      },
+      "status": "UNVERIFIED"
+    },
+    {
+      "id": "components-3705be767c8d889aad397cb6",
+      "manufacturer": "Blum",
+      "article": "177H3130E",
+      "variant": "04207705",
+      "category": "mounting-plate",
+      "name": "177H3130E - CLIP ответная планка, прям., 3 мм, сталь, с распорными дюбелями EXPANDO, Регулировка по высоте: эксцентрик | Никелиров. | Идент. 04207705",
+      "source": {
+        "document": "FURNIX-drive-download-20261105T215631Z-1-001-Еталон.pdf",
+        "version": "sha256:52b81923f18db36fd717a41fdbbb7459aa9da7acb74552dc09daa1f3765c5780",
+        "locator": "drive-download-20261105T215631Z-1-001-reference.json#/purchase/7"
+      },
+      "status": "UNVERIFIED"
+    }
+  ]
+}

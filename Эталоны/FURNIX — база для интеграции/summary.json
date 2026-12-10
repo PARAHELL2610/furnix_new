@@ -1,0 +1,62 @@
+{
+  "reports": 99,
+  "cards": 1233,
+  "groups": {
+    "components": 293,
+    "unclassified": 216,
+    "fasteners": 112,
+    "edges": 87,
+    "materials": 145,
+    "parts": 380
+  },
+  "kinds": {
+    "lift": 6,
+    "unclassified": 216,
+    "hinge_arm_cover": 13,
+    "hinge_cup_cover": 5,
+    "hinge": 34,
+    "runner": 9,
+    "drawer_component": 35,
+    "screw": 38,
+    "material_edge": 87,
+    "material_sheet": 145,
+    "self_tapping_screw": 23,
+    "profile": 57,
+    "euro_screw": 4,
+    "confirmat": 18,
+    "cover": 21,
+    "support": 41,
+    "panel_xml": 380,
+    "mounting_plate": 7,
+    "handle": 20,
+    "accessory": 33,
+    "lock": 12,
+    "bolt": 3,
+    "dowel": 10,
+    "insert": 7,
+    "cam": 6,
+    "nut": 2,
+    "washer": 1
+  },
+  "applications": 2927,
+  "duplicates": 1694,
+  "review": 18122,
+  "operations": 109530,
+  "conflicts": 57285,
+  "conflict_types": {
+    "reported_drill_comparison": 57097,
+    "article_variants_or_possible_duplicate": 188
+  },
+  "visual_reports": 26,
+  "scopes": {
+    "purchase": 1607,
+    "assemblyHardware": 2753,
+    "xmlMaterials": 259,
+    "xmlParts": 1698,
+    "modelRows": 8027,
+    "assemblies": 141,
+    "pdfParts": 4028,
+    "vendorOrders": 2536
+  },
+  "examples": []
+}
