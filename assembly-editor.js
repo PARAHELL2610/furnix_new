@@ -3,7 +3,7 @@ import { precisionParts, profileOf, validPrecisionConstruction } from './cad-pre
 import { rectangularPanelFrame } from './panel-frame.mjs';
 import { KNOWN_KEYS, activeExternal, collectExtensions, exportV4, externalDependencies, lostTargets, unknownParameters, validDiagnostics, withExtensions } from './project-format.mjs';
 import { countertopCutoutVertices, countertopError, countertopPlacement } from './countertop.mjs';
-import { mountCountertopPanel } from './countertop-ui.mjs';
+import { mountCountertopPanel } from './countertop-ui.mjs?v=2';
 import { prepareCandidate } from './project-transaction.mjs';
 import { evaluateGraph } from './dependency-graph.mjs';
 import { describeChange, describeNewCabinet, recalculateOverride } from './change-preview.mjs';
@@ -752,7 +752,7 @@ windowStyle.textContent = `
   #window-menu button[data-view][aria-pressed="true"]{background:#31524b;color:#fff}
   #xray-toolbar-group{position:relative;display:flex;align-items:center;gap:4px;flex:0 0 auto}#xray-toolbar-group>button{padding:7px 10px;border-radius:4px;font-size:12px}#xray-controls[hidden]{display:none!important}#xray-controls .xray-options label input{width:auto;margin:0}@media(max-width:620px){#xray-controls{grid-template-columns:1fr!important;gap:5px!important}#xray-controls .xray-options{grid-template-columns:repeat(2,max-content)!important;justify-content:start!important}}
   #app-tabs{position:relative;z-index:7;display:flex;align-items:stretch;gap:4px;padding:3px 12px;background:#1c292e;border-bottom:1px solid #35434a}
-  .calculator-menu>summary{cursor:pointer;border:1px solid #40526c;border-radius:4px;padding:5px 12px;background:#1b3249;color:#eef;font-size:12px;font-weight:600;white-space:nowrap}
+  .calculator-menu>summary,#countertop-toolbar{cursor:pointer;border:1px solid #40526c;border-radius:4px;padding:5px 12px;background:#1b3249;color:#eef;font-size:12px;font-weight:600;white-space:nowrap}
   .calculator-menu[open]>summary{background:#31524b;border-color:#79d3c0}
   .calculator-popup{position:absolute;top:100%;left:12px;width:min(760px,calc(100vw - 24px));max-height:calc(100dvh - 190px);overflow:auto;border:1px solid #53646a;border-radius:6px;background:#172126;box-shadow:0 8px 20px #0008}
   .aventos-planner{padding:10px}
@@ -823,7 +823,10 @@ windowStyle.textContent = `
   #parameter-fields .btns{grid-column:1/-1;margin:7px 0 0}
   #countertop-panel textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:8px;background:#121d21;color:inherit;border:1px solid #52605f;border-radius:4px;font:inherit}
   #countertop-plan{position:absolute;inset:0;z-index:3;display:grid;grid-template-rows:minmax(0,1fr) auto;background:#132033;padding:12px}
-  #countertop-plan[hidden]{display:none}
+  .countertop-heading{display:flex;align-items:center;gap:8px}
+  .countertop-heading button{flex:none;padding:0;width:32px;height:32px;font-size:20px;line-height:1}
+  #countertop-orbit-surface{position:absolute;inset:0;z-index:3;touch-action:none}
+  #countertop-plan[hidden],#countertop-orbit-surface[hidden]{display:none}
   #countertop-plan svg{width:100%;height:100%;touch-action:none}
   #countertop-plan [data-vertex]{fill:#ffd28b;cursor:grab}
   #countertop-plan [data-vertex].selected{fill:#fff;stroke:#84ded4;stroke-width:6}
@@ -989,7 +992,6 @@ toolbar.innerHTML = `
   <button type="button" id="undo" class="history-arrow" disabled aria-label="Скасувати" title="Скасувати (Ctrl+Z)">↶</button>
   <button type="button" id="redo" class="history-arrow" disabled aria-label="Повторити" title="Повторити (Ctrl+Y)">↷</button>
   <button type="button" data-action="update" class="primary">Оновити модель</button>
-  <button type="button" id="countertop-toolbar" data-workspace-section="countertop" aria-controls="workspace-section-countertop">Стільниця</button>
   <button type="button" data-action="csv">Деталі CSV</button>
   <span id="document-title"></span>
 `;
@@ -1022,7 +1024,9 @@ appTabs.innerHTML = `
   <details class="calculator-menu" name="furnix-calculators">
     <summary id="tab-shelves" aria-controls="shelf-page">Полиці</summary>
     <section class="calculator-popup" id="shelf-page" aria-labelledby="tab-shelves"></section>
-  </details>`;
+  </details>
+  <button type="button" id="countertop-toolbar" data-workspace-section="countertop" aria-controls="workspace-section-countertop">Стільниця</button>
+`;
 toolbar.insertAdjacentElement("afterend", appTabs);
 const techLibraryLink = document.createElement('a');
 techLibraryLink.href = './tech.html';
@@ -1581,13 +1585,13 @@ const countertopPanel = mountCountertopPanel(document, {
   },
   showView: (view) => {
     countertopPanel.setView(view);
-    if (view === '3d') setView('3d');
-    renderModel({checks:false});
+    updateCountertopPreview();
   },
-  leave: () => workspaceNavigation.select('project'),
-  previewChanged: () => {
-    if (countertopPanel.previewActive) renderModel({checks:false});
+  leave: () => {
+    workspaceNavigation.select('project');
+    byId('countertop-toolbar').focus();
   },
+  previewChanged: updateCountertopPreview,
 });
 const workspaceNavigation = mountWorkspaceNavigation({
   document, main, sidebar,
@@ -1611,13 +1615,11 @@ const workspaceNavigation = mountWorkspaceNavigation({
     { id: "unified-bom", labelledBy: "library-menu-unified-bom", nodes: [interfaceBomPanel] },
   ],
   onSelect: (id) => {
-    const wasPreviewing = countertopPanel.previewActive;
-    countertopPanel.previewActive = id === "countertop";
     if (id === "countertop") {
       countertopPanel.refresh();
       countertopPanel.setView('top');
     } else countertopPanel.setView(null);
-    if (wasPreviewing !== countertopPanel.previewActive) renderModel({checks:false});
+    updateCountertopPreview();
     if (id === "universal") universalExportPanel.refreshUniversal();
     if (id === "export-v4") exportV4Panel.refreshExport();
     if (id === "manufacturing") manufacturingPanel.refreshManufacturing();
@@ -1641,7 +1643,7 @@ function selectWorkspaceSection(event) {
   entry.closest(".window-menu")?.querySelector("summary")?.focus();
 }
 menuBar.addEventListener("click", selectWorkspaceSection);
-toolbar.addEventListener("click", selectWorkspaceSection);
+appTabs.addEventListener("click", selectWorkspaceSection);
 byId("source-panel-external").hidden = false;
 for (const id of ["resource-settings", "collision-settings", "assembly-plan"]) byId(id).open = true;
 panel.hidden = true;
@@ -1653,7 +1655,7 @@ camera.position.set(3.6, 2.9, 4.5);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.domElement.id = "assembly-canvas";
-viewport.replaceChildren(renderer.domElement, countertopPanel.plan);
+viewport.replaceChildren(renderer.domElement, countertopPanel.plan, countertopPanel.orbitSurface);
 // Fixed views (front/top/left) use an orthographic camera; "3d" returns to the perspective one.
 const orthoCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 1000);
 let activeCamera = camera;
@@ -1666,6 +1668,15 @@ light.position.set(3, 5, 4);
 scene.add(light);
 const modelGroup = new THREE.Group();
 scene.add(modelGroup);
+const countertopScene = new THREE.Scene();
+countertopScene.background = scene.background;
+countertopScene.add(...scene.children.filter(object => object.isLight).map(lamp => lamp.clone()));
+const countertopGroup = new THREE.Group();
+countertopScene.add(countertopGroup);
+const countertopCamera = new THREE.PerspectiveCamera(40, 1, 0.001, 100);
+const countertopControls = new OrbitControls(countertopCamera, countertopPanel.orbitSurface);
+countertopControls.enableDamping = true;
+let countertopPreviewSignature;
 xrayToolbarGroup.style.zIndex = "9";
 const xrayControls = byId("xray-controls");
 if (xrayControls) {
@@ -3791,7 +3802,7 @@ function updateCountertopElevation(part, items) {
   }
 }
 
-function drawCountertop(part) {
+function drawCountertop(part, group) {
   const shape = new THREE.Shape();
   part.vertices.forEach(([x, z], index) => {
     if (index === 0) shape.moveTo(x / 1000, -z / 1000);
@@ -3814,7 +3825,28 @@ function drawCountertop(part) {
   mesh.name = "Стільниця";
   mesh.position.y = part.elevation / 1000;
   mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geometry), new THREE.LineBasicMaterial({ color: 0x234d4b })));
-  modelGroup.add(mesh);
+  group.add(mesh);
+}
+
+function updateCountertopPreview() {
+  const part = countertopPanel.is3d ? countertopPanel.preview().part : null;
+  if (countertopPanel.is3d && !part) countertopPanel.setView('top');
+  const signature = part ? JSON.stringify(part) : null;
+  if (signature === countertopPreviewSignature) return;
+  countertopPreviewSignature = signature;
+  disposeGroup(countertopGroup);
+  if (!part) return;
+
+  drawCountertop(part, countertopGroup);
+  const sphere = new THREE.Box3().setFromObject(countertopGroup).getBoundingSphere(new THREE.Sphere());
+  const halfFov = THREE.MathUtils.degToRad(countertopCamera.fov / 2);
+  const halfAngle = Math.atan(Math.tan(halfFov) * Math.min(1, countertopCamera.aspect));
+  const distance = Math.max(sphere.radius, 0.01) * 1.15 / Math.sin(halfAngle);
+  countertopControls.target.copy(sphere.center);
+  countertopCamera.position.set(1, 0.85, 1.1).setLength(distance).add(sphere.center);
+  countertopCamera.far = Math.max(100, distance * 10);
+  countertopCamera.updateProjectionMatrix();
+  countertopControls.update();
 }
 
 // Draws the 3D view and the panels from calculated results. Checks that were skipped keep their last values.
@@ -3858,9 +3890,7 @@ function drawModel(parts = new Map()) {
       }
     }
   }
-  const slab = typeof countertopPanel !== 'undefined' && countertopPanel.previewActive
-    ? countertopPanel.preview().part : projectResources.countertop;
-  if (slab) drawCountertop(slab);
+  if (projectResources.countertop) drawCountertop(projectResources.countertop, modelGroup);
   for (const zone of projectResources.environmentZones) {
     const color = highlightedEnvironmentZoneIds.has(zone.id) ? 0xff625d :
       zone.type === "ventilation" ? 0xffbd59 :
@@ -3922,7 +3952,10 @@ function renderModel({ checks = true } = {}) {
     parts = snapshot.parts;
   }
   drawModel(parts);
-  if (typeof countertopPanel !== "undefined") countertopPanel.refresh();
+  if (typeof countertopPanel !== "undefined") {
+    countertopPanel.refresh();
+    updateCountertopPreview();
+  }
   renderUndoControls();
   sketchMode?.refresh();
   if (typeof precisionPanel !== "undefined") precisionPanel.refreshPrecision();
@@ -12131,7 +12164,7 @@ function projectResizePoint(product, local, width, height) {
 function positionCornerHandles() {
   const product = selectedProduct();
   // A preview shows a draft, so the handles of the cabinet still in the project are hidden.
-  const visible = activeView === "3d" && product?.type === "cabinet" && !sketchMode?.isDrawing() && !wizardSession;
+  const visible = !countertopPanel.is3d && activeView === "3d" && product?.type === "cabinet" && !sketchMode?.isDrawing() && !wizardSession;
   cornerDragControls.hidden = !visible && !cornerDrag;
   const width = viewport.clientWidth, height = viewport.clientHeight;
   const shown = cornerDrag?.preview && cornerDrag.product === product ? { ...product, ...cornerDrag.preview } : product;
@@ -12285,14 +12318,20 @@ function resize() {
   const width = Math.max(1, viewport.clientWidth);
   const height = Math.max(1, viewport.clientHeight);
   renderer.setSize(width, height);
-  camera.aspect = width / height;
+  camera.aspect = countertopCamera.aspect = width / height;
   camera.updateProjectionMatrix();
+  countertopCamera.updateProjectionMatrix();
   fitOrthoCamera();
 }
 new ResizeObserver(resize).observe(viewport);
 function animate() {
-  controls.update();
-  renderer.render(scene, activeCamera);
+  if (countertopPanel.is3d) {
+    countertopControls.update();
+    renderer.render(countertopScene, countertopCamera);
+  } else {
+    controls.update();
+    renderer.render(scene, activeCamera);
+  }
   positionCornerHandles();
   requestAnimationFrame(animate);
 }

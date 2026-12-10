@@ -24,12 +24,21 @@ export function mountCountertopPanel(document, { get, getCabinets, getMaterials 
     </svg>
     <p class="note">X — праворуч, Z — униз. Сітка 100 мм. Клацніть, щоб додати вершину, або перетягніть наявну.</p>
   `;
+  const orbitSurface = document.createElement('div');
+  orbitSurface.id = 'countertop-orbit-surface';
+  orbitSurface.hidden = true;
+  orbitSurface.setAttribute('role', 'region');
+  orbitSurface.setAttribute('aria-label', '3D-модель стільниці');
   panel.innerHTML = `
-    <h3>Контур стільниці</h3>
+    <div class="countertop-heading">
+      <button type="button" class="icon" data-leave aria-label="Закрити контур стільниці" title="Закрити контур стільниці">×</button>
+      <h3>Контур стільниці</h3>
+    </div>
     <div class="btns" id="countertop-views" role="group" aria-label="Вигляд стільниці">
       <button type="button" data-view="top" aria-pressed="true">Вигляд зверху</button>
-      <button type="button" data-view="3d" aria-pressed="false">Показати в 3D</button>
+      <button type="button" data-view="3d" aria-pressed="false" aria-describedby="countertop-3d-status" disabled>Показати в 3D</button>
     </div>
+    <p id="countertop-3d-status" class="note" role="status"></p>
     <button type="button" data-leave>До проєкту</button>
     <details class="countertop-node" open><summary>Стільниця</summary>
     <details class="countertop-node" open><summary>Контур і вершини</summary>
@@ -113,6 +122,8 @@ export function mountCountertopPanel(document, { get, getCabinets, getMaterials 
   const edgeSegments = panel.querySelector('[data-edge-segments]');
   const saveButton = panel.querySelector('[data-save]');
   const removeButton = panel.querySelector('[data-remove]');
+  const view3dButton = panel.querySelector('[data-view="3d"]');
+  const view3dStatus = panel.querySelector('#countertop-3d-status');
   const format = new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 3 });
   let current;
   let cabinetSignature;
@@ -296,6 +307,13 @@ export function mountCountertopPanel(document, { get, getCabinets, getMaterials 
     }
   }
 
+  function updateViewAvailability() {
+    const { part, warning } = preview();
+    view3dButton.disabled = !part;
+    const status = part ? '' : `3D недоступне. ${warning}`;
+    if (view3dStatus.textContent !== status) view3dStatus.textContent = status;
+  }
+
   function changed() {
     try {
       const count = parseCountertopVertices(verticesInput.value).length;
@@ -307,6 +325,7 @@ export function mountCountertopPanel(document, { get, getCabinets, getMaterials 
     } catch { /* Keep assignments while a coordinate is being edited. */ }
     drawPlan();
     renderOptions();
+    updateViewAvailability();
     previewChanged();
   }
 
@@ -445,6 +464,7 @@ export function mountCountertopPanel(document, { get, getCabinets, getMaterials 
     if (supportStatus.textContent !== status) supportStatus.textContent = status;
     supportStatus.className = warning ? 'error' : 'note';
     renderOptions();
+    updateViewAvailability();
   }
 
   function planPoint(event) {
@@ -551,11 +571,13 @@ export function mountCountertopPanel(document, { get, getCabinets, getMaterials 
   for (const button of panel.querySelectorAll('[data-view]')) {
     button.addEventListener('click', () => showView(button.dataset.view));
   }
-  panel.querySelector('[data-leave]').addEventListener('click', leave);
+  for (const button of panel.querySelectorAll('[data-leave]')) button.addEventListener('click', leave);
   return {
-    panel, plan, refresh, preview,
+    panel, plan, orbitSurface, refresh, preview,
+    get is3d() { return !orbitSurface.hidden; },
     setView(view) {
       plan.hidden = view !== 'top';
+      orbitSurface.hidden = view !== '3d';
       for (const button of panel.querySelectorAll('[data-view]')) {
         button.setAttribute('aria-pressed', String(button.dataset.view === view));
       }
