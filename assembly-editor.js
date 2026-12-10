@@ -1,5 +1,5 @@
 import { mountWorkspaceNavigation } from './workspace-navigation.mjs';
-import { precisionParts, validPrecisionConstruction } from './cad-precision-profile.mjs';
+import { precisionParts, profileOf, validPrecisionConstruction } from './cad-precision-profile.mjs';
 import { rectangularPanelFrame } from './panel-frame.mjs';
 import { KNOWN_KEYS, activeExternal, collectExtensions, exportV4, externalDependencies, lostTargets, unknownParameters, validDiagnostics, withExtensions } from './project-format.mjs';
 import { countertopCutoutVertices, countertopError, countertopPlacement } from './countertop.mjs';
@@ -12,7 +12,7 @@ import { buildProjectGraph } from './product-graph.mjs';
 import { createIntegrityCheck, createNormalizer } from './project-integrity.mjs';
 import { activatePanelIdentity, completeIdentity, copyPanelIdentity, identityMatchesParameters, insertShelf, legacyShelfId, panelIdForName, reconcilePanels, removeShelf, shelfKey, validPanelIdentity, MAX_SHELVES } from './panel-identity.mjs';
 import { createPrecisionPanel } from './precision-ui.mjs';
-import { buildPrecisionBom } from './precision-bom.mjs';
+import { buildPrecisionBom, precisionHardwareRows } from './precision-bom.mjs';
 import { calculateHardwareBom, syncHardwareBom, validHardwareSelection, validateHardwareRules, projectHardwareBom } from './hardware-bom-engine.mjs';
 import { createInterfaceBomPanel } from './interface-bom.mjs';
 import { mountReferenceCatalog, remapReferenceLinks } from './reference-catalog.mjs';
@@ -1082,13 +1082,18 @@ for (const ids of parameterColumns) {
 }
 parameterFields.append(byId("update").closest(".btns"));
 byId("back-panel-options").innerHTML = `
-    <p class="note">Поточна геометрія задньої стінки залишається ХДФ 3 мм.</p>
-    <div class="construction-options-grid">
-      <label>Матеріал задньої стінки<input value="ХДФ (зафіксовано в розрахунку)" disabled></label>
-      <label>Товщина задньої стінки, мм<input value="3 (зафіксовано в розрахунку)" disabled></label>
+    <fieldset id="back-panel-fields" class="construction-options-grid">
+      <label>Задня стінка<select id="back-enabled"><option value="yes">Є</option><option value="no">Без стінки</option></select></label>
+      <label>Матеріал<select id="back-material"><option value="hdf">ХДФ</option><option value="cabinet">Матеріал корпуса</option></select></label>
+      <label>Товщина, мм<input id="back-thickness" type="number" min="0.1" max="60" step="any" required></label>
+      <label>Ширина, мм<input id="back-width" type="number" min="1" max="3000" step="any" placeholder="За шириною корпуса"></label>
+      <label>Висота, мм<input id="back-height" type="number" min="1" max="3000" step="any" placeholder="За висотою корпуса"></label>
+      <label>Зміщення назовні від задньої площини, мм<input id="back-offset" type="number" min="0" max="100" step="any" required></label>
       <label>Кріплення задньої стінки<select id="back-fixing"><option value="">Не задано</option><option value="groove">Паз</option><option value="screws">Саморізи</option><option value="staples">Скоби</option></select></label>
       <label>Крок кріплення, мм<input id="back-fixing-pitch" type="number" min="20" max="500" step="1" placeholder="не заданий"></label>
-    </div>`;
+    </fieldset>
+    <button class="primary" type="button" id="back-apply" aria-describedby="back-status">Застосувати задню стінку</button>
+    <p class="note" id="back-status" role="status"></p>`;
 byId("construction-options").innerHTML = `
     <p class="note">3D-попередній перегляд фурнітури. Звіряйте монтаж з інструкцією виробника.</p>
     <p class="note" id="hardware-preview-reference" hidden></p>
@@ -1111,7 +1116,7 @@ byId("construction-options").innerHTML = `
       </fieldset>
       <p class="note" id="blum-installation-status" role="status"></p>
     </div>`;
-const constructionOptionsFields = ["back-fixing", "back-fixing-pitch", "hinge-maker", "hinge-model", "hinge-mounting", "hinge-quantity"];
+const constructionOptionsFields = ["hinge-maker", "hinge-model", "hinge-mounting", "hinge-quantity"];
 const constructionCatalogs = new Map();
 let constructionCatalogProduct;
 
@@ -1165,6 +1170,17 @@ function syncConstructionOptionsUi() {
   }
   byId("back-fixing").value = back.fixing || "";
   byId("back-fixing-pitch").value = back.pitch ?? "";
+  byId("back-enabled").value = p?.parameters?.back ? "yes" : "no";
+  byId("back-material").value = back.material === "cabinet" ? "cabinet" : "hdf";
+  byId("back-thickness").value = back.thickness ?? 3;
+  byId("back-width").value = back.width ?? "";
+  byId("back-height").value = back.height ?? "";
+  byId("back-offset").value = back.offset ?? 0;
+  const backReason = p?.type !== "cabinet" ? "Виберіть корпус." :
+    p.parameters.construction ? "Задня панель контрольного вузла задається в розділі «Точність CAD»." :
+    p.parameters.constructionOptions?.wallShelf ? "Для настінної полиці задня стінка не передбачена." : "";
+  byId("back-panel-fields").disabled = byId("back-apply").disabled = Boolean(backReason);
+  byId("back-status").textContent = backReason;
   const maker = byId("hinge-maker");
   maker.disabled = source === "BLUM";
   maker.value = maker.disabled ? "Blum" :
@@ -1258,17 +1274,34 @@ for (const side of ["left", "right"]) {
     applyPanelParameters(product, { ...product.parameters, constructionOptions: { ...options, hinges } });
   });
 }
+byId("back-apply").onclick = () => {
+  const p = selectedProduct();
+  if (byId("back-apply").disabled || !p) return;
+  const number = id => byId(id).value === "" ? null : byId(id).valueAsNumber;
+  const invalid = [...byId("back-panel-fields").querySelectorAll("input")].find(input => !input.validity.valid);
+  if (invalid) {
+    invalid.reportValidity();
+    return;
+  }
+  const backPanel = {material: byId("back-material").value, thickness: number("back-thickness"),
+    width: number("back-width"), height: number("back-height"), offset: number("back-offset"),
+    fixing: byId("back-fixing").value, pitch: number("back-fixing-pitch")};
+  const back = byId("back-enabled").value === "yes";
+  try {
+    applyPanelParameters(p, {...p.parameters, back,
+      constructionOptions: {...p.parameters.constructionOptions, backPanel}});
+    byId("back-status").textContent = back ? "Задню стінку застосовано. Кріплення записано без автоматичної присадки." : "Задню стінку прибрано.";
+  } catch (error) {
+    byId("back-status").textContent = error.message;
+  }
+};
 for (const id of constructionOptionsFields) byId(id).addEventListener("change", () => {
   const p = selectedProduct();
   if (!p || p.type !== "cabinet") return;
   const old = p.parameters.constructionOptions || {};
   const numberOrNull = value => value === "" ? null : Number(value);
-  p.parameters.constructionOptions = {
-    ...old,
-    backPanel: { ...(old.backPanel || {}), material: "hdf", thickness: 3,
-      fixing: byId("back-fixing").value, pitch: numberOrNull(byId("back-fixing-pitch").value) },
-  };
-  if (!id.startsWith("back-")) {
+  p.parameters.constructionOptions = { ...old };
+  {
     const kind = byId("construction-hardware-kind").value;
     const previous = constructionHardwareChoice(old, kind);
     const manufacturer = byId("hinge-maker").value;
@@ -1488,6 +1521,29 @@ const hardwareBomPanel = createHardwareBomPanel(document, {
   getProducts: () => products,
   getHingeInstallation,
   getShelfInstallation,
+  isPrecision: product => Boolean(product && profileOf(product)),
+  exportPrecision: async product => {
+    await precisionPanel.ensureSources();
+    const source = precisionPanel.getMountingSource(product);
+    if (source?.source?.assembly !== `${profileOf(product).module}.CB`) {
+      throw new Error("Джерело комплектації контрольного вузла недоступне.");
+    }
+    const bom = buildPrecisionBom([product], getProductParts, projectResources.materials, source);
+    downloadFile("furnix-hardware-bom-diagnostic.csv", csvText(precisionHardwareRows(bom, source.source)), "text/csv;charset=utf-8");
+    byId("hardware-csv-status").textContent = "Діагностичний CSV вузла підготовлено · UNVERIFIED.";
+    return true;
+  },
+  detailedCsv: bom => csvText([
+    ["product_id", "node_id", "article", "manufacturer", "variant", "side", "quantity", "unit"],
+    ...bom.installations.flatMap(({ productId, doorId, side, components }) => components.map(component =>
+      [productId, component.partId || doorId || productId, component.article, component.manufacturer,
+        component.variant, component.hand && component.hand !== "none" ? component.hand : side, component.quantity, component.unit])),
+  ]),
+  setExportState: (disabled, reason, caption) => {
+    byId("hardware-csv").disabled = disabled;
+    byId("hardware-csv").textContent = caption;
+    byId("hardware-csv-status").textContent = reason;
+  },
   getPartName: (productId, partId) => {
     const product = products.find(item => item.id === productId);
     return product && findPartById(getProductParts(product), partId)?.name;
@@ -2079,7 +2135,15 @@ function generatedParts(product) {
       D / 2,
     );
   });
-  if (B) addGeneratedPart(product, list, "Задняя стенка", W, H, 3, W / 2, H / 2, -1.5, "ХДФ", "back");
+  if (B) {
+    const back = p.constructionOptions?.backPanel;
+    const positive = (value, limit, fallback) => Number.isFinite(value) && value > 0 && value <= limit ? value : fallback;
+    const thickness = positive(back?.thickness, 60, 3);
+    const offset = positive(back?.offset, 100, 0);
+    addGeneratedPart(product, list, "Задняя стенка", positive(back?.width, 3000, W),
+      positive(back?.height, 3000, H), thickness, W / 2, H / 2, -thickness / 2 - offset,
+      back?.material === "cabinet" ? p.color : "ХДФ", "back");
+  }
   if (p.constructionOptions?.aventos) {
     const plan = planAventos(p, p.constructionOptions.aventos);
     for (const [index, front] of plan.fronts.entries()) {
@@ -11855,28 +11919,16 @@ byId("csv").onclick = async () => {
       continue;
     }
     for (const part of [...getProductParts(product), ...product.customParts]) {
-      const material = projectResources.materials.find(item => item.code === (part.material || product.parameters.color));
+      const code = projectMaterialCode(product, part);
+      const material = projectResources.materials.find(item => item.code === code);
       const edgeNames = ["L1", "L2", "W1", "W2"];
       const edgeThickness = (part.edges || [false, false, false, false]).map((on, index) => on
         ? `${edgeNames[index]}:не підтверджена`
         : "");
       rows.push([product.name, partLabel(part.name), part.length, part.width, part.thickness,
-        part.material || product.parameters.color, part.quantity || 1, part.position || part.id,
+        code, part.quantity || 1, part.position || part.id,
         ...edgeThickness, material?.grain || "directional", part.verification || "UNVERIFIED",
         part.source || "параметрична генерація"]);
-    }
-    for (const connection of product.connections || []) {
-      for (const component of (product.hardwareComponents || [])
-        .filter((item) => connection.componentIds?.includes(item.id))) {
-        rows.push([
-          product.name,
-          `${component.category}: ${component.type} ${component.model}`,
-          component.dimensions.length || 0,
-          component.dimensions.diameter || 0,
-          0,
-          "Метал",
-        ]);
-      }
     }
   }
   const csv = rows.map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(";")).join("\r\n");
@@ -11885,6 +11937,16 @@ byId("csv").onclick = async () => {
 
 byId("hardware-csv").textContent = "CSV Hardware BOM";
 byId("hardware-csv").onclick = () => hardwareBomPanel.exportHardware();
+const hardwareCsvStatus = document.createElement("p");
+hardwareCsvStatus.id = "hardware-csv-status";
+hardwareCsvStatus.className = "note";
+hardwareCsvStatus.setAttribute("role", "status");
+byId("hardware-csv").setAttribute("aria-describedby", hardwareCsvStatus.id);
+byId("hardware-csv").parentElement.after(hardwareCsvStatus);
+const csvDescription = document.createElement("p");
+csvDescription.className = "note";
+csvDescription.textContent = "Деталі CSV — розміри та матеріали панелей. Hardware BOM — фурнітура. Drill Operations — діагностика обробок, зокрема свердління.";
+hardwareCsvStatus.after(csvDescription);
 const drillOperationsCsv = document.createElement("button");
 drillOperationsCsv.id = "drill-operations-csv";
 drillOperationsCsv.textContent = "CSV Drill Operations · діагностика";

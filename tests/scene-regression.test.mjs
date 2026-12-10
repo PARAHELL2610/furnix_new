@@ -27,6 +27,23 @@ function context() {
   return { ctx, nodes, run: code => vm.runInContext(code, ctx) };
 }
 
+test('configured rear panels retain dimensions, material and placement through JSON', () => {
+  const {run} = context();
+  run(`const cabinet = newCabinet({...parameters, back:true});
+    const originalBack = generatedParts(cabinet).find(part => part.orientation === 'back');
+    cabinet.parameters.constructionOptions = {...cabinet.parameters.constructionOptions,
+      backPanel: {material:'cabinet', thickness:16, width:450, height:500, offset:4, fixing:'screws'}};
+    const restored = JSON.parse(JSON.stringify(cabinet));
+    const configuredBack = generatedParts(restored).find(part => part.orientation === 'back');`);
+  assert.equal(run('originalBack.thickness'), 3);
+  assert.equal(run('configuredBack.thickness'), 16);
+  assert.equal(run('configuredBack.length'), 450);
+  assert.equal(run('configuredBack.width'), 500);
+  assert.equal(run('configuredBack.z'), -12);
+  assert.equal(run('configuredBack.material'), run('cabinet.parameters.color'));
+  assert.equal(run("restored.parameters.back = false; generatedParts(restored).some(part => part.orientation === 'back')"), false);
+});
+
 test('template adds a separate cabinet and selected specification has nine parts', () => {
   const {run,nodes}=context();
   run(`const old=newCabinet({...parameters,width:1200,height:2200,depth:600,name:'Tall'});products.push(old);

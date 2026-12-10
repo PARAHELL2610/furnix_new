@@ -54,16 +54,17 @@ export function mountReferenceCatalog(document, api) {
   root.id = 'reference-catalog';
   root.innerHTML = `
     <summary>Зведена база еталонів</summary>
-    <p class="note">Посилання до специфікації. Для монтажу, заміни матеріалу та розкрою потрібні перевірені параметри для вибраного виробу.</p>
+    <p class="note">Знайдену картку можна зберегти як довідкове посилання. Для Hardware BOM призначте фурнітуру в параметрах корпуса або відповідного вузла.</p>
     <label>Тип<select id="reference-kind"></select></label>
     <label>Пошук за назвою, артикулом або виробником<input id="reference-search" type="search"></label>
+    <p id="reference-search-status" class="note" role="status"></p>
     <label>Позиція<select id="reference-card"></select></label>
     <p id="reference-source" class="note"></p>
     <label>Цільова деталь<select id="reference-part"></select></label>
     <label id="reference-side-label">Сторона деталі<select id="reference-side"></select></label>
-    <button class="primary" type="button" id="reference-assign" disabled>Додати до специфікації</button>
+    <button class="primary" type="button" id="reference-assign" disabled>Зберегти довідкове посилання</button>
     <p id="reference-status" class="note" role="status"></p>
-    <label>Посилання у виробі<select id="reference-links"></select></label>
+    <label>Збережене посилання для видалення<select id="reference-links"></select></label>
     <button type="button" id="reference-remove" aria-describedby="reference-remove-status" disabled>Прибрати посилання</button>
     <p id="reference-remove-status" class="note"></p>
   `;
@@ -85,10 +86,24 @@ export function mountReferenceCatalog(document, api) {
     const cabinet = product?.type === 'cabinet' ? product : null;
     const search = field('search').value.trim().toLowerCase();
     const kind = field('kind').value;
-    const matching = [...cards.values()].filter(card => card.kind === kind &&
+    const normalize = value => String(value ?? '').toLowerCase();
+    const exact = card => Boolean(search) && normalize(card.article) === search;
+    const hits = [...cards.values()].filter(card =>
       [card.name, card.article, card.product_id, card.manufacturer, card.supplier].some(value =>
-        typeof value === 'string' && value.toLowerCase().includes(search)));
-    options(field('card'), [['','Виберіть позицію'], ...matching.map(card => [card.id, title(card)])]);
+        normalize(value).includes(search)));
+    const matching = hits.filter(card => card.kind === kind).sort((a, b) => Number(exact(b)) - Number(exact(a)));
+    const exactHere = matching.filter(exact);
+    const otherKinds = [...new Set(hits.filter(exact).map(card => card.kind))].filter(value => value !== kind);
+    const searchNotes = [];
+    if (search && cards.size) {
+      searchNotes.push(exactHere.length ? `Точних збігів: ${exactHere.length}.` : 'Точного артикула в обраному типі немає.');
+      if (otherKinds.length) searchNotes.push(`Точний артикул є в інших типах: ${otherKinds.map(value => referenceKinds[value] || value).join(', ')}.`);
+      if (matching.length > exactHere.length) searchNotes.push(`Інших збігів за текстом: ${matching.length - exactHere.length}.`);
+      if (!hits.length) searchNotes.push('У базі збігів немає.');
+    }
+    field('search-status').textContent = searchNotes.join(' ');
+    options(field('card'), [['','Виберіть позицію'], ...matching.map(card =>
+      [card.id, [title(card), card.manufacturer].filter(Boolean).join(' · ')])]);
     const card = cards.get(field('card').value);
     const part = field('part');
     options(part, [['', card && requiresPart(card) ? 'Виберіть деталь' : 'Весь виріб'],
@@ -107,9 +122,9 @@ export function mountReferenceCatalog(document, api) {
       links.some(item => key(item) === key(link)) ? 'Посилання вже є у специфікації.' : '');
     field('status').textContent = reason || `Позицій у списку: ${matching.length}.`;
     field('assign').disabled = Boolean(reason);
-    field('source').textContent = card ? [card.source.report, card.source.locator, card.dimensions_mm?.join(' × '),
+    field('source').textContent = card ? [card.manufacturer, card.variant, card.source.report, card.source.locator, card.dimensions_mm?.join(' × '),
       card.occurrences ? `Застосувань у джерелах: ${card.occurrences}` : ''].filter(Boolean).join(' · ') : '';
-    options(field('links'), [['','Виберіть посилання'], ...links.map(item => [
+    options(field('links'), [['','Виберіть збережене посилання'], ...links.map(item => [
       key(item), [cards.has(item.cardId) ? title(cards.get(item.cardId)) : item.cardId,
         [...part.options].find(option => option.value === item.partId)?.textContent || item.partId,
         sides[item.side]].filter(Boolean).join(' · '),
@@ -126,13 +141,20 @@ export function mountReferenceCatalog(document, api) {
     refresh();
   });
   field('search').addEventListener('input', refresh);
+  field('search').addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || event.isComposing) return;
+    event.preventDefault();
+    refresh();
+    const matches = [...field('card').options].slice(1);
+    if (matches.length) field('card').focus();
+  });
   field('assign').addEventListener('click', () => {
     const {cabinet, links, link, reason} = refresh();
     if (reason) return;
     try {
       api.update(cabinet, [...links, link]);
       refresh();
-      field('status').textContent = 'Додано до єдиної специфікації.';
+      field('status').textContent = 'Довідкове посилання збережено.';
     } catch (failure) { field('status').textContent = failure.message; }
   });
   field('remove').addEventListener('click', () => {

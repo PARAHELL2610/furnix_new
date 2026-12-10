@@ -35,12 +35,13 @@ test('unified BOM is available as a workspace section and refreshes with the mod
   assert.match(editor, /id: "unified-bom"/);
   assert.match(editor, /interfaceBomPanel\.refreshInterfaceBom\(\)/);
 });
-test('construction options are exposed and saved as unverified metadata without geometry edits', () => {
+test('construction options expose rear panel controls and a separate apply button', () => {
   assert.match(editor, /id="construction-options"/);
   assert.match(editor, /id="back-fixing"/);
   assert.match(editor, /id="hinge-maker"/);
   assert.match(editor, /p\.parameters\.constructionOptions =/);
-  assert.match(editor, /Поточна геометрія задньої стінки залишається ХДФ 3 мм/);
+  assert.match(editor, /id="back-thickness" type="number"/);
+  assert.match(editor, /id="back-apply"/);
 });
 
 test('library menu opens the section holding built-in templates', () => {

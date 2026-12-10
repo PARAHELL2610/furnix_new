@@ -1,6 +1,23 @@
 import { profileOf, baselineGeometry, DRAWING_WALL_THICKNESS } from './cad-precision-profile.mjs';
 import { movento760Box, movento760Issues } from './movento-drawer.mjs';
 
+export function precisionHardwareRows(bom, source) {
+  return [
+    ['product_id', 'node_id', 'type', 'article', 'name', 'manufacturer', 'variant', 'side',
+      'quantity', 'unit', 'length_mm', 'source', 'status'],
+    ...[
+      ['hardware', bom.hardware], ['hardware', bom.drawerHardware],
+      ['derived_profile', bom.profiles], ['service', bom.services],
+    ].flatMap(([type, rows]) => rows.map(row => {
+      const side = row.hand ?? row.side ?? (/левый\s*$/i.test(row.name) ? 'left' :
+        /правый\s*$/i.test(row.name) ? 'right' : '');
+      const provenance = [row.source_file || source.document, row.source_page, source.revision].filter(Boolean).join(' · ');
+      return [row.productId, row.assemblyId, type, row.article, row.name, row.manufacturer, row.variant,
+        side, row.quantity, row.unit, row.length, provenance, row.status];
+    })),
+  ];
+}
+
 export function buildPrecisionBom(products, getParts, materials=[], mountingSource=null) {
   const bom={format:'furnix.precision.bom',version:1,units:'mm',panels:[],profiles:[],hardware:[],drawerHardware:[],services:[],operations:[],derivedOperations:[],derivedValues:[],materials:[],edges:[],issues:[]};
   const issue=(status,code,productId,detail)=>bom.issues.push({status,code,productId,detail});

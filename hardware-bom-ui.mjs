@@ -5,6 +5,7 @@ export function createHardwareBomPanel(document, api) {
   const root=document.createElement('section');root.id='hardware-bom-panel';
   const el=(tag,value,parent=root)=>{const e=document.createElement(tag);e.textContent=value;parent.append(e);return e;};
   el('h3','Комплектація · Hardware BOM');
+  el('p','Довідкові посилання не додають кількості. У «Фурнітура» виберіть артикул, тип накладання й кількість петель. Для шухляд задайте систему й підтверджені правила.');
   el('p','Петлі включаються за вибраним артикулом і кількістю з розділу «Фурнітура».');
   el('p','Умовні панелі шухляд не визначають фурнітуру. Потрібні конкретна конфігурація і незалежно перевірені правила ProDS/BXF2. Ручні hardwareComponents зберігаються окремо.');
   const fields={};
@@ -86,11 +87,18 @@ export function createHardwareBomPanel(document, api) {
   root.refreshHardware=()=>{
     const p=api.getSelected(),s=p?.parameters?.hardwareSystem;
     if(s) for(const key of Object.keys(fields)) fields[key].value=String(s[key]);
-    const bom=result();exportButton.disabled=!bom.exportReady;
-    status.textContent=`${bom.status} · ${bom.lines.length} рядків замовлення\n`+
+    const bom=result();
+    const precision = api.isPrecision?.(p);
+    const reason = precision ? '' : bom.issues.map(issue => issue.message).join(' ');
+    exportButton.disabled=!precision && !bom.exportReady;
+    exportButton.textContent = precision ? 'CSV Hardware BOM · діагностика вузла' : 'CSV Hardware BOM';
+    api.setExportState?.(exportButton.disabled, reason, exportButton.textContent);
+    status.textContent=precision ? 'Контрольна комплектація вибраного вузла · UNVERIFIED. Невідомі одиниці та сторони залишаються порожніми.' :
+      `${bom.status} · ${bom.lines.length} рядків замовлення\n`+
       bom.results.map(r=>`${r.productId}: ${r.status} · ${r.components.length} компонентів · ${r.rule?.id??'немає перевіреного правила'}`).join('\n')+'\n'+
       bom.issues.map(i=>`${i.productId??''}: ${i.message}`).join('\n');
-    renderRows(bom);
+    if (precision) list.replaceChildren();
+    else renderRows(bom);
     return bom;
   };
   apply.addEventListener('click',()=>{try{
@@ -106,7 +114,20 @@ export function createHardwareBomPanel(document, api) {
     if(api.getSelected()!==p)throw new Error('Вибір корпуса змінився; повторіть імпорт');
     api.update(p,{...p.parameters,hardwareRuleSet:rules});consent.checked=false;root.refreshHardware();
   }catch(e){fail(e);}});
-  root.exportHardware=()=>{try{const bom=root.refreshHardware();api.download('furnix-hardware-bom.csv','\ufeff'+hardwareBomCsv(bom),'text/csv;charset=utf-8');return true;}catch(e){fail(e);api.onError?.(e.message);return false;}};
+  root.exportHardware=()=>{
+    const product = api.getSelected();
+    if (api.isPrecision?.(product)) return api.exportPrecision(product).catch(error => {
+      status.textContent = error.message;
+      api.onError?.(error.message);
+      return false;
+    });
+    try {
+      const bom = root.refreshHardware();
+      const compact = hardwareBomCsv(bom);
+      api.download('furnix-hardware-bom.csv', api.detailedCsv?.(bom) ?? '\ufeff'+compact, 'text/csv;charset=utf-8');
+      return true;
+    } catch (e) { fail(e); api.onError?.(e.message); return false; }
+  };
   exportButton.addEventListener('click',root.exportHardware);
   debug.addEventListener('click',()=>{try{api.download('furnix-hardware-bom.json',JSON.stringify(root.refreshHardware(),null,2),'application/json');}catch(e){fail(e);}});
   return root;

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { movento760Box, movento760Issues } from '../movento-drawer.mjs';
 import { PROFILE_BASE, PROFILE_BASE_1SB, PROFILE_MATERIALS_1SB, precisionParts, validPrecisionConstruction } from '../cad-precision-profile.mjs';
-import { buildPrecisionBom } from '../precision-bom.mjs';
+import { buildPrecisionBom, precisionHardwareRows } from '../precision-bom.mjs';
 import { validatePrecision, parsePrecisionReference } from '../precision-validation.mjs';
 
 const read = name => fs.readFileSync(new URL(`../tech-data/precision/${name}`, import.meta.url), 'utf8');
@@ -66,6 +66,24 @@ test('new control cabinets get 16 mm drawer walls and report the deviation from 
   assert.ok(!result.issues.some(i => i.code.startsWith('MOVENTO_SIDE')));
   const failed = validatePrecision(reference, result).findings.filter(f => f.status === 'FAIL');
   assert.ok(failed.length && failed.every(f => /part-3860-1sb-1\.[12]\.[1-4]/.test(f.key)));
+});
+
+test('diagnostic hardware CSV keeps the 1.CB assemblies, handed locks and unknown sale units', () => {
+  const p = product();
+  p.parameters.construction.bomOverrides = { '1sb-bom-15': { article: '760H4500S', quantity: 3, unit: 'pr' } };
+  const [columns, ...rows] = precisionHardwareRows(bom(JSON.parse(JSON.stringify(p))), mounting.source);
+  const records = rows.map(row => Object.fromEntries(columns.map((column, i) => [column, row[i]])));
+  assert.equal(records.length, 23);
+  assert.ok(records.every(row => row.product_id === p.id && row.status === 'UNVERIFIED'));
+  const runners = records.find(row => row.article === '760H4500S');
+  assert.equal(runners.quantity, 3);
+  assert.equal(runners.unit, 'pr');
+  assert.equal(runners.side, '');
+  assert.deepEqual(records.filter(row => row.article === 'T51.7601').map(row => [row.side, row.quantity, row.unit]),
+    [['left', 2, null], ['right', 2, null]]);
+  assert.deepEqual(records.filter(row => row.article === '60837').map(row => [row.node_id, row.quantity]),
+    [['1.СБ', 14], ['1.1.СБ', 6], ['1.2.СБ', 6]]);
+  assert.equal(records.find(row => row.type === 'derived_profile').length_mm, 399);
 });
 
 test('resizing recalculates drawer walls and does not carry source drilling over', () => {
