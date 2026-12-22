@@ -202,7 +202,7 @@ export function preparePackage({source, productIds, profileId = 'kronas', packag
   const add = (level, product, target, reason, action, field = null) => findings.push({level, product, target, reason, action, field});
   // Anything that only drilling needs blocks the drilling package and is reported by the cutting one.
   const drillingLevel = packageType.drilling ? 'error' : 'warning';
-  const notIncluded = packageType.drilling ? '' : ' Не входить у пакет «тільки розкрій».';
+  const drillingNote = reason => packageType.drilling ? reason : `${reason.replace(/[.\s]+$/u, '')}. Не входить у пакет «тільки розкрій»`;
 
   if (!profile.adapter) {
     add('error', 'Профіль', profile.supplier, 'профіль не налаштований, файли в його форматі не формуються',
@@ -212,7 +212,7 @@ export function preparePackage({source, productIds, profileId = 'kronas', packag
   for (const issue of model.issues) add('error', 'Проєкт', '', issue, 'Усуньте причину в проєкті та перевірте пакет повторно.');
   for (const product of model.products) {
     for (const note of product.notes ?? []) {
-      if (note.scope === 'drilling') add(drillingLevel, product.name, note.target, note.reason + notIncluded, note.action);
+      if (note.scope === 'drilling') add(drillingLevel, product.name, note.target, drillingNote(note.reason), note.action);
       else add('error', product.name, note.target, note.reason, note.action);
     }
     for (const part of product.parts) {
@@ -287,7 +287,7 @@ export function preparePackage({source, productIds, profileId = 'kronas', packag
       diameter: item.diameter ?? null, depth: item.depth ?? null, status: item.status ?? 'UNVERIFIED', note: item.reason, source: '',
       ...(item.geometry ? {partId: item.partId, geometry: item.geometry} : {}),
       reason: item.reason});
-    add(drillingLevel, product, `${part} · ${item.operation}`, `${item.reason}${notIncluded}`, item.action);
+    add(drillingLevel, product, `${part} · ${item.operation}`, drillingNote(item.reason), item.action);
   }
   if (!packageType.drilling) {
     for (const product of model.products) {

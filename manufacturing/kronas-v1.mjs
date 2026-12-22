@@ -84,7 +84,7 @@ function build(model, options = {}) {
         const mapping = lookup(options.materials, key);
         const field = ['materials', key];
         if (!catalog) issue('матеріалу немає в каталозі FURNIX', 'Додайте матеріал у «Матеріали та розкрій».');
-        if (catalog?.thickness != null && catalog.thickness !== part.thickness) {
+        if (catalog?.thickness != null && catalog.thickness !== 0 && catalog.thickness !== '' && catalog.thickness !== part.thickness) {
           issue('товщина каталогу суперечить деталі', 'Виправте товщину матеріалу в каталозі або деталі.');
         }
         if (!confirmed(mapping)) {
@@ -95,7 +95,8 @@ function build(model, options = {}) {
           issue('потрібен напрям текстури', 'У «Зіставленні» виберіть напрям текстури матеріалу.', field);
         }
         const m = {...catalog, ...mapping};
-        if (String(mapping?.article).trim() === '119026' && (mm(part.thickness) !== 18 || mm(m.thickness ?? part.thickness) !== 18)) {
+        const materialThickness = m.thickness == null || m.thickness === 0 || m.thickness === '' ? part.thickness : m.thickness;
+        if (String(mapping?.article).trim() === '119026' && (mm(part.thickness) !== 18 || mm(materialThickness) !== 18)) {
           issue('артикул KRONAS 119026 має товщину 18 мм', 'Виберіть артикул для фактичної товщини деталі.', field);
         }
         if (m.double_rounding != null && (m.type !== 'Постформінг' || m.double_rounding !== 1)) {
@@ -106,7 +107,7 @@ function build(model, options = {}) {
         }
         return {
           id: key, article: mapping?.article ?? null, name: m.name ?? part.materialCode, type: m.type ?? null,
-          width: mm(m.sheetWidth ?? null), height: mm(m.sheetLength ?? null), thickness: mm(m.thickness ?? part.thickness),
+          width: mm(m.sheetWidth ?? null), height: mm(m.sheetLength ?? null), thickness: mm(materialThickness),
           texture_direction: m.texture_direction ?? (m.grain === 'none' ? 'none' : null),
           double_rounding: m.double_rounding ?? null, parts: [], client_id: null,
         };

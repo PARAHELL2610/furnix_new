@@ -112,6 +112,22 @@ test('explicit quantities, directional material, selected products, independent 
   assert.equal(exportModel(input).data.furnitures.length, 0);
 });
 
+test('asymmetric control part keeps four distinct edge indexes, non-square size and thickness', () => {
+  const input = source(), part = input.products[0].parts[0];
+  Object.assign(part, {length: 720, width: 560, thickness: 18, count: 1, edges: [true, true, true, true],
+    edgeKeys: {top: 'e-top', right: 'e-right', bottom: 'e-bottom', left: 'e-left'}});
+  const config = {...options, edges: {...options.edges, 'e-top': {...edge, article: 'T'}, 'e-right': {...edge, article: 'R'},
+    'e-bottom': {...edge, article: 'B'}, 'e-left': {...edge, article: 'L'}}};
+  const result = exportModel(input, config);
+  assert.deepEqual(result.errors, []);
+  const detail = result.data.details[0], articles = result.data.edges.map(row => row.article);
+  assert.deepEqual([detail.l, detail.h, detail.w], [720, 560, 18]);
+  assert.equal(new Set(Object.values(detail.edges)).size, 4);
+  for (const [side, article] of Object.entries({top: 'T', right: 'R', bottom: 'B', left: 'L'})) {
+    assert.equal(articles[detail.edges[side]], article, side);
+  }
+});
+
 test('front drilling uses an asymmetric local point and validates bounds and depth', () => {
   const input = source(), part = input.products[0].parts[0];
   part.operationFrame = 'panel-front-lower-left-mm';
@@ -165,6 +181,22 @@ test('missing material, article, conflicting thickness, stale scope and duplicat
   assert.match(exportModel(input).errors.join(), /немає в каталозі/);
   input.products[0].parts.push({...input.products[0].parts[0]});
   assert.match(exportModel(input).errors.join(), /details.id/);
+});
+
+test('KRONAS uses part thickness when catalog thickness is unspecified and rejects a real mismatch', () => {
+  for (const thickness of [0, null, '', 18]) {
+    const input = source();
+    input.materials[0].thickness = thickness;
+    const result = exportModel(input);
+    assert.deepEqual(result.errors, [], `catalog thickness ${String(thickness)}`);
+    assert.equal(result.data.materials[0].thickness, 18);
+    assert.equal(result.data.details[0].w, 18);
+  }
+  const input = source();
+  input.materials[0].thickness = 16;
+  const mismatch = exportModel(input);
+  assert.match(mismatch.errors.join(), /товщина каталогу суперечить деталі/);
+  assert.equal(mismatch.json, null);
 });
 
 test('base Tech Library template uses live generatedParts plus edits and never exports a deleted module', () => {
