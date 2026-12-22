@@ -1,7 +1,22 @@
 # FURNIX CAD v0.3 — параметрический веб-прототип тест 5мияваиява
 
 ## Запуск
-В папке `furnix` выполните `python -m http.server 8000` и откройте http://localhost:8000. Для загрузки Three.js с CDN нужен интернет.
+
+Откройте PowerShell в корне проекта `furnix_new`, рядом с `index.html`. Запустите локальный сервер:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\furnix-server.ps1 -Action Start
+```
+
+Скрипт использует Python из среды Codex, если он найден. Для другого уже установленного Python задайте переменную `FURNIX_PYTHON` с полным путём к `python.exe`. Установка Python не выполняется. Если порт 8000 занят, скрипт покажет PID и не остановит чужой процесс.
+
+Откройте [FURNIX в браузере](http://127.0.0.1:8000/). Для остановки сервера, запущенного скриптом, выполните:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\furnix-server.ps1 -Action Stop
+```
+
+Для загрузки Three.js с CDN нужен интернет.
 
 ## Контроль точності 3860-2SB
 
