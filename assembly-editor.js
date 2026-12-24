@@ -3792,7 +3792,12 @@ function countertopCabinets(items) {
       const roofId = (panelIdentity && panelIdForName(panelIdentity, "Крыша", layout)) || `part-${encodeURIComponent("Крыша")}`;
       const roof = generatedParts(product).find(part => part.id === roofId || /^part-3860-[12]sb-[12]\.5$/.test(part.id));
       const top = roof ? boundsOf(partBox(roof, product))[1].max : null;
-      return { id: product.id, name: product.name, top };
+      // Countertop fitting must use the live model footprint, not nominal
+      // values or generated panel sizes.
+      return { id: product.id, name: product.name, top, x: product.x, z: product.z,
+        rotationY: product.rotationY || 0, parameters: {
+          width: product.parameters.width, depth: product.parameters.depth,
+        } };
     });
 }
 

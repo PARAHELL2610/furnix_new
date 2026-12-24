@@ -4,6 +4,97 @@ const minThickness = 1;
 const maxThickness = 200;
 const tolerance = 1e-7;
 
+const numberOrNull = value => Number.isFinite(Number(value)) ? Number(value) : null;
+
+// Cabinet dimensions are intentionally read from the live model.  This helper is
+// shared by the UI and tests so countertop fitting never falls back to nominal
+// catalog dimensions.
+export function countertopCabinetFootprint(cabinet) {
+  const parameters = cabinet?.parameters || cabinet || {};
+  const rotated = [90, 270].includes(Number(cabinet?.rotationY || parameters.rotationY || 0));
+  const width = numberOrNull(rotated ? parameters.depth : parameters.width);
+  const depth = numberOrNull(rotated ? parameters.width : parameters.depth);
+  const x = numberOrNull(cabinet?.x ?? parameters.x);
+  const z = numberOrNull(cabinet?.z ?? parameters.z);
+  if (![width, depth, x, z].every(Number.isFinite) || width <= 0 || depth <= 0) return null;
+  return { id:cabinet?.id, name:cabinet?.name || cabinet?.id || 'Тумба', x, z,
+    width, depth, left:x - width / 2, right:x + width / 2, front:z - depth / 2, back:z + depth / 2 };
+}
+
+export function countertopRowBounds(cabinets = [], { rowTolerance = 1 } = {}) {
+  const footprints = cabinets.map(countertopCabinetFootprint).filter(Boolean);
+  if (!footprints.length) return { status:'empty', cabinets:[], left:null, right:null, front:null, back:null, width:0, depth:0 };
+  const center = footprints.reduce((sum, item) => sum + item.z, 0) / footprints.length;
+  const row = footprints.filter(item => Math.abs(item.z - center) <= rowTolerance ||
+    item.front <= Math.max(...footprints.map(other => other.back)) && item.back >= Math.min(...footprints.map(other => other.front)));
+  const sorted = row.toSorted((a, b) => a.left - b.left || a.front - b.front);
+  const left = Math.min(...sorted.map(item => item.left));
+  const right = Math.max(...sorted.map(item => item.right));
+  const front = Math.min(...sorted.map(item => item.front));
+  const back = Math.max(...sorted.map(item => item.back));
+  return { status:'ok', cabinets:sorted, left, right, front, back, width:right-left, depth:back-front,
+    contiguous: sorted.every((item, index) => !index || item.left <= sorted[index - 1].right + rowTolerance) };
+}
+
+function materialFormat(material) {
+  const width = numberOrNull(material?.sheetWidthMm ?? material?.formatWidthMm ?? material?.format?.width);
+  const height = numberOrNull(material?.sheetHeightMm ?? material?.formatLengthMm ?? material?.format?.height);
+  const maxLength = numberOrNull(material?.slabMaxLengthMm ?? material?.maxLengthMm);
+  const maxWidth = numberOrNull(material?.slabMaxWidthMm ?? material?.maxWidthMm);
+  return { width, height, maxLength, maxWidth };
+}
+
+export function countertopMaterialFit(width, depth, material = {}, options = {}) {
+  const w = numberOrNull(width), d = numberOrNull(depth);
+  if (!(w > 0 && d > 0)) return { status:'Недостаточно данных каталога', needsJoint:false, reason:'Не заданы размеры детали.' };
+  const format = materialFormat(material);
+  const a = format.width ?? format.maxLength;
+  const b = format.height ?? format.maxWidth;
+  if (!(a > 0 && b > 0)) return { status:'Недостаточно данных каталога', needsJoint:false, format, reason:'В каталоге отсутствует формат материала.' };
+  const canRotate = material.canRotate !== false && material.rotationAllowed !== false;
+  const fits = w <= a + tolerance && d <= b + tolerance;
+  const rotated = !fits && canRotate && w <= b + tolerance && d <= a + tolerance;
+  if (fits) return { status:'Подходит для одной детали', needsJoint:false, rotated:false, format, reason:'' };
+  if (rotated) return { status:'Требуется поворот материала', needsJoint:false, rotated:true, format, reason:'' };
+  const jointAllowed = material.jointAllowed !== false && material.allowJoint !== false;
+  const pieces = Math.ceil(w / a) * Math.ceil(d / b);
+  if (jointAllowed && pieces > 1 && (options.allowJoint ?? true)) {
+    return { status:'Требуется стыковка', needsJoint:true, rotated:false, pieces, format, reason:'Цельная деталь не помещается в формат.' };
+  }
+  return { status:'Размер невозможно получить из выбранного материала', needsJoint:false, format, reason:'Требуемый размер превышает формат материала.' };
+}
+
+export function countertopAutoFit(cabinets, { overhang = 0, cutouts = [], material = null, allowJoint = true } = {}) {
+  const row = countertopRowBounds(cabinets);
+  if (row.status !== 'ok') return { status:'Недостаточно данных каталога', row, error:'Не найдены тумбы с фактическими размерами.' };
+  const depth = row.depth + Math.max(0, numberOrNull(overhang) || 0);
+  const fit = material ? countertopMaterialFit(row.width, depth, material, { allowJoint }) :
+    { status:'Недостаточно данных каталога', needsJoint:false, reason:'Материал не выбран.' };
+  const oldLeft = Math.min(...(cutouts || []).flatMap(c => countertopCutoutVertices(c).map(p => p[0])), row.left);
+  const oldTop = Math.min(...(cutouts || []).flatMap(c => countertopCutoutVertices(c).map(p => p[1])), row.front);
+  const dx = row.left - oldLeft;
+  const dz = row.front - oldTop;
+  const vertices = [[row.left, row.front], [row.right, row.front], [row.right, row.back + Math.max(0, numberOrNull(overhang) || 0)], [row.left, row.back + Math.max(0, numberOrNull(overhang) || 0)]];
+  const shiftedCutouts = (cutouts || []).map(c => c.type === 'polygon'
+    ? {...c, vertices:c.vertices.map(([x,z]) => [x + dx, z + dz])}
+    : {...c, x:c.x + dx, z:c.z + dz});
+  return { status:fit.status, row, width:row.width, depth, vertices, cutouts:shiftedCutouts,
+    materialFit:fit, needsJoint:fit.needsJoint, translation:{x:dx,z:dz} };
+}
+
+export function countertopCutoutValidation(vertices, cutouts = [], { edgeClearance = 0, jointX = [] } = {}) {
+  const outer = countertopDimensions(vertices);
+  const minX = Math.min(...vertices.map(p => p[0])), minZ = Math.min(...vertices.map(p => p[1]));
+  const maxX = Math.max(...vertices.map(p => p[0])), maxZ = Math.max(...vertices.map(p => p[1]));
+  const errors = [];
+  for (const cutout of cutouts) {
+    const points = countertopCutoutVertices(cutout);
+    if (points.some(([x,z]) => x < minX + edgeClearance || x > maxX - edgeClearance || z < minZ + edgeClearance || z > maxZ - edgeClearance)) errors.push(`${cutout.id || 'Вырез'}: нарушено расстояние до края.`);
+    if (points.some(([x]) => jointX.some(joint => Math.abs(x - joint) <= tolerance))) errors.push(`${cutout.id || 'Вырез'}: пересекает стык.`);
+  }
+  return { valid:!errors.length, errors, width:outer.width, depth:outer.depth };
+}
+
 const samePoint = (a, b) => a[0] === b[0] && a[1] === b[1];
 const cross = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
 const side = (a, b, p) => Math.abs(cross(a, b, p)) <= tolerance ? 0 : Math.sign(cross(a, b, p));

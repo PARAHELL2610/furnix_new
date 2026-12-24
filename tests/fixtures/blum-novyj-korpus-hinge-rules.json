@@ -1,0 +1,53 @@
+{
+  "format": "furnix.hardware-hinge-rules",
+  "version": 1,
+  "category": "hinge",
+  "rules": [
+    {
+      "id": "blum-novyj-korpus-71b3550-hinge-set",
+      "version": "1.0.0",
+      "category": "hinge",
+      "selector": {
+        "manufacturer": "Blum",
+        "system": "CLIP top BLUMOTION",
+        "model": "71B3550",
+        "variant": "Novyj-korpus"
+      },
+      "scope": {
+        "width": [1200, 1200],
+        "height": [1600, 1600],
+        "depth": [600, 600],
+        "thickness": [18, 18],
+        "doors": [2, 2]
+      },
+      "geometry": {
+        "mounting": "overlay",
+        "doorLayout": "mirrored-pair",
+        "mirrored": true
+      },
+      "fastening": {
+        "pilotDepth": 3,
+        "basis": "current-working-setting",
+        "independentConfirmation": false
+      },
+      "complete": true,
+      "source": {
+        "kind": "BXF2",
+        "document": "Novyj-korpus.bxf2",
+        "version": "2.3",
+        "locator": "library/articleLinks · control configuration",
+        "sha256": "ccebd89fe3caef6f78de26670b4df9b33b02dd2ef754464e99f07973dac3f7ee"
+      },
+      "review": {
+        "status": "UNVERIFIED",
+        "independentConfirmation": false,
+        "evidence": "BXF2 package quantities only; independent confirmation is still required"
+      },
+      "components": [
+        { "id": "hinge-71b3550", "article": "71B3550", "name": "CLIP top BLUMOTION 110° hinge", "kind": "purchase", "hand": "none", "unit": "pcs", "basis": "per-cabinet", "quantity": 6 },
+        { "id": "plate-173h7100", "article": "173H7100", "name": "Mounting plate", "kind": "purchase", "hand": "none", "unit": "pcs", "basis": "per-cabinet", "quantity": 6 },
+        { "id": "cap-70-1503-bp", "article": "70.1503.BP", "name": "Hinge arm cover cap", "kind": "purchase", "hand": "none", "unit": "pcs", "basis": "per-cabinet", "quantity": 6 }
+      ]
+    }
+  ]
+}

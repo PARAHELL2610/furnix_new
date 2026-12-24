@@ -1,6 +1,7 @@
 import { countertopDimensions, countertopError, countertopPlacement, parseCountertopVertices,
   countertopNetDimensions, countertopMass, countertopEdgeSegments, countertopEdgeLengths,
-  countertopCutoutVertices } from './countertop.mjs';
+  countertopCutoutVertices, countertopAutoFit, countertopCutoutValidation,
+  countertopMaterialFit } from './countertop.mjs';
 import { readCountertopProfiles, countertopProfileCompatibility,
   countertopProfileSvg } from './countertop-profiles.mjs';
 
@@ -56,6 +57,10 @@ export function mountCountertopPanel(document, { get, getCabinets, getMaterials 
     <details class="countertop-node" open><summary>Матеріал</summary>
     <label>Матеріал<select id="countertop-material"><option value="">Матеріал не вибрано</option></select></label>
     <p data-material-info></p>
+    <label>Виступ стільниці, мм<input id="countertop-overhang" type="number" min="0" step="any" value="0"></label>
+    <label>Режим підгонки<select id="countertop-fit-mode"><option value="cabinets">Підігнати під комплект тумб</option><option value="material">Підігнати під матеріал</option></select></label>
+    <div class="btns"><button type="button" class="primary" data-auto-fit>Підігнати автоматично</button><button type="button" data-check-material>Перевірити матеріал</button></div>
+    <div data-countertop-summary class="note" aria-live="polite"></div>
     <label>Густина за паспортом, кг/м³ <input id="countertop-density" type="number" min="0" step="any"></label>
     <p data-mass-info></p>
     </details>
@@ -114,6 +119,11 @@ export function mountCountertopPanel(document, { get, getCabinets, getMaterials 
   const cutoutStatus = panel.querySelector('[data-cutout-status]');
   const materialSelect = panel.querySelector('#countertop-material');
   const materialInfo = panel.querySelector('[data-material-info]');
+  const overhang = panel.querySelector('#countertop-overhang');
+  const fitMode = panel.querySelector('#countertop-fit-mode');
+  const autoFitButton = panel.querySelector('[data-auto-fit]');
+  const checkMaterialButton = panel.querySelector('[data-check-material]');
+  const summary = panel.querySelector('[data-countertop-summary]');
   const massInfo = panel.querySelector('[data-mass-info]');
   const densityInput = panel.querySelector('#countertop-density');
   const profileSelect = panel.querySelector('#countertop-profile');
@@ -173,6 +183,15 @@ export function mountCountertopPanel(document, { get, getCabinets, getMaterials 
       if (!result.some(item => item.id === id)) result.push({
         id, article: material.article || material.sku || '',
         name:material.name || material.title || id,
+        materialType:material.materialType,
+        sheetWidthMm:material.sheetWidthMm ?? material.formatWidthMm,
+        sheetHeightMm:material.sheetHeightMm ?? material.formatLengthMm,
+        slabMaxLengthMm:material.slabMaxLengthMm,
+        slabMaxWidthMm:material.slabMaxWidthMm,
+        canRotate:material.canRotate ?? material.rotationAllowed,
+        jointAllowed:material.jointAllowed ?? material.allowJoint,
+        minCutoutEdgeMm:material.minCutoutEdgeMm ?? material.minimumCutoutEdgeMm,
+        grainDirection:material.grainDirection ?? material.grain,
         color: material.color,
         factoryBlankArticle: material.factoryBlankArticle,
         allowedProfileIds: material.allowedProfileIds,
@@ -277,6 +296,8 @@ export function mountCountertopPanel(document, { get, getCabinets, getMaterials 
       cutouts,
       material: material ? {...material} : null,
       edgeAssignments: {...edgeAssignments},
+      overhang: overhang.valueAsNumber || 0,
+      fitMode: fitMode.value,
       thickness: thickness.valueAsNumber,
       elevation: mode.value === 'supports' ? get()?.elevation ?? 0 : elevation.valueAsNumber,
       installation: mode.value === 'supports'
@@ -338,6 +359,39 @@ export function mountCountertopPanel(document, { get, getCabinets, getMaterials 
     return {...material, densityKgM3:density, densitySource:'Густина, введена у проєкті'};
   }
 
+  function renderCountertopSummary(vertices, cutouts, material) {
+    if (!vertices.length) { summary.textContent = ''; return; }
+    const dimensions = countertopDimensions(vertices);
+    const fit = material ? countertopMaterialFit(dimensions.width, dimensions.depth, material) : {status:'Недостаточно данных каталога'};
+    const clearance = Number(material?.minCutoutEdgeMm ?? material?.minimumCutoutEdgeMm ?? 0);
+    const cutoutCheck = countertopCutoutValidation(vertices, cutouts, { edgeClearance: clearance });
+    const storedFormat = Number.isFinite(material?.sheetWidthMm) && Number.isFinite(material?.sheetHeightMm)
+      ? `${material.sheetWidthMm} × ${material.sheetHeightMm} мм` : 'не указан в каталоге';
+    summary.textContent = `Расчётная ширина: ${format.format(dimensions.width)} мм · Расчётная глубина: ${format.format(dimensions.depth)} мм · Толщина: ${format.format(thickness.valueAsNumber)} мм · Материал: ${material?.name || 'не выбран'} · Формат материала: ${storedFormat} · Статус: ${fit.status} · Стыковка: ${fit.needsJoint ? 'требуется' : 'не требуется'} · Вырезы: ${cutoutCheck.valid ? 'проверены' : 'есть ошибка'}`;
+  }
+
+  function applyAutomaticFit() {
+    try {
+      const selected = getCabinets().filter(cabinet => checkedSupports().includes(cabinet.id));
+      const result = countertopAutoFit(selected.length ? selected : getCabinets(), {
+        overhang: overhang.valueAsNumber, cutouts: parseCutouts(), material: selectedMaterial(), allowJoint: fitMode.value === 'material',
+      });
+      if (result.error) throw new Error(result.error);
+      verticesInput.value = result.vertices.map(point => point.join(' ')).join('\n');
+      cutoutsInput.value = result.cutouts.map(hole => hole.type === 'polygon'
+        ? ['polygon', ...hole.vertices.map(point => point.join(' '))].join(';')
+        : ['rectangle',hole.x,hole.z,hole.width,hole.depth].join(',')).join('\n');
+      closed.checked = true;
+      mode.value = 'supports';
+      updateMode();
+      const supportIds = new Set((selected.length ? selected : getCabinets()).map(cabinet => cabinet.id));
+      cabinetList.querySelectorAll('input').forEach(input => { input.checked = supportIds.has(input.value); });
+      message.className = result.status.includes('невозможно') ? 'error' : 'note';
+      message.textContent = `${result.status}. Размеры тумб не изменялись.`;
+      changed();
+    } catch (error) { message.className = 'error'; message.textContent = error.message; }
+  }
+
   function renderOptions() {
     const profiles = readCountertopProfiles();
     const profile = profiles.find(item => item.id === profileSelect.value);
@@ -347,6 +401,7 @@ export function mountCountertopPanel(document, { get, getCabinets, getMaterials 
     try { vertices = parseCountertopVertices(verticesInput.value); cutouts = parseCutouts(); }
     catch (error) { cutoutStatus.textContent = error.message; }
     const shapeError = countertopError({vertices, cutouts, thickness:thickness.valueAsNumber, elevation:0});
+    renderCountertopSummary(vertices, cutouts, material);
     const segments = countertopEdgeSegments(vertices);
     const edgeButtonTitle = shapeError || compatibility.reason || '';
     profilePreview.innerHTML = countertopProfileSvg(profile);
@@ -443,6 +498,8 @@ export function mountCountertopPanel(document, { get, getCabinets, getMaterials 
       }));
       closed.checked = Boolean(part);
       thickness.value = part?.thickness ?? 38;
+      overhang.value = part?.overhang ?? 0;
+      fitMode.value = part?.fitMode ?? 'cabinets';
       densityInput.value = part?.material?.densitySource === 'Густина, введена у проєкті' ? part.material.densityKgM3 : '';
       elevation.value = part?.elevation ?? 0;
       mode.value = linked ? 'supports' : 'manual';
@@ -522,6 +579,7 @@ export function mountCountertopPanel(document, { get, getCabinets, getMaterials 
   });
   verticesInput.addEventListener('input', changed);
   thickness.addEventListener('input', changed);
+  overhang.addEventListener('input', changed);
   elevation.addEventListener('input', changed);
   cabinetList.addEventListener('change', changed);
   closed.addEventListener('change', changed);
@@ -539,6 +597,18 @@ export function mountCountertopPanel(document, { get, getCabinets, getMaterials 
   });
   profileSelect.addEventListener('change', changed);
   densityInput.addEventListener('input', changed);
+  fitMode.addEventListener('change', changed);
+  autoFitButton.addEventListener('click', applyAutomaticFit);
+  checkMaterialButton.addEventListener('click', () => {
+    try {
+      const vertices = parseCountertopVertices(verticesInput.value);
+      const dimensions = countertopDimensions(vertices);
+      const fit = countertopMaterialFit(dimensions.width, dimensions.depth, selectedMaterial());
+      message.className = fit.status.includes('невозможно') || fit.status.includes('Недостаточно') ? 'error' : 'note';
+      message.textContent = fit.status;
+      renderCountertopSummary(vertices, parseCutouts(), selectedMaterial());
+    } catch (error) { message.className = 'error'; message.textContent = error.message; }
+  });
   cutoutsInput.addEventListener('input', changed);
   panel.querySelector('[data-profile-all]').addEventListener('click', () => {
     edgeAssignments = profileSelect.value === 'none' ? {} : Object.fromEntries(

@@ -4,6 +4,12 @@ const text = v => typeof v === 'string' && v.trim().length > 0 && v.length <= 24
 const number = v => Number.isFinite(v) && v >= 0;
 const selectors = ['manufacturer', 'system', 'model', 'nominalLength', 'variant'];
 const dimensions = ['width', 'height', 'depth', 'thickness', 'drawers'];
+const hingeSelectors = ['manufacturer', 'system', 'model', 'variant'];
+const hingeDimensions = ['width', 'height', 'depth', 'thickness', 'doors'];
+const hingeUnits = ['pcs', 'pr', 'set'];
+const hingeHands = ['left', 'right', 'pair', 'none'];
+const hingeReviewStatuses = ['UNVERIFIED', 'DOCUMENTED', 'CONFLICT', 'VALIDATED', 'PHYSICALLY_VALIDATED'];
+const hingeBases = ['per-door', 'per-cabinet'];
 
 export function validHardwareSelection(s) {
   return s === undefined || s === null || (s && !Array.isArray(s) &&
@@ -55,6 +61,170 @@ export function parseHardwareRules(value) {
   return document;
 }
 
+export function validHingeSelection(s) {
+  return s !== undefined && s !== null && !Array.isArray(s) &&
+    hingeSelectors.every(k => text(s[k]));
+}
+
+export function validHingeGeometry(geometry) {
+  return geometry && ['overlay', 'half-overlay', 'inset'].includes(geometry.mounting) &&
+    ['single', 'mirrored-pair'].includes(geometry.doorLayout) &&
+    typeof geometry.mirrored === 'boolean' &&
+    (geometry.doorLayout !== 'mirrored-pair' || geometry.mirrored === true);
+}
+
+export function validateHingeRules(document) {
+  const errors = [];
+  if (document?.format !== 'furnix.hardware-hinge-rules' || document.version !== 1 ||
+      document.category !== 'hinge' || !Array.isArray(document.rules) || document.rules.length > 200) {
+    return ['Expected furnix.hardware-hinge-rules category hinge version 1, rules array (max 200)'];
+  }
+  const ids = new Set();
+  for (const r of document.rules) {
+    if (!text(r?.id) || ids.has(r.id)) errors.push('Invalid/duplicate hinge rule ID');
+    ids.add(r?.id);
+    if (!text(r?.version) || r.category !== 'hinge' || !validHingeSelection(r?.selector)) {
+      errors.push(`${r?.id}: hinge category, selector and version required`);
+    }
+    if (!hingeDimensions.every(k => Array.isArray(r?.scope?.[k]) && r.scope[k].length === 2 &&
+      r.scope[k].every(number) && r.scope[k][0] <= r.scope[k][1]) ||
+      !r?.scope?.doors?.every(Number.isInteger) || r?.scope?.doors?.[0] < 1 || r?.scope?.doors?.[1] > 100) {
+      errors.push(`${r?.id}: explicit hinge numeric scope required`);
+    }
+    if (!validHingeGeometry(r?.geometry)) errors.push(`${r?.id}: supported hinge geometry required`);
+    if (r?.fastening?.pilotDepth !== 3 || r?.fastening?.independentConfirmation !== false ||
+        r?.fastening?.basis !== 'current-working-setting') {
+      errors.push(`${r?.id}: 3 mm current working fastening setting must be explicit and unconfirmed`);
+    }
+    const source = r?.source;
+    if (!['ProDS', 'BXF2'].includes(source?.kind) || !text(source?.document) || !text(source?.version) ||
+        !text(source?.locator) || !/^[a-f0-9]{64}$/i.test(source?.sha256 || '')) {
+      errors.push(`${r?.id}: hinge source identity, locator and SHA-256 required`);
+    }
+    if (!hingeReviewStatuses.includes(r?.review?.status) ||
+        (['VALIDATED', 'PHYSICALLY_VALIDATED'].includes(r?.review?.status) &&
+          (r.review.independentConfirmation !== true || !text(r.review.evidence)))) {
+      errors.push(`${r?.id}: hinge review status and independent confirmation required`);
+    }
+    if (r?.complete !== true) errors.push(`${r?.id}: complete hinge scope must be explicit`);
+    if (!Array.isArray(r?.components) || !r.components.length || r.components.length > 500) {
+      errors.push(`${r?.id}: nonempty hinge components required`); continue;
+    }
+    const componentIds = new Set();
+    for (const c of r.components) {
+      if (!text(c?.id) || componentIds.has(c.id) || !text(c?.article) || !text(c?.name) ||
+          c?.kind !== 'purchase' || !hingeHands.includes(c?.hand) || !hingeUnits.includes(c?.unit) ||
+          !hingeBases.includes(c?.basis) || !number(c?.quantity) || c.quantity <= 0 ||
+          c.quantity > 10000 || !Number.isInteger(c.quantity)) {
+        errors.push(`${r?.id}: invalid hinge component ${c?.id}`);
+      }
+      componentIds.add(c?.id);
+    }
+  }
+  return errors;
+}
+
+export function parseHingeRules(value) {
+  if (typeof value === 'string' && value.length > 2_000_000) throw new Error('Hinge rule file exceeds 2 MB');
+  const document = typeof value === 'string' ? JSON.parse(value.replace(/^\ufeff/, '')) : structuredClone(value);
+  const errors = validateHingeRules(document);
+  if (errors.length) throw new Error(errors.join('; '));
+  return document;
+}
+
+function hingeInput(product) {
+  const p = product.parameters || {};
+  const selected = p.hingeSelection || p.constructionOptions?.hinges || {};
+  const doors = p.doors;
+  return {
+    selection: {
+      manufacturer: selected.manufacturer || '',
+      system: selected.system || 'CLIP top BLUMOTION',
+      model: selected.model || selected.article || '',
+      variant: selected.variant || 'Novyj-korpus',
+    },
+    width: p.width,
+    height: p.height,
+    depth: p.depth,
+    thickness: p.thickness,
+    doors,
+    geometry: {
+      mounting: selected.mounting || p.hingeGeometry?.mounting || '',
+      doorLayout: p.hingeGeometry?.doorLayout || (doors === 2 ? 'mirrored-pair' : doors === 1 ? 'single' : ''),
+      mirrored: p.hingeGeometry?.mirrored ?? doors === 2,
+    },
+  };
+}
+
+export function calculateHingeBom(product, ruleDocument = product.parameters?.hingeRuleSet) {
+  const input = hingeInput(product);
+  const base = {
+    engineVersion: HARDWARE_ENGINE_VERSION,
+    category: 'hinge',
+    productId: product.id,
+    input: structuredClone(input),
+    scope: 'hinge-hardware-only',
+    status: 'UNVERIFIED',
+    exportReady: false,
+    manufacturingReady: false,
+    rule: null,
+    components: [],
+    issues: [],
+  };
+  const missing = message => ({ ...base, issues: [message] });
+  if (!validHingeSelection(input.selection)) return missing('Select a concrete hinge system, model and variant');
+  if (!Number.isInteger(input.doors) || input.doors < 1 || input.doors > 100 ||
+      !hingeDimensions.filter(k => k !== 'doors').every(k => number(input[k]) && input[k] > 0)) {
+    return missing('Invalid cabinet dimensions / door count for hinge rules');
+  }
+  if (!validHingeGeometry(input.geometry)) {
+    return missing('Unsupported hinge geometry: use overlay, half-overlay or inset with single or mirrored-pair doors');
+  }
+  if (!ruleDocument) return missing('No independent hinge rule package is attached');
+  const errors = validateHingeRules(ruleDocument);
+  if (errors.length) return missing(`Invalid hinge rule library: ${errors.join('; ')}`);
+  const matching = ruleDocument.rules.filter(r =>
+    hingeSelectors.every(k => r.selector[k] === input.selection[k]) &&
+    hingeDimensions.every(k => input[k] >= r.scope[k][0] && input[k] <= r.scope[k][1]) &&
+    r.geometry.mounting === input.geometry.mounting &&
+    r.geometry.doorLayout === input.geometry.doorLayout &&
+    r.geometry.mirrored === input.geometry.mirrored);
+  if (matching.length !== 1) {
+    return missing(matching.length ? 'Ambiguous hinge rules: no BOM selected' :
+      'No hinge rule covers this exact system, mirrored geometry and cabinet dimensions');
+  }
+  const r = matching[0];
+  const approved = ['VALIDATED', 'PHYSICALLY_VALIDATED'].includes(r.review.status) &&
+    r.review.independentConfirmation === true;
+  const components = r.components.map(c => ({
+    id: `${product.id}:hinge-bom:${c.id}`,
+    ruleComponentId: c.id,
+    article: c.article,
+    name: c.name,
+    hand: c.hand,
+    unit: c.unit,
+    quantity: c.quantity * (c.basis === 'per-door' ? input.doors : 1),
+    basis: c.basis,
+    status: approved ? 'VALIDATED' : r.review.status,
+    source: structuredClone(r.source),
+    ruleId: r.id,
+    ruleVersion: r.version,
+  }));
+  const issues = [];
+  if (r.review.status === 'UNVERIFIED') issues.push('Hinge rule package is UNVERIFIED');
+  if (r.review.status === 'CONFLICT') issues.push('Hinge rule package has conflicting sources');
+  if (!approved) issues.push('Independent confirmation is required before hinge export');
+  return {
+    ...base,
+    status: approved ? 'PASS' : r.review.status,
+    exportReady: approved,
+    rule: { id: r.id, version: r.version, source: structuredClone(r.source), review: structuredClone(r.review),
+      fastening: structuredClone(r.fastening) },
+    components,
+    issues,
+  };
+}
+
 export function calculateHardwareBom(product, ruleDocument = product.parameters?.hardwareRuleSet ?? {format:'furnix.hardware-rules',version:1,rules:[]}) {
   const p = product.parameters || {}, selection = p.hardwareSystem ?? null;
   const input = {selection, ...Object.fromEntries(dimensions.map(k => [k,p[k]]))};
@@ -93,6 +263,11 @@ export function projectHardwareBom(products, ruleDocument, getHingeInstallation,
   const cabinets = products.filter(p => p.type === 'cabinet');
   const results = cabinets.map(p => syncHardwareBom(p,ruleDocument));
   const issues = results.filter(r => r.status !== 'PASS').flatMap(r => r.issues.map(message => ({productId:r.productId,message})));
+  const hingeResults = cabinets.map(product => ({ product, result: calculateHingeBom(product) }))
+    .filter(({product}) => product.parameters?.hingeRuleSet);
+  for (const {product, result} of hingeResults) {
+    if (result.status !== 'PASS') issues.push(...result.issues.map(message => ({productId:product.id,message})));
+  }
   if (cabinets.some(p=>!text(p.id)) || new Set(cabinets.map(p=>p.id)).size !== cabinets.length) issues.push({message:'Missing or duplicate cabinet identity'});
   const installations = [];
   function addInstallation(product, components, assignment = {}) {
@@ -105,6 +280,14 @@ export function projectHardwareBom(products, ruleDocument, getHingeInstallation,
     })), { label: 'Система шухляд' });
   }
   for (const product of cabinets) {
+    const hingeRule = hingeResults.find(item => item.product === product)?.result;
+    if (hingeRule) {
+      if (hingeRule.components?.length) addInstallation(product, hingeRule.components.map(component => ({
+        ...component, manufacturer: hingeRule.rule?.source?.manufacturer || product.parameters.hingeSelection?.manufacturer ||
+          product.parameters.constructionOptions?.hinges?.manufacturer || 'Blum',
+      })), { label: 'Петлі · правило category=hinge' });
+      continue;
+    }
     if (product.parameters.constructionOptions?.shelfSupports) {
       const shelves = getShelfInstallation?.(product)?.components;
       if (shelves?.length) addInstallation(product, shelves, { label: 'Полицетримачі' });
@@ -157,7 +340,7 @@ export function projectHardwareBom(products, ruleDocument, getHingeInstallation,
     units.set(row.article,row.unit);
   }
   if (!lines.size && !issues.length) issues.push({message:'Фурнітура не призначена виробам. Виберіть позицію з артикулом і вкажіть кількість.'});
-  return {scope:'drawer-hardware-and-selected-hinges',status:issues.length?'UNVERIFIED':'PASS',exportReady:issues.length===0,manufacturingReady:false,results,installations,
+  return {scope:'drawer-hardware-and-selected-hinges',status:issues.length?'UNVERIFIED':'PASS',exportReady:issues.length===0,manufacturingReady:false,results,hingeResults,installations,
     lines:[...lines.values()].map((row,i)=>({line_no:i+1,...row})),issues};
 }
 

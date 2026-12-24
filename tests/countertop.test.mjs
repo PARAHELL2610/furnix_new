@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import { countertopDimensions, countertopError, countertopPlacement, parseCountertopVertices,
-  countertopNetDimensions, countertopMass } from '../countertop.mjs';
+  countertopNetDimensions, countertopMass, countertopRowBounds, countertopAutoFit,
+  countertopMaterialFit, countertopCutoutValidation } from '../countertop.mjs';
 import { buildInterfaceBom } from '../interface-bom.mjs';
 import { createEditor } from './support/editor-harness.mjs';
 
@@ -11,6 +12,34 @@ const countertop = {
   thickness: 38,
   elevation: 720,
 };
+
+test('countertop fits a live row by outer cabinet boundaries', () => {
+  const cabinets = [
+    {id:'a', name:'150', x:75, z:0, parameters:{width:150, depth:600}},
+    {id:'b', name:'600', x:450, z:0, parameters:{width:600, depth:600}},
+    {id:'c', name:'150', x:825, z:0, parameters:{width:150, depth:600}},
+    {id:'d', name:'700', x:1250, z:0, parameters:{width:700, depth:600}},
+  ];
+  assert.equal(countertopRowBounds(cabinets).width, 1600);
+  const fitted = countertopAutoFit(cabinets, {overhang:30, material:{sheetWidthMm:2800, sheetHeightMm:2070, canRotate:true}});
+  assert.equal(fitted.width, 1600);
+  assert.equal(fitted.depth, 630);
+  assert.equal(fitted.status, 'Подходит для одной детали');
+});
+
+test('material fit distinguishes rotation, joint and missing catalog data', () => {
+  assert.equal(countertopMaterialFit(1800, 600, {sheetWidthMm:600, sheetHeightMm:2000, canRotate:true}).status, 'Требуется поворот материала');
+  assert.equal(countertopMaterialFit(3000, 600, {sheetWidthMm:2800, sheetHeightMm:2070, canRotate:false}).status, 'Требуется стыковка');
+  assert.equal(countertopMaterialFit(1800, 600, {}).status, 'Недостаточно данных каталога');
+});
+
+test('cutout validation rejects edge placement and preserves translated cutouts', () => {
+  const cutout = {id:'right-sink', type:'rectangle', x:1450, z:100, width:100, depth:100};
+  assert.equal(countertopCutoutValidation([[0,0],[1600,0],[1600,600],[0,600]], [cutout], {edgeClearance:50}).valid, true);
+  assert.equal(countertopCutoutValidation([[0,0],[1600,0],[1600,600],[0,600]], [{...cutout,x:0}], {edgeClearance:50}).valid, false);
+  const fitted = countertopAutoFit([{id:'cab',x:200,z:0,parameters:{width:400,depth:600}}], {cutouts:[cutout]});
+  assert.equal(fitted.cutouts[0].x, 1450);
+});
 
 test('a concave contour retains exact dimensions and area in either winding', () => {
   assert.equal(countertopError(countertop), '');

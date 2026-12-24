@@ -1,5 +1,5 @@
 import { partLabel } from './part-labels.mjs';
-import { parseHardwareRules, projectHardwareBom, hardwareBomCsv, validHardwareSelection } from './hardware-bom-engine.mjs';
+import { parseHardwareRules, parseHingeRules, projectHardwareBom, hardwareBomCsv, validHardwareSelection } from './hardware-bom-engine.mjs';
 
 export function createHardwareBomPanel(document, api) {
   const root=document.createElement('section');root.id='hardware-bom-panel';
@@ -8,6 +8,7 @@ export function createHardwareBomPanel(document, api) {
   el('p','Довідкові посилання не додають кількості. У «Фурнітура» виберіть артикул, тип накладання й кількість петель. Для шухляд задайте систему й підтверджені правила.');
   el('p','Петлі включаються за вибраним артикулом і кількістю з розділу «Фурнітура».');
   el('p','Умовні панелі шухляд не визначають фурнітуру. Потрібні конкретна конфігурація і незалежно перевірені правила ProDS/BXF2. Ручні hardwareComponents зберігаються окремо.');
+  el('p','Петлі використовують окремий контракт category=hinge: точні габарити, дзеркальна геометрія дверей, pcs/pr/set і hand left/right/pair/none. Поточна робоча настройка кріплення — 3 мм; це не незалежне підтвердження Blum. Параметри присадки з PDF не імпортуються в цей BOM.');
   const fields={};
   for(const [key,label,value] of [['manufacturer','Виробник','Blum'],['system','Система','MOVENTO'],['model','Модель','760H4500S'],['nominalLength','Номінальна довжина, мм','450'],['variant','Варіант / код завершеної конфігурації','']]) {
     const l=el('label',label);const input=document.createElement('input');input.type=key==='nominalLength'?'number':'text';input.value=value;input.maxLength=240;l.append(input);fields[key]=input;
@@ -18,7 +19,8 @@ export function createHardwareBomPanel(document, api) {
   const file=document.createElement('input');file.type='file';file.accept='.json';file.setAttribute('aria-label','Перевірені правила Hardware BOM');root.append(file);
   const consentLabel=el('label','Я перевірив джерело, його SHA-256, конфігурацію, склад і одиниці комплектів');
   const consent=document.createElement('input');consent.type='checkbox';consentLabel.append(consent);
-  const importButton=el('button','Зберегти перевірений пакет правил у корпусі');importButton.type='button';
+  const importButton=el('button','Зберегти пакет правил у корпусі');importButton.type='button';
+  const hingeDraftButton=el('button','Підключити чернетку Blum Novyj-korpus · UNVERIFIED');hingeDraftButton.type='button';
   const status=el('pre','UNVERIFIED');status.setAttribute('aria-live','polite');
   const viewLabel=el('label','Подання комплектації');
   const view=document.createElement('select');view.id='hardware-bom-view';viewLabel.append(view);
@@ -106,13 +108,30 @@ export function createHardwareBomPanel(document, api) {
     if(!validHardwareSelection(selection))throw new Error('Заповніть модель, довжину й точний варіант конфігурації');
     api.update(p,{...p.parameters,hardwareSystem:selection});root.refreshHardware();
   }catch(e){fail(e);}});
-  clear.addEventListener('click',()=>{try{const p=selected(),next={...p.parameters};delete next.hardwareSystem;delete next.hardwareRuleSet;api.update(p,next);root.refreshHardware();}catch(e){fail(e);}});
+  clear.addEventListener('click',()=>{try{const p=selected(),next={...p.parameters};delete next.hardwareSystem;delete next.hardwareRuleSet;delete next.hingeRuleSet;api.update(p,next);root.refreshHardware();}catch(e){fail(e);}});
   importButton.addEventListener('click',async()=>{try{
     const p=selected();if(!consent.checked)throw new Error('Потрібна явна перевірка оригіналу правил; без неї UNVERIFIED');
     const f=file.files?.[0];if(!f)throw new Error('Виберіть JSON правил');if(f.size>2_000_000)throw new Error('Максимальний розмір 2 MB');
-    const rules=parseHardwareRules(await f.text());
+    const raw=JSON.parse((await f.text()).replace(/^\ufeff/,''));
+    const rules=raw?.format==='furnix.hardware-hinge-rules' ? parseHingeRules(raw) : parseHardwareRules(raw);
     if(api.getSelected()!==p)throw new Error('Вибір корпуса змінився; повторіть імпорт');
-    api.update(p,{...p.parameters,hardwareRuleSet:rules});consent.checked=false;root.refreshHardware();
+    const next={...p.parameters};
+    if (rules.format==='furnix.hardware-hinge-rules') {
+      const rule=rules.rules[0];
+      next.hingeRuleSet=rules;
+      next.hingeSelection={...rule.selector};
+      next.hingeGeometry={...rule.geometry};
+    } else next.hardwareRuleSet=rules;
+    api.update(p,next);consent.checked=false;root.refreshHardware();
+  }catch(e){fail(e);}});
+  hingeDraftButton.addEventListener('click',async()=>{try{
+    const p=selected();
+    const response=await fetch('./tech-data/hardware-rules/blum-novyj-korpus-hinge.json');
+    if(!response.ok)throw new Error(`Чернетка Blum недоступна (${response.status})`);
+    const rules=parseHingeRules(await response.json());
+    const rule=rules.rules[0];
+    api.update(p,{...p.parameters,hingeRuleSet:rules,hingeSelection:{...rule.selector},hingeGeometry:{...rule.geometry}});
+    root.refreshHardware();
   }catch(e){fail(e);}});
   root.exportHardware=()=>{
     const product = api.getSelected();
@@ -124,7 +143,7 @@ export function createHardwareBomPanel(document, api) {
     try {
       const bom = root.refreshHardware();
       const compact = hardwareBomCsv(bom);
-      api.download('furnix-hardware-bom.csv', api.detailedCsv?.(bom) ?? '\ufeff'+compact, 'text/csv;charset=utf-8');
+      api.download('furnix-hardware-bom.csv', '\ufeff'+compact, 'text/csv;charset=utf-8');
       return true;
     } catch (e) { fail(e); api.onError?.(e.message); return false; }
   };
