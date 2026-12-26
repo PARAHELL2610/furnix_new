@@ -8,6 +8,8 @@ import { prepareCandidate } from './project-transaction.mjs';
 import { evaluateGraph } from './dependency-graph.mjs';
 import { describeChange, describeNewCabinet, recalculateOverride } from './change-preview.mjs';
 import { createChangeWizard } from './change-wizard-ui.mjs';
+import { createAiCore } from './ai/core.mjs';
+import { mountAiPreview } from './ai/preview-ui.mjs';
 import { buildProjectGraph } from './product-graph.mjs';
 import { createIntegrityCheck, createNormalizer } from './project-integrity.mjs';
 import { activatePanelIdentity, completeIdentity, copyPanelIdentity, identityMatchesParameters, insertShelf, legacyShelfId, panelIdForName, reconcilePanels, removeShelf, shelfKey, validPanelIdentity, MAX_SHELVES } from './panel-identity.mjs';
@@ -8118,6 +8120,7 @@ function closeWizard() {
 
 // Leaves the project and the form fields as they were before the wizard opened.
 function cancelWizard() {
+  if (wizardSession?.aiPreview) aiCore.cancel();
   closeWizard();
   if (selectedProduct()) syncInputs(selectedProduct());
   buildEditor();
@@ -8144,14 +8147,20 @@ function wizardMutation(session) {
 // Rebuilds the draft, describes it and draws it; the project itself is not touched.
 function refreshWizard() {
   const session = wizardSession;
-  const view = { kind: session.kind, title: session.title, values: session.values, chosen: session.chosen, errors: [], description: null };
+  const view = { kind: session.kind, title: session.title, values: session.values, chosen: session.chosen, errors: [], description: null, readOnly: !!session.aiPreview };
   session.candidate = null;
   session.base = JSON.stringify(projectInputs());
+  const serialBeforePreview = serial;
   try {
     const candidate = buildCandidate(wizardMutation(session));
     if (candidate.errors.length) view.errors = candidate.errors.map((error) => error.message);
     else {
       session.candidate = candidate;
+      if (session.aiPreview) {
+        session.previewSerial = serial;
+        const draftProduct = candidate.state.products.find(product => product.id === session.productId);
+        view.previewParts = draftProduct ? getProductParts(draftProduct).map(part => part.name) : [];
+      }
       const base = projectInputs();
       // Manual edits are listed from the draft without the recalculation choices, so they stay visible.
       const plain = session.kind === "change" ? buildCandidate(session.mutate).state : null;
@@ -8171,6 +8180,8 @@ function refreshWizard() {
     }
   } catch (error) {
     view.errors = [error.message];
+  } finally {
+    if (session.aiPreview) serial = serialBeforePreview;
   }
   changeWizard.show(view);
 }
@@ -8183,8 +8194,13 @@ function applyWizard() {
     refreshWizard();
     return;
   }
+  if (session.aiPreview && serial !== session.baseSerial) {
+    displayGeometryIssues(['Проєкт змінився; скасуйте і створіть перегляд знову.']);
+    return;
+  }
   closeWizard();
   acceptCandidate(session.candidate);
+  if (session.aiPreview) serial = Math.max(serial, session.previewSerial);
   if (session.kind !== "change") {
     selectItem(session.productId);
     frameAssembly();
@@ -11072,8 +11088,17 @@ byId("external-csv-import").addEventListener("click", () => {
 renderPersonalLibrary();
 mountTechTemplates(byId("tech-template-list"), {validate:validCabinet, add:proposeCabinet, replace:proposeReplacement, replacement:replacementTarget})
   .then((library) => { refreshTechTemplates = library?.refresh ?? null; });
+const aiCore = createAiCore({
+  previewModule: args => ({ token: args }),
+  apply: () => { applyWizard(); return { status: 'applied' }; },
+});
 changeWizard = createChangeWizard(document, {
-  apply: applyWizard,
+  apply: () => {
+    if (!wizardSession?.aiPreview) return applyWizard();
+    if (!wizardSession.candidate) return;
+    const result = aiCore.confirm(JSON.stringify(projectInputs()));
+    if (result.status === 'rejected') displayGeometryIssues(result.errors);
+  },
   cancel: cancelWizard,
   setField: (name, value) => {
     wizardSession.values = { ...wizardSession.values, [name]: value };
@@ -11086,6 +11111,16 @@ changeWizard = createChangeWizard(document, {
   },
 });
 sidebar.prepend(changeWizard.root);
+mountAiPreview(document, toolbar, sidebar, {
+  preview: args => {
+    const snapshot = JSON.stringify(projectInputs());
+    const result = aiCore.preview(args, snapshot);
+    if (result.status !== 'preview') return result;
+    const values = { ...readForm(), name: 'Нижня шафа', width: args.width, height: args.height, depth: args.depth, shelves: 0, doors: 0, drawers: 0, divider: false, dividerCount: 0 };
+    openWizard({ kind: 'create', aiPreview: true, baseSerial: serial, title: 'AI · попередній перегляд нижньої шафи', values });
+    return result;
+  },
+});
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape" || !wizardSession) return;
   event.preventDefault();
