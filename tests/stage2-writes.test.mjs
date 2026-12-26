@@ -34,6 +34,7 @@ const ALLOWED = {
   '#resource-restore click': 'file revision is not a project input',
   '#file onchange': 'loading replaces the project',
   startNewProject: 'starts a separate project',
+  resetProjectForNewProject: 'clears the project only after an explicit choice',
   initialProduct: 'creates the initial project',
 };
 

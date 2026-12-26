@@ -8,6 +8,7 @@ import { prepareCandidate } from './project-transaction.mjs';
 import { evaluateGraph } from './dependency-graph.mjs';
 import { describeChange, describeNewCabinet, recalculateOverride } from './change-preview.mjs';
 import { createChangeWizard } from './change-wizard-ui.mjs';
+import { createProjectStartDialog } from './project-start-dialog.mjs';
 import { createAiCore } from './ai/core.mjs';
 import { mountAiPreview } from './ai/preview-ui.mjs';
 import { buildProjectGraph } from './product-graph.mjs';
@@ -92,6 +93,7 @@ let latestDependencies = { order: [], errors: [] };
 // Set when the wizard panel is mounted; without it every edit is applied directly.
 let changeWizard = null;
 let wizardSession = null;
+let projectStartDialog = null;
 let availableConstructionChanges = [];
 let constructionChangeNotice = "";
 let refreshTechTemplates = null;
@@ -11088,6 +11090,10 @@ byId("external-csv-import").addEventListener("click", () => {
 renderPersonalLibrary();
 mountTechTemplates(byId("tech-template-list"), {validate:validCabinet, add:proposeCabinet, replace:proposeReplacement, replacement:replacementTarget})
   .then((library) => { refreshTechTemplates = library?.refresh ?? null; });
+projectStartDialog = createProjectStartDialog(document, {
+  onClean: resetProjectForNewProject,
+  onContinue: continueCurrentProjectForNewConstruct,
+});
 const aiCore = createAiCore({
   previewModule: args => ({ token: args }),
   apply: () => { applyWizard(); return { status: 'applied' }; },
@@ -11117,7 +11123,7 @@ mountAiPreview(document, toolbar, sidebar, {
     const result = aiCore.preview(args, snapshot);
     if (result.status !== 'preview') return result;
     const values = { ...readForm(), name: 'Нижня шафа', width: args.width, height: args.height, depth: args.depth, shelves: 0, doors: 0, drawers: 0, divider: false, dividerCount: 0 };
-    openWizard({ kind: 'create', aiPreview: true, baseSerial: serial, title: 'AI · попередній перегляд нижньої шафи', values });
+    openWizard({ kind: 'create', aiPreview: true, baseSerial: serial, title: 'AI · попередній перегляд нижньої шафи', moduleTypeLabel: 'нижня шафа', values });
     return result;
   },
 });
@@ -11510,7 +11516,16 @@ byId("save").onclick = () => {
   }
 };
 function startNewProject() {
+  if (typeof projectStartDialog !== "undefined" && projectStartDialog) {
+    projectStartDialog.requestStart(products.length > 0);
+    return false;
+  }
   if (!window.confirm("Створити порожній проєкт? Незбережені зміни поточного проєкту буде втрачено.")) return false;
+  resetProjectForNewProject();
+  return true;
+}
+
+function resetProjectForNewProject() {
   closeWizard();
   products.splice(0, products.length);
   projectResources = createProjectResources();
@@ -11529,7 +11544,14 @@ function startNewProject() {
   renderResourceControls();
   liftControls.refreshStorage();
   selectItem(null);
-  return true;
+}
+
+function continueCurrentProjectForNewConstruct() {
+  closeWizard();
+  clearProductForm();
+  setMenuOpen(byId("product-parameters"), true);
+  byId("name").focus();
+  byId("resource-status").textContent = "Поточний проєкт збережено. Введіть параметри нового конструктиву.";
 }
 
 byId("load").onclick = () => byId("file").click();

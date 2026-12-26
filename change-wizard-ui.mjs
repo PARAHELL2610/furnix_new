@@ -78,15 +78,21 @@ export function createChangeWizard(document, { apply, cancel, setField, setChoic
   }
 
   function showFields(values, readOnly) {
-    if (fields.childElementCount) return;
-    for (const [name, text, type] of CREATE_FIELDS) {
-      const label = element('label', fields, text);
-      const input = element('input', label);
-      input.type = type;
-      input.name = name;
-      input.value = String(values[name] ?? '');
+    if (!fields.childElementCount) {
+      for (const [name, text, type] of CREATE_FIELDS) {
+        const label = element('label', fields, text);
+        const input = element('input', label);
+        input.type = type;
+        input.name = name;
+        input.addEventListener('change', () => setField(name, type === 'number' ? Number(input.value) : input.value));
+      }
+    }
+    const inputs = fields.querySelectorAll ? [...fields.querySelectorAll('input')] :
+      fields.children.flatMap(label => [...(label.children ?? [])]);
+    for (const input of inputs) {
+      input.value = String(values[input.name] ?? '');
       input.readOnly = !!readOnly;
-      input.addEventListener('change', () => setField(name, type === 'number' ? Number(input.value) : input.value));
+      input.disabled = false;
     }
   }
 
@@ -101,7 +107,7 @@ export function createChangeWizard(document, { apply, cancel, setField, setChoic
       if (view.kind !== 'change') showFields(view.values, view.readOnly);
       list('Зміна неможлива', view.errors, 'error');
       if (view.readOnly) {
-        element('p', body, 'Тип: нижня шафа');
+        element('p', body, `Тип: ${view.moduleTypeLabel ?? 'нижня шафа'}`);
         list('Деталі попереднього перегляду', view.previewParts ?? []);
       }
       if (!view.description) return;
