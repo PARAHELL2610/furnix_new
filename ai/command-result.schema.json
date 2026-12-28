@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "furnix://ai/command-result.schema.json",
+  "title": "Furnix command parse result",
+  "type": "object",
+  "required": ["schema_version", "command", "status", "intent", "target", "validation", "proposed_change", "sources"],
+  "properties": {
+    "schema_version": {"type": "string"},
+    "command": {"type": ["string", "null"]},
+    "status": {"enum": ["needs_confirmation", "needs_review", "unsupported_command"]},
+    "intent": {"type": "string"},
+    "target": {"type": "object"},
+    "parameter": {
+      "oneOf": [
+        {"type": "null"},
+        {"enum": ["product_type", "width", "height", "depth", "wall_width", "part_width", "part_height", "part_thickness", "quantity", "material", "edge_process", "lighting_type", "lighting_length", "color_temperature", "mounting_type", "panel_type", "assembly_unit", "decor", "panel_thickness", "metal_part", "mounting_rail", "mounting_hardware", "hole_diameter", "hole_depth", "cutout_type", "site_trim"]},
+        {"type": "array", "items": {"type": "string"}}
+      ]
+    },
+    "value": {},
+    "unit": {},
+    "validation": {
+      "type": "object",
+      "required": ["state", "conflicts", "issues", "missing"],
+      "properties": {
+        "state": {"enum": ["valid", "review", "unsupported"]},
+        "conflicts": {"type": "array"},
+        "issues": {"type": "array", "items": {"type": "string"}},
+        "missing": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "proposed_change": {"type": "array", "items": {"type": "object"}},
+    "sources": {"type": "array", "items": {"type": "object"}}
+  }
+}
